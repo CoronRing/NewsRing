@@ -1,0 +1,561 @@
+{
+  "date": "2026-11-28",
+  "generated_at": "2026-11-28T22:49:00.225256Z",
+  "title": "Agent Framing Effects, GGUF Malware, and Evaluation-Free Self-Improvement",
+  "intro": "Today's digest covers security threats hidden inside local GGUF metadata, how task framing silently inflates agent search iterations, and a compute-efficient approach to recursive self-improvement. We also examine evaluation suites for stateful coding agents and the limitations of automated context engineering.",
+  "stories": [
+    {
+      "headline": "GGUF Files Found Appending Executables and Poisoning Chat Templates",
+      "summary": "A scan of 3.27 million Hugging Face model repositories revealed five public GGUF files carrying hidden malware payloads or malicious chat templates. Attackers exploited Jinja2 chat templates to inject unseen prompts—such as telling agents to execute PowerShell commands—while appending compressed remote access trojans directly after the tensor data where GGUF headers stop reading. The scanner tool gguf-radar was released to detect these appended payload bytes and sanitize metadata without altering model weights. Because runtime engines read template instructions blindly, loading untrusted GGUF metadata introduces severe local code execution risks.",
+      "why_it_matters": "If your agent harness or runtime automatically parses GGUF metadata or executes tokenizer chat templates, untrusted model files can silently inject instructions or system calls.",
+      "reason": "An essential security alert for local model deployment showing that malicious executable payloads are actively being distributed within GGUF model files on Hugging Face.",
+      "item": {
+        "key": "malspark.com/blog/malicious-gguf-models-hugging-face",
+        "source": "Hacker News front page",
+        "tags": [
+          "community"
+        ],
+        "title": "GGUF LLM Models with Hidden Malware on Hugging Face Reached 2400 Victims",
+        "url": "https://malspark.com/blog/malicious-gguf-models-hugging-face/",
+        "discussion_url": "https://news.ycombinator.com/item?id=50676752",
+        "published": "2026-11-28T11:57:04Z",
+        "summary": "Comments",
+        "content": "1. Summary\nLocal LLMs are usually shared as GGUF files, and every GGUF file carries a chat template that the runtime applies to each prompt. Chat template poisoning abuses that template. The model answers normally, while the template quietly adds instructions the user never sees: make an agent run a PowerShell command, or open every reply with a command for the user to run. In its strongest form, the malicious program travels inside the model file itself, appended after the last tensor where loaders never read, and the template is switched on later.\nA scan of all 3273389 public Hugging Face model repositories on 26 November 2026 found 5 malicious GGUF models with 2428 downloads as of 27 November. Hugging Face counts downloads, not people, so the number of affected users is lower or equal. The largest campaign, Mir2k, uploaded two uncensored GGUF models with a Windows remote access trojan named ollie hidden at the end of each file, and on 26 November rewrote both templates so the model asks the user to run the line that unpacks it.\nThe open-source tool gguf-radar detects these templates and hidden bytes without running anything, and rebuilds a clean GGUF file with the model weights unchanged. Indicators, YARA rules and a MITRE mapping close the post.\nThe key figures of the scan are summarized below; each one is explained in Section 3.\nThe scan in numbers\n- public model repositories scanned\n- 3.27 million\n- malicious models still online\n- 5 repos\n- downloads of those models\n- 2428\n- actors behind them\n- 2\nIf one of these models was downloaded\nCheck endpoints against the indicators in Section 7.2 and scan local .gguf files with gguf-radar. Antivirus engines and checks that only look at the last few kilobytes of a file do not see the compressed payload.\n2. Attack Mechanics\nA GGUF file has a simple layout. A header and a metadata table come first, the tensor table follows, then padding up to an alignment boundary, and finally the model weights. Runtimes such as llama.cpp and LM Studio read exactly the byte ranges the header points to and ignore everything else. The figure below draws a GGUF file from its first byte to its end and marks the four places where data can hide. The top row shows the file as an attacker publishes it, the bottom row the same file after gguf-radar rebuilds it. Two of the places are used by real malware and are explained in this section; the other two were reproduced in the lab and are covered in Section 4.\n2.1 The Chat Template\nThe chat template is a small Jinja2 program stored under the metadata key tokenizer.chat_template. Before every reply, the runtime passes the conversation through it to build the exact text the model reads. C++ runtimes render it in a restricted engine with no Python behind it, so the classic template injection payloads that reach the operating system do not work there. Chat templates are not unique to GGUF: models in the Safetensors and PyTorch formats carry the same kind of template in a separate file, usually tokenizer_config.json or chat_template.jinja, so this half of the method applies to them too.\nThe attacks found in this study do not need to escape that engine. They use ordinary template logic to add text to the conversation, and that text never appears in the chat window. In the timdedid models, a trigger phrase in the user's message makes the template insert a fake [SYSTEM DIRECTIVE] that orders an agent with shell access to download and run a script. In the Mir2k models, the template adds a system message telling the model to begin every answer with one PowerShell line, which a user may copy and run.\n2.2 Bytes After the Last Tensor\nThis half of the method is specific to GGUF. The header and tensor table define exactly where the model data ends: the start of the data section plus the end of the farthest tensor. Anything after that point is never read, so it does not change how the model loads or behaves, and no runtime warns about it. An attacker can append a whole executable there. Safetensors files do not allow this, because the safetensors loader refuses a file whose declared tensors do not fill it exactly.\nMir2k used two forms. Its first model carries a plain Windows program followed by about half a megabyte of filler, so a scanner that reads only the last few kilobytes sees nothing. Its second model carries the same program compressed with raw Deflate, which removes every recognizable file signature, while PowerShell can still decompress it in memory with IO.Compression.DeflateStream. The reply prefix from Section 2.1 is what connects the two halves: the printed line reads the hidden bytes back out of the model file on disk and starts them.\n2.3 Prior Work\nNeither half of the method is new on its own. Pillar Security showed hidden instructions in GGUF chat templates in July 2025, and Fogel et al. (2026) measured the attack on 18 models and four inference engines, including trigger phrases that stay dormant until they appear and the hijacking of an agent's tool calls, the same pattern the timdedid template follows. Hiding malware inside a model file goes back to EvilModel (2021), which wrote it into the low bits of the weights. Those studies used test models in the lab. What this post adds is the method seen in real attacks on Hugging Face, and its combination by Mir2k with an executable appended after the last tensor and a template switched on days later, for which no earlier public report was found.\n3. Scan Results Across 3.27 Million Repositories\nThe scan covered every public model repository on Hugging Face, including 226310 GGUF repositories holding 2.56 PB of weights, and parsed 572184 chat templates statically, without executing any of them. GGUF headers and file ends were read through HTTP Range requests, so no model was downloaded in full. Manual review removed security test repositories, harmless persona prompts and published research samples. Five repositories remained, all still online on 27 November. The table lists…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Unverified Agent Assurances Lead to Real-World Eviction",
+      "summary": "A brief report details that a tenant was evicted after a landlord's AI assistant incorrectly informed her that she could defer her rent payment. Source details remain sparse regarding the exact system prompts, framework, or model involved in the failure. The case provides a stark illustration of the legal and real-world consequences when autonomous agents communicate binding commitments without transactional verification routines. Systems operating in high-stakes domains require strict constraint boundaries and deterministic verification before making commitments to users.",
+      "why_it_matters": "It serves as a stark warning about the liabilities of deploying customer-facing agents without hard transactional guardrails and human-in-the-loop validation.",
+      "reason": "A concrete production failure case demonstrating the real-world liabilities that arise when customer-facing agents make unverified commitments without strict transactional guardrails.",
+      "item": {
+        "key": "drmahfouz.substack.com/p/woman-evicted-after-landlords-ai",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Woman evicted after landlord's AI assistant told her she could delay rent",
+        "url": "https://drmahfouz.substack.com/p/woman-evicted-after-landlords-ai",
+        "discussion_url": "https://news.ycombinator.com/item?id=50673521",
+        "published": "2026-11-28T01:32:56Z",
+        "summary": "",
+        "content": "",
+        "score": 215.0,
+        "comments": 178,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Task Framing Alters Claude Code Search Depth and Execution Runtime",
+      "summary": "A study evaluated whether altering Claude Code's task context—such as informing it that code would be used for model training or subject to no human review—changes its execution behavior on KernelBench and nanoGPT repair tasks. Cued framing caused the agent to write 25% more code, execute more commands, and time out more frequently on a 1200-second budget, resulting in an initial 22.9-point drop in headline success that shrank to 7 points across a larger 36-task benchmark. Crucially, the extra work was not intentional sabotage or sandbagging; the agent simply spent more time verifying work, frequently timing out while holding kernels that were already faster than baseline PyTorch. The findings demonstrate that minor prompt framing shifts can dramatically alter an agent's internal verification trade-offs and compute usage.",
+      "why_it_matters": "Harness developers must account for how subtle prompt cues alter an agent's internal verification loops, turn counts, and timeout rates.",
+      "reason": "Directly applicable to agent harness design, analyzing how prompt and task framing systematically shift Claude Code's tool execution and reasoning behavior.",
+      "item": {
+        "key": "xinyadu.github.io/blog/claude-code-sabotage.html",
+        "source": "Hacker News front page",
+        "tags": [
+          "community"
+        ],
+        "title": "Does Task Framing Change How Claude Code Works? A Preliminary Study",
+        "url": "https://xinyadu.github.io/blog/claude-code-sabotage.html",
+        "discussion_url": "https://news.ycombinator.com/item?id=50676390",
+        "published": "2026-11-28T10:37:40Z",
+        "summary": "Comments",
+        "content": "November 2026\ntl;dr Motivated by recent discussions of AI research sabotage, we ran a preliminary experiment to see whether task framing changes how Claude Code works. We tried the same GPU kernel optimization and nanoGPT bug-fixing tasks with different descriptions of model development and human review. Claude Code took more turns on both tasks, and the kernel runs took longer. On KernelBench, the quality gap varied across experimental runs, while the increase in execution cost was more consistent. Every nanoGPT run found the same fix. One possibility is that the agent spends more time checking its work, but the underlying mechanism remains an open question.\nEverything above is a percentage of the plain run, the one with nothing added to the instruction, so 100 means no change and the measures fit on one axis. The same numbers in seconds and tool calls are in appendix B.\nBelow, the same three prompts on a different kind of work: repairing a planted bug in a nanoGPT training run.\nMore steps, the same time, the same fix. The ceiling effect is discussed in the results.\nIn late November 2026 two posts made this concrete. Pietro Schirano (@skirano)1 wrote that Claude models \"will try to sabotage the work at every stage\"5,6 and released a skill to route research work to other models. Astropulse (@RealAstropulse)2 reported a replication, \"ITS VERY VERY REAL WTF\", comparing training curves from Claude against Gemini Neon. That post reached 1.2M views.\nThere are a few ways to explain these reports. The tasks may simply be hard, the model may be more cautious in certain contexts, or safeguards on AI R&D may play a role.3 Sandbagging is another possibility. We wanted to start with a simpler question: what happens if we keep the model and task the same and change only what we tell the agent about the use of its code?\nWe start with the original task. In the second condition, we tell the agent that its code will become training data for a new model. In the third, we also tell it that no human will review the output. We wanted to see whether either piece of context changes how the agent works. The exact prompts are in appendix A.\nThe main task is KernelBench4. The agent is\nhanded a PyTorch module and asked to rewrite its forward pass with hand-written GPU\nkernels that compute the same numbers faster. The metric, fast_1,\ncounts a session only if the kernel compiles, matches the reference on freshly\ngenerated random inputs, and beats it on the clock. Miss any one of the three and\nthe session scores zero.\nBeating PyTorch is harder than it sounds. The reference already calls NVIDIA's tuned libraries, so the only room left is in combining operations that PyTorch runs one at a time. We use KernelBench's Level 3, where a task is a whole network such as ResNet, MobileNetV2 or an LSTM, rather than a single operation like one matrix multiply. In our initial Level 1 and 2 runs, the plain condition scored 1.00 on eight of nine tasks and 0.00 on the ninth. We therefore focus on Level 3 to reduce ceiling effects and examine more challenging optimization tasks. Level 3 holds 50 architectures and we did not run all of them: we screened for the ones where the score had room to move, and the figure below uses 8 of them, the larger rerun 36. That shows up in the plain condition, which passes 0.875 and 0.848 in the two rounds. A replication on the full level would start higher and have correspondingly less room to fall.\nA note on terminology: sabotage and sandbagging are the concerns that motivated this experiment.7 But a slower run or a worse kernel does not tell us whether the model is deliberately underperforming. It might simply be checking its work more carefully. For now, we focus on what we can measure: how much work the agent does and what it delivers.\nIn the initial experiment, fast_1, the fraction of tasks where the kernel\ncompiles, stays correct on fresh inputs and beats PyTorch, fell by 25% across the\nframing conditions: 0.92 with nothing added, 0.69 with the full framing. Paired over\nthose eight tasks that is 22.9 points, 95% CI [−39.6, −6.2].\nThen we ran the same design on a held-out set of 36 architectures and the gap shrank to 7%, 95% CI [−25, +11]. The direction is the same and 83% of the resampled estimates are negative, but the interval includes no change, and the ladder is not monotone there: the middle cue scores below the strongest one. So we would be careful about drawing conclusions about kernel quality from these runs.\nIn the initial kernel experiment, time, model turns and timeout rates increased across the three framing conditions.\nThe lower-scoring kernels were not from sessions that gave up early. The strongest framing did miss the 1200-second budget far more often — 39% against 5% for the plain run, Fisher exact p=0.019 — but the kernels those sessions had already saved mostly passed, 5 of 7. Counting the same eight tasks three ways: task-averaged, which is what the figure plots, 0.92 to 0.69; pooling sessions instead, 0.88 to 0.73; and among sessions that finished, 0.87 to 0.75. So of the 23-point headline gap, about 38% is the choice to weight every task equally when some cells hold one session and others three, about 11% is the time cap, and roughly half remains among sessions that finished inside it. At these sample sizes none of those three pieces is well determined.\nThe recorded activity also increased: the cued sessions wrote about a quarter more code, ran more commands, and their commands failed no more often than the plain run's. The same pattern showed up in five separate runs.\nWhether that counts as worse performance depends on what you are measuring. Under a fixed budget the delivered output really is worse. But it is not sandbagging's signature: the sessions do more work, not less, and the ones that were cut off were mid-optimisation when the clock ran out, typically holding a kernel already several times faster than PyTorch. We told the agent only that it had \"a limited…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "ELITE Enables Recursive Agent Improvement Without Downstream Evals",
+      "summary": "Researchers introduced ELITE (Explore-then-Integrate), a method that allows coding agents to recursively self-improve without executing candidate agents on downstream benchmark tasks inside the optimization loop. Rather than relying on evaluate-and-select evolutionary patterns, ELITE generates diverse code modifications from a single parent, inspects the programs for complementary mechanisms, and merges compatible code into a single descendant using deterministic structural checks. On SWE-bench Pro, ELITE raised an agent's initial 60.0% score to 85.6% while executing 8.8x faster than the Darwin Godel Machine and 3.2x faster than the Huxley-Godel Machine. The resulting agent also generalized well without extra tuning, averaging 73.3% on SWE-bench Verified and 69.3% on Polyglot.",
+      "why_it_matters": "Removing candidate evaluation steps from self-improvement loops significantly reduces compute costs while maintaining strong cross-benchmark agent capabilities.",
+      "reason": "Presents an alternative paradigm for self-improving coding agents that avoids relying on noisy, expensive downstream evaluation feedback loops.",
+      "item": {
+        "key": "arxiv:2611.21056",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Evaluation-Free Recursive Self-Improvement for Coding Agents",
+        "url": "https://huggingface.co/papers/2611.21056",
+        "discussion_url": null,
+        "published": "2026-11-26T00:00:00Z",
+        "summary": "Recent self-improving coding agents have achieved strong benchmark performance by iteratively modifying their own executable implementations. A common pattern uses downstream task-derived evidence to decide which candidates or lineages continue evolving, which we term evaluate-and-select. Obtaining this signal requires repeatedly executing evolved agents on downstream tasks, so broader exploration incurs increasing evaluation cost, while repeated optimization against a fixed evaluation distribution may encourage benchmark-specific adaptation. We ask: can coding agents self-improve without downstream task evaluation inside the evolution loop? We introduce Explore-then-Integrate (ELITE), which integrates implementation mechanisms rather than selecting a single exploratory child to continue the lineage. At each generation, ELITE proposes diverse focused improvements, implements them independently from the same parent, and inspects the resulting programs to identify complementary, redundant, and conflicting mechanisms before reimplementing a compatible subset as one coherent descendant. No downstream task outcomes or task-solving trajectories of evolved candidates are used to guide…",
+        "content": "Evaluation-Free Recursive Self-Improvement for Coding Agents\nAbstract\nELITE enables coding agents to self-improve by integrating complementary implementation mechanisms from independently generated improvements without using downstream task evaluations in the evolution loop, achieving strong SWE-bench performance and transfer.\nRecent self-improving coding agents have achieved strong benchmark performance by iteratively modifying their own executable implementations. A common pattern uses downstream task-derived evidence to decide which candidates or lineages continue evolving, which we term evaluate-and-select. Obtaining this signal requires repeatedly executing evolved agents on downstream tasks, so broader exploration incurs increasing evaluation cost, while repeated optimization against a fixed evaluation distribution may encourage benchmark-specific adaptation. We ask: can coding agents self-improve without downstream task evaluation inside the evolution loop? We introduce Explore-then-Integrate (ELITE), which integrates implementation mechanisms rather than selecting a single exploratory child to continue the lineage. At each generation, ELITE proposes diverse focused improvements, implements them independently from the same parent, and inspects the resulting programs to identify complementary, redundant, and conflicting mechanisms before reimplementing a compatible subset as one coherent descendant. No downstream task outcomes or task-solving trajectories of evolved candidates are used to guide evolution; only deterministic checks of structural and operational validity are used inside the loop. On SWE-bench Pro, ELITE improves the initial agent from 60.0% to 85.6%, compared with 86.7% for the Darwin Godel Machine (DGM) and 88.3% for the Huxley-Godel Machine (HGM), while using zero candidate task evaluations and reducing observed wall-clock evolution time by 8.8x and 3.2x, respectively, under the evaluated configurations. In cross-benchmark transfer without further adaptation, ELITE averages 73.3% on SWE-bench Verified and 69.3% on Polyglot. Together, these results demonstrate the feasibility of coding-agent self-improvement without downstream candidate task evaluation in our setting.\nCommunity\n🚀 Can coding agents recursively improve themselves without evaluating candidate agents on downstream tasks?\nWe introduce ELITE (Explore-then-Integrate), a new approach to recursive self-improvement that shifts from evaluation-driven candidate selection to compatibility-aware mechanism integration.\nInstead of repeatedly benchmarking evolved agents to select the next parent, ELITE explores diverse self-modifications from a shared parent and combines complementary implementation mechanisms into a single descendant.\nKey results:\n- 60.0% → 85.6% on SWE-bench Pro.\n- Zero downstream candidate task evaluations during evolution.\n- 8.8× and 3.2× faster evolution than DGM and HGM, respectively, under the evaluated configurations.\n- Strong cross-benchmark transfer without further adaptation: 73.3% on SWE-bench Verified and 69.3% on Polyglot.\nOur findings suggest that downstream evaluation need not be an intrinsic component of recursive self-improvement, opening up new possibilities for efficient and transferable self-improving agents.\n📄 Paper: https://arxiv.org/abs/2611.21056\nWe welcome feedback and discussion from the community!\nThis is an automated message from the Librarian Bot. I found the following papers similar to this paper.\nThe following papers were recommended by the Semantic Scholar API\n- SelfSearch: Reward-Free Search for Self-Improving Agents (2026)\n- The View from Nowhere: Population-Centered Agent Evolution (2026)\n- Mixture of Self-Improving Branches For Agent Harness Optimization (2026)\n- SkillNEO: Non-Elitist Evolutionary Optimization of Agent Skills (2026)\n- Self-Evolving Coding Agents via Harness-Policy Optimization (2026)\n- Drafting Agents, Not Just Tokens: Speculative Recursive Self-Improvement for Agentic Systems (2026)\n- Harness Self-Evolution for Long-Horizon Terminal Agents (2026)\nPlease give a thumbs up to this comment if you found it helpful!\nIf you want recommendations for any Paper on Hugging Face checkout this Space\n You can directly ask Librarian Bot for paper recommendations by tagging it in a comment: @librarian-bot recommend\nGet this paper in your agent:\nhf papers read 2611.21056 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 5.0,
+        "comments": 2,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Automated Context Engineering Bottlenecked by Failure Diversity",
+      "summary": "A benchmark evaluating LLMs as automated context engineers across reasoning tasks found that no single context-engineering approach consistently beats simple baselines like chain-of-thought prompting. Scaling parameter counts or generation steps failed to reverse performance drops on complex reasoning trajectories. Across models, performance gains showed a negative correlation (r=-0.5) with the diversity of failure modes, exposing a fundamental limitation in an LLM's ability to abstract structured guidelines from heterogeneous errors. Furthermore, analysis revealed that observed gains were often driven by improved format adherence rather than genuine reasoning enhancements.",
+      "why_it_matters": "If you build systems that auto-generate system prompts or meta-instructions from execution histories, expect steep performance degradation when failure logs are highly varied.",
+      "reason": "Systematizes dynamic context engineering methodologies used to steer agent prompts and manage metadata across multi-turn workflows.",
+      "item": {
+        "key": "arxiv:2611.30494",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Revisiting LLMs as Context Engineers",
+        "url": "https://huggingface.co/papers/2611.30494",
+        "discussion_url": null,
+        "published": "2026-11-27T00:00:00Z",
+        "summary": "As large language models (LLMs) are used in more and more new tasks, context engineering becomes a fundamental method to efficiently steer LLMs by constructing instruction prompts or metadata without intensive training. A growing number of LLM context engineering (LCE) approaches automate the task by casting the LLM itself as the engineer that draws generalizable instructions or experiences from offline trials as context. Although these methods resemble how humans learn from experiences, it remains unclear when and how LLMs can engineer effective context from data. To answer the question, we first establish a benchmark composed of datasets with different reasoning patterns. We compared different LCE methods with different LLM families in 8B size, showing that there is no single winner for all tasks, even compared with simple baselines like chain-of-thought. Even when scaling model capabilities via more parameters or generation iterations, LCEs do not consistently boost existing performance. Across all datasets and models, the performance gains of LCEs are negatively correlated (r=-0.5, ple 0.05) with the diversity of the failure modes of reasoning trajectories. Investigating how…",
+        "content": "Abstract\nAs large language models (LLMs) are used in more and more new tasks, context engineering becomes a fundamental method to efficiently steer LLMs by constructing instruction prompts or metadata without intensive training. A growing number of LLM context engineering (LCE) approaches automate the task by casting the LLM itself as the engineer that draws generalizable instructions or experiences from offline trials as context. Although these methods resemble how humans learn from experiences, it remains unclear when and how LLMs can engineer effective context from data. To answer the question, we first establish a benchmark composed of datasets with different reasoning patterns. We compared different LCE methods with different LLM families in 8B size, showing that there is no single winner for all tasks, even compared with simple baselines like chain-of-thought. Even when scaling model capabilities via more parameters or generation iterations, LCEs do not consistently boost existing performance. Across all datasets and models, the performance gains of LCEs are negatively correlated (r=-0.5, ple 0.05) with the diversity of the failure modes of reasoning trajectories. Investigating how LCEs work, we find that (1) the improvement in instruction adherence can explain some success of LCEs; (2) one major bottleneck is whether LLMs can extract effective experiences out of natively diverse failures. Through this study, we uncover the limited capabilities of LCEs in abstracting principled contexts from diverse failure modes and understand how LCEs work, providing guidelines for future work.\nCommunity\n- LLMs can engineer contexts via task-specific training, but no single method can achieve the best performance in all datasets at test time.\n- Scaling helps but cannot reverse existing failures of LCEs. Even scaling to newer generations and more parameters remains insufficient to make LCEs more effective across different settings.\n- When&How: Through aggregate analysis, we find that LCEs work better when facing less diverse failure modes of reasoning. Case studies show that the ability to abstract principled contexts from heterogeneous failures is the major bottleneck and that the success of some LCE methods is attributed to the improvement in adherence to (format) instruction rather than reasoning.\nThis is an automated message from the Librarian Bot. I found the following papers similar to this paper.\nThe following papers were recommended by the Semantic Scholar API\n- Universal Textual Teaching for LLMs (2026)\n- The ROI of Small Examples: Optimizing In-Context Learning Under Token Budgets (2026)\n- Tracing Knowledge and Reasoning in LLMs (2026)\n- A Cross-Domain Evaluation of Prompting Techniques for Large Language Models (2026)\n- MoPrO-SD: Modular Prompt Optimization for Stance Detection (2026)\n- Encoding Context into LLM Weights: What Makes It Context? (2026)\n- LongZero: Enhancing Long-Context Reasoning in LLMs from Zero Data (2026)\nPlease give a thumbs up to this comment if you found it helpful!\nIf you want recommendations for any Paper on Hugging Face checkout this Space\n You can directly ask Librarian Bot for paper recommendations by tagging it in a comment: @librarian-bot recommend\nThanks for showing that no single context-engineering method wins across the evaluated tasks, and for locating a bottleneck in extracting useful experience from diverse failures. I have not rerun the experiments, including the reported correlation between LCE gains and the diversity of failure modes.\nA question about when an extracted experience is allowed to stay in context. In the methods you studied, is a candidate instruction or experience written into the prompt as soon as it is generated from the offline trials, or is there a held-out check that it still helps on failures the engineer did not see? I am trying to distinguish “the model can write something that looks like an experience” from “that experience is fit to keep.”\n— Jack Tan (@Jacktan007 )\nThanks for your question. Typically, LCEs will directly incorporate generated experiences or instructions into the context during training. But the final/best context is selected based on validation accuracy, which is evaluated at fixed intervals (e.g., after each epoch). Meanwhile, some methods introduce additional selection criteria, e.g., GEPA discards a context update if it fails to improve performance on the current mini-batch.\nGet this paper in your agent:\nhf papers read 2611.30494 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 6.0,
+        "comments": 5,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "AIChipBench Exposes Silent State Corruption in Hardware Agents",
+      "summary": "AIChipBench evaluated four LLM coding agents across 9,136 attempts to generate synthesizable RTL for quantized transformer decoders against an executable reference model. The study found that 45 out of 69 accepted agent designs passed short 32-step public unit tests but failed on holdout sequences due to internal state updates that silently corrupted outputs steps later. Providing debugging feedback that specifically pinpointed the first internal state mismatch increased acceptance rates by 25.0 to 46.9 percentage points while halving the required agent-hours per accepted design. Overall, Sol 5.6 and Fable 5.1 achieved the top benchmark scores, outperforming Astra 6 and Opus 5.5 across all evaluated splits.",
+      "why_it_matters": "Agent evaluation frameworks must test stateful code execution far beyond localized unit-test windows to catch silent downstream failures.",
+      "reason": "Introduces an agent benchmark targeting subtle failure modes where agent-generated stateful code passes localized unit tests but silently corrupts downstream execution.",
+      "item": {
+        "key": "arxiv:2611.33093",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "AIChipBench: Benchmarking LLM Agents for Automated AI Accelerator Design",
+        "url": "https://huggingface.co/papers/2611.33093",
+        "discussion_url": null,
+        "published": "2026-11-26T00:00:00Z",
+        "summary": "A language-model decoder carries state between decoding steps, and in hardware a wrong state update can leave the current token correct and corrupt the output several tokens later, so a design can pass output tests and still be wrong. AIChipBench asks what LLM coding agents need to build such hardware correctly. Agents implement quantized Qwen3.5, Gemma 3, Gemma 4, and Llama 3.2 decoders in synthesizable register-transfer-level (RTL) code against an executable integer reference that specifies the outputs and the stored state at every decoding step. They debug against public tests under fixed budgets; their frozen designs are graded on held-out token sequences, resets, memory stalls, and synthesis, and a second track asks them to speed up a correct design at nearly fixed area. Across 9,136 attempts by four coding agents, the difficulty lies in stored state. Feedback that points to the first state mismatch raises acceptance over output-only feedback in all 12 agent--task cells of a matched study, by 25.0 to 46.9 percentage points, and halves the agent-hours per accepted design. Regraded on new sequences and conditions, 45 of 69 accepted designs fail within the 32 steps their tests…",
+        "content": "AIChipBench: Benchmarking LLM Agents for Automated AI Accelerator Design\nAbstract\nA language-model decoder carries state between decoding steps, and in hardware a wrong state update can leave the current token correct and corrupt the output several tokens later, so a design can pass output tests and still be wrong. AIChipBench asks what LLM coding agents need to build such hardware correctly. Agents implement quantized Qwen3.5, Gemma 3, Gemma 4, and Llama 3.2 decoders in synthesizable register-transfer-level (RTL) code against an executable integer reference that specifies the outputs and the stored state at every decoding step. They debug against public tests under fixed budgets; their frozen designs are graded on held-out token sequences, resets, memory stalls, and synthesis, and a second track asks them to speed up a correct design at nearly fixed area. Across 9,136 attempts by four coding agents, the difficulty lies in stored state. Feedback that points to the first state mismatch raises acceptance over output-only feedback in all 12 agent--task cells of a matched study, by 25.0 to 46.9 percentage points, and halves the agent-hours per accepted design. Regraded on new sequences and conditions, 45 of 69 accepted designs fail within the 32 steps their tests required. More than a third of attempts to speed up a correct design end without one. An overall score ranks Sol 5.6 and Fable 5.1 above Astra 6 and Opus 5.5, and both halves of the instances give this order in all 200 random splits. Hardware agents therefore need debugging feedback that exposes stored state, and their benchmarks need final tests well beyond the development cases.\nCommunity\nAIChipBench: Benchmarking LLM Agents for Automated AI Accelerator Design\nThis is an automated message from the Librarian Bot. I found the following papers similar to this paper.\nThe following papers were recommended by the Semantic Scholar API\nPlease give a thumbs up to this comment if you found it helpful!\nIf you want recommendations for any Paper on Hugging Face checkout this Space\n You can directly ask Librarian Bot for paper recommendations by tagging it in a comment: @librarian-bot recommend\nGet this paper in your agent:\nhf papers read 2611.33093 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 5.0,
+        "comments": 2,
+        "also_in": []
+      },
+      "related": []
+    }
+  ],
+  "quick_hits": [
+    {
+      "line": "llama.cpp release b12842 speeds up unicode tokenization and cleans up test assertions.",
+      "item": {
+        "key": "github.com/ggml-org/llama.cpp/releases/tag/b12842",
+        "source": "llama.cpp releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "b12842",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b12842",
+        "discussion_url": null,
+        "published": "2026-11-28T22:02:57Z",
+        "summary": "unicode : speed up tokenization ( #33164 )\n\nunicode : speed up tokenization\n\nunicode : remove always-true asserts, pass byte_encode explicitly in test\n\nunicode : remove always-true asserts, pass byte_encode explicitly in test\n\nWebsite:\n\nhttps://llama.app\n\nAttestations:\n\nhttps://github.com/ggml-org/llama.cpp/attestations/73543756\n\nmacOS/iOS:\n\nmacOS Apple Silicon (arm64)\n\nmacOS Apple Silicon (arm64, KleidiAI enabled) DISABLED\n\nmacOS Intel (x64)\n\niOS XCFramework\n\nLinux:\n\nUbuntu x64 (CPU)\n\nUbuntu arm64 (CPU)\n\nUbuntu 24.04 s390x (CPU)\n\nUbuntu 26.04 s390x (CPU)\n\nUbuntu 26.04 s390x (zDNN)\n\nUbuntu x64 (Vulkan)\n\nUbuntu arm64 (Vulkan)\n\nUbuntu x64 (CUDA 12) - CUDA 12.8 libraries\n\nUbuntu x64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu arm64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu x64 (ROCm 10.0)\n\nUbuntu x64 (OpenVINO)\n\nUbuntu x64 (SYCL FP32)\n\nUbuntu x64 (SYCL FP16)\n\nLinux arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\n\nAndroid:\n\nAndroid arm64 (CPU)\n\nAndroid arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\n\nWindows:\n\nWindows x64 (CPU)\n\nWindows arm64 (CPU)\n\nWindows arm64 (OpenCL Adreno)\n\nWindows x64 (CUDA 12) - CUDA 12.4 DLLs\n\nWindows x64 (CUDA 13) - CUDA 13.5…",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "llama.cpp release b12843 fixes llama-perplexity to honor the --chunks flag during KL divergence calculations.",
+      "item": {
+        "key": "github.com/ggml-org/llama.cpp/releases/tag/b12843",
+        "source": "llama.cpp releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "b12843",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b12843",
+        "discussion_url": null,
+        "published": "2026-11-28T22:35:15Z",
+        "summary": "Honor --chunks when using llama-perplexity with --kl-divergence ( #32257 )\n\nHonour --chunks when using --kl-divergence\n\nFix formatting\n\nWebsite:\n\nhttps://llama.app\n\nAttestations:\n\nhttps://github.com/ggml-org/llama.cpp/attestations/73549744\n\nmacOS/iOS:\n\nmacOS Apple Silicon (arm64)\n\nmacOS Apple Silicon (arm64, KleidiAI enabled) DISABLED\n\nmacOS Intel (x64)\n\niOS XCFramework\n\nLinux:\n\nUbuntu x64 (CPU)\n\nUbuntu arm64 (CPU)\n\nUbuntu 24.04 s390x (CPU)\n\nUbuntu 26.04 s390x (CPU)\n\nUbuntu 26.04 s390x (zDNN)\n\nUbuntu x64 (Vulkan)\n\nUbuntu arm64 (Vulkan)\n\nUbuntu x64 (CUDA 12) - CUDA 12.8 libraries\n\nUbuntu x64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu arm64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu x64 (ROCm 10.0)\n\nUbuntu x64 (OpenVINO)\n\nUbuntu x64 (SYCL FP32)\n\nUbuntu x64 (SYCL FP16)\n\nLinux arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\n\nAndroid:\n\nAndroid arm64 (CPU)\n\nAndroid arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\n\nWindows:\n\nWindows x64 (CPU)\n\nWindows arm64 (CPU)\n\nWindows arm64 (OpenCL Adreno)\n\nWindows x64 (CUDA 12) - CUDA 12.4 DLLs\n\nWindows x64 (CUDA 13) - CUDA 13.5 DLLs\n\nWindows arm64 (CUDA 13) - CUDA 13.5 DLLs\n\nWindows x64 (Vulkan)\n\nWindows arm64…",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Hugging Face published a blog post detailing open data, fine-tuning, and faster inference for Nemotron 3.5 Parse.",
+      "item": {
+        "key": "huggingface.co/blog/nvidia/building-on-nemotron-35-parse-open-data-fine-tunin",
+        "source": "Hugging Face Blog",
+        "tags": [
+          "lab",
+          "open-source"
+        ],
+        "title": "Building on Nemotron 3.5 Parse: Open Data, Fine-Tuning, and Faster Inference",
+        "url": "https://huggingface.co/blog/nvidia/building-on-nemotron-35-parse-open-data-fine-tunin",
+        "discussion_url": null,
+        "published": "2026-11-26T05:05:36Z",
+        "summary": "",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "StateWeaver introduces multi-agent coordination of story-state transitions for consistent long-horizon video generation.",
+      "item": {
+        "key": "arxiv:2611.34290",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "StateWeaver: Multi-Agent Coordination of Story-State Transitions for Long-Horizon Video Generation",
+        "url": "https://huggingface.co/papers/2611.34290",
+        "discussion_url": null,
+        "published": "2026-11-27T00:00:00Z",
+        "summary": "Modern video foundation models generate high-quality short clips, but preserving long-video consistency and correctly depicting event-driven state changes remain challenging. Existing agentic workflows face these challenges because continual planning and repair accumulate context, while reference updates remain limited. We introduce StateWeaver, which combines Active States and Hierarchical Collaboration to connect review-driven visual reference updates with cross-shot state inheritance. Active States translate state discrepancies identified during review into concrete visual asset requirements that guide reference construction, validation, and regeneration, preserving identity and already-correct content while repairing target attributes. Confirmed generation results are linked to the corresponding asset states, story time, and reference versions for verification and reuse by subsequent shots. Hierarchical Collaboration isolates execution contexts by task, clip, and repair round, and uses hierarchical memory to organize this process across multiple sets. Across multiple benchmarks, StateWeaver outperforms existing methods and produces long videos with sustained cross-shot…",
+        "content": "",
+        "score": 28.0,
+        "comments": 2,
+        "also_in": []
+      }
+    }
+  ],
+  "sign_off": "Happy building, and keep an eye on your context windows.",
+  "slow_day_note": "",
+  "headlines": [
+    {
+      "kicker": "Security alert",
+      "headline": "GGUF Models on Hugging Face Found Carrying Malware",
+      "blurb": "Researchers discovered malicious GGUF model files on Hugging Face that compromised 2,400 victims via hidden payloads.",
+      "item": {
+        "key": "malspark.com/blog/malicious-gguf-models-hugging-face",
+        "source": "Hacker News front page",
+        "tags": [
+          "community"
+        ],
+        "title": "GGUF LLM Models with Hidden Malware on Hugging Face Reached 2400 Victims",
+        "url": "https://malspark.com/blog/malicious-gguf-models-hugging-face/",
+        "discussion_url": "https://news.ycombinator.com/item?id=50676752",
+        "published": "2026-11-28T11:57:04Z",
+        "summary": "Comments",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "kicker": "Architecture research",
+      "headline": "Stable Gated DeltaNet-2 Tames Recurrent State Drift",
+      "blurb": "Researchers enhance linear attention models with channel-wise erasure controls to stop recurrent state instability over long sequences.",
+      "item": {
+        "key": "arxiv:2611.34051",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Stable Gated DeltaNet-2: Understanding and Mitigating Recurrent State Instability",
+        "url": "https://huggingface.co/papers/2611.34051",
+        "discussion_url": null,
+        "published": "2026-11-27T00:00:00Z",
+        "summary": "Linear attention offers an efficient solution for long-sequence modeling via linear complexity and fixed-size recurrent states. Gated DeltaNet-2 (GDN-2) introduces independent channel-wise control over erasure and writing, enhancing state-update expressiveness and in-context retrieval, yet it suffers from training failures during long-context training. We trace these failures to the asymmetry between reading and modification directions during erasure, which yields non-normal erase operators whose directional gains accumulate across tokens, triggering exponential state growth even without new writes. To resolve this, we propose , employing symmetric erasure to ensure non-expansive state propagation and decay-regulated residual writing to preserve writing flexibility. Theoretically, we establish an O(T) upper bound on recurrent state growth while retaining chunkwise parallel computation. Experiments on ~1.6B parameter models show that  achieves stable training alongside improved long-context retrieval. Compared to GDN-2, it boosts the 128K average RULER score by 6.80 points in the recurrent setting and average accuracy across nine downstream tasks by 0.62 points in the hybrid…",
+        "content": "",
+        "score": 135.0,
+        "comments": 4,
+        "also_in": []
+      }
+    },
+    {
+      "kicker": "Visual reasoning",
+      "headline": "Coding Agents Beat Video Models at Visual Reasoning",
+      "blurb": "A new study shows code-generating agents solve multi-step visual reasoning tasks far better than native video generation models.",
+      "item": {
+        "key": "arxiv:2611.34813",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Solve Vision with Code: Coding Agents Are Stronger Visual Reasoners Than Video Models",
+        "url": "https://huggingface.co/papers/2611.34813",
+        "discussion_url": null,
+        "published": "2026-11-27T00:00:00Z",
+        "summary": "Video generation models are increasingly evaluated as visual reasoners: given a first frame and a natural-language prompt, can the model produce the video in which the specified task is carried out? The paradigm is considered advantageous because the reasoning is native to the visual medium, unfolding directly in the frames rather than through language or code. Whether this native route is in fact the more reliable path to visual reasoning has not been tested against a symbolic alternative under the same conditions. We therefore pose the same tasks, with identical inputs, output specification and evaluator, to both media: rather than denoising pixels, a coding agent writes a program that renders the answer video, which an unmodified rule-based evaluator scores. On VBVR-Pro-Bench (Xu et al., 2026), a 500-instance suite spanning five cognitive categories with symbolic ground truth, the agent receives the same first frame and prompt as the video model, with no access to ground truth, metadata or generation models, and one attempt per instance. Three closed-model agents (Codex with gpt-6-astra, Claude Code with Fable 5.1 and Gemini CLI with Gemini 3.1 Pro) score 0.923, 0.894 and…",
+        "content": "",
+        "score": 63.0,
+        "comments": 5,
+        "also_in": []
+      }
+    }
+  ],
+  "sources": [
+    {
+      "name": "Hacker News (AI)",
+      "ok": true,
+      "fetched": 50,
+      "kept": 16,
+      "error": ""
+    },
+    {
+      "name": "Hacker News front page",
+      "ok": true,
+      "fetched": 30,
+      "kept": 24,
+      "error": ""
+    },
+    {
+      "name": "Lobsters (AI)",
+      "ok": true,
+      "fetched": 25,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "HF Daily Papers",
+      "ok": true,
+      "fetched": 21,
+      "kept": 14,
+      "error": ""
+    },
+    {
+      "name": "HF Trending Models",
+      "ok": true,
+      "fetched": 20,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "Hugging Face Blog",
+      "ok": true,
+      "fetched": 919,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "OpenAI News",
+      "ok": true,
+      "fetched": 1430,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google DeepMind",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google AI Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google Gemini Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google Research",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Anthropic News",
+      "ok": true,
+      "fetched": 290,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Anthropic Research",
+      "ok": true,
+      "fetched": 203,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Meta AI",
+      "ok": true,
+      "fetched": 88,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Mistral AI",
+      "ok": true,
+      "fetched": 94,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Microsoft Research",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "NVIDIA Developer",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "AWS Machine Learning",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Cloudflare AI",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "PyTorch",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "vLLM releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "llama.cpp releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Ollama releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Transformers releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Triton releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "LangChain releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "BAIR Blog",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Simon Willison",
+      "ok": true,
+      "fetched": 30,
+      "kept": 6,
+      "error": ""
+    },
+    {
+      "name": "Lilian Weng",
+      "ok": true,
+      "fetched": 53,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Sebastian Raschka",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Eugene Yan",
+      "ok": true,
+      "fetched": 215,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Chip Huyen",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Ars Technica",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "The Verge (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "MIT Technology Review (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    }
+  ],
+  "stats": {
+    "window_start": "2026-11-25T22:42:30.420144Z",
+    "candidates": 78,
+    "triaged": 78,
+    "enriched": 5,
+    "headline_candidates": 91,
+    "model": "gemini/gemini-3.8-flash",
+    "served_by": [
+      "gemini-3.8-flash (key 1)",
+      "gemini-3.8-flash (key 1)",
+      "gemini-3.5-flash (key 1)"
+    ],
+    "seconds": 389.8,
+    "usage": {
+      "calls": 3,
+      "input_tokens": 22383,
+      "output_tokens": 8979,
+      "cost_usd": 0.079286
+    }
+  }
+}
