@@ -27,8 +27,11 @@ from __future__ import annotations
 import json
 import logging
 import os
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
+from email.utils import format_datetime
+from html import escape
 from pathlib import Path
 from typing import Any
 
@@ -54,6 +57,15 @@ TODAY_PAGE = "today.html"
 FEED_JSON = "news_today.json"
 FEED_MARKDOWN = "news_today.md"
 BROADCAST_JSON = "broadcast_today.json"
+SITEMAP_FILE = "sitemap.xml"
+ROBOTS_FILE = "robots.txt"
+RSS_FILE = "feed.xml"
+
+#: How many digests the feed carries.
+#:
+#: A feed reader shows what it is given, and a year of digests in one document
+#: helps nobody. Thirty is a month of reading and a few hundred kilobytes.
+RSS_LIMIT = 30
 
 
 class DeliveryError(Exception):
@@ -139,6 +151,80 @@ def render_card(record: DigestRecord, site_dir: Path, config: Config) -> bool:
     return render_png(html, target)
 
 
+def _sitemap_xml(records: Sequence[DigestRecord], base: str) -> str:
+    """A sitemap listing the index and every dated digest.
+
+    The archive is the reason this site is worth crawling at all — one unique,
+    dated page per day, accumulating — and without a sitemap an engine has to
+    discover them by following the index, which it may never get around to.
+    """
+    entries = [(base, records[0].generated_at.date().isoformat() if records else None, "daily")]
+    entries += [
+        (f"{base}{r.date}.html", r.generated_at.date().isoformat(), "yearly") for r in records
+    ]
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>']
+    lines.append('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">')
+    for url, lastmod, freq in entries:
+        lines.append("  <url>")
+        lines.append(f"    <loc>{escape(url, quote=False)}</loc>")
+        if lastmod:
+            lines.append(f"    <lastmod>{lastmod}</lastmod>")
+        lines.append(f"    <changefreq>{freq}</changefreq>")
+        lines.append("  </url>")
+    lines.append("</urlset>")
+    return "\n".join(lines) + "\n"
+
+
+def _robots_txt(base: str) -> str:
+    """Allow everything, and name the sitemap.
+
+    `today.html` is deliberately *not* disallowed: it carries a canonical tag
+    pointing at its dated twin, which is the correct way to resolve a duplicate.
+    Blocking it instead would stop a crawler ever reading that tag.
+    """
+    return (
+        "# Every digest is public, and every one is kept.\n"
+        "User-agent: *\n"
+        "Allow: /\n"
+        f"\nSitemap: {base}{SITEMAP_FILE}\n"
+    )
+
+
+def _rss_xml(records: Sequence[DigestRecord], base: str, title: str) -> str:
+    """An RSS 2.0 feed of the most recent digests.
+
+    Worth more than its size: feed readers and aggregators are how a daily
+    publication gets picked up by people who will not remember to visit, and a
+    feed is also a crawl signal in its own right.
+    """
+    items = []
+    for record in records[:RSS_LIMIT]:
+        url = f"{base}{record.date}.html"
+        items.append(
+            "    <item>\n"
+            f"      <title>{escape(record.title)}</title>\n"
+            f"      <link>{escape(url, quote=False)}</link>\n"
+            f"      <guid isPermaLink=\"true\">{escape(url, quote=False)}</guid>\n"
+            f"      <pubDate>{format_datetime(record.generated_at)}</pubDate>\n"
+            f"      <description>{escape(record.intro)}</description>\n"
+            "    </item>"
+        )
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n'
+        "  <channel>\n"
+        f"    <title>{escape(title)}</title>\n"
+        f"    <link>{escape(base, quote=False)}</link>\n"
+        "    <description>A free daily AI news digest, written each morning "
+        "by an open-source agent.</description>\n"
+        "    <language>en</language>\n"
+        f'    <atom:link href="{escape(base + RSS_FILE, quote=True)}" '
+        'rel="self" type="application/rss+xml"/>\n'
+        + "\n".join(items)
+        + "\n  </channel>\n</rss>\n"
+    )
+
+
 def build_site(archive_dir: Path, site_dir: Path, config: Config) -> int:
     """Rebuild the static site from the whole archive.
 
@@ -165,14 +251,21 @@ def build_site(archive_dir: Path, site_dir: Path, config: Config) -> int:
     # Inside the site a relative URL works offline too; absolute ones go in feeds.
     local_image = CARD_FILE if has_card else None
 
+    base = config.delivery.public_url
+    feed_url = base + RSS_FILE if base else None
+
     for record in records:
         is_newest = record is newest
+        # Both copies name the dated URL as canonical, so `today.html` hands
+        # its ranking to the permanent page instead of competing with it.
         page = to_html(
             record,
             index_href="./",
             image_url=local_image if is_newest else None,
             share_image_url=urls.image if is_newest else None,
             project_url=project,
+            canonical=f"{base}{record.date}.html" if base else None,
+            feed_url=feed_url,
         )
         (site_dir / f"{record.date}.html").write_text(page, encoding="utf-8")
         if is_newest:
@@ -185,9 +278,21 @@ def build_site(archive_dir: Path, site_dir: Path, config: Config) -> int:
             image_url=local_image,
             share_image_url=urls.image,
             project_url=project,
+            base_url=base,
+            feed_url=feed_url,
         ),
         encoding="utf-8",
     )
+
+    # Discovery files. Only written when the site knows its own public URL,
+    # because every entry in all three is an absolute URL.
+    if base:
+        ordered = sorted(records, key=lambda r: r.date, reverse=True)
+        (site_dir / SITEMAP_FILE).write_text(_sitemap_xml(ordered, base), encoding="utf-8")
+        (site_dir / ROBOTS_FILE).write_text(_robots_txt(base), encoding="utf-8")
+        (site_dir / RSS_FILE).write_text(
+            _rss_xml(ordered, base, config.delivery.site_title), encoding="utf-8"
+        )
     if newest is not None:
         feed = to_web_json(
             newest, page_url=urls.dated_page, image_url=urls.image, project_url=project

@@ -12,6 +12,7 @@ light or dark setting.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from html import escape
 from typing import Any
@@ -191,26 +192,110 @@ def _a(text: str, url: str) -> str:
     return f'<a href="{escape(url, quote=True)}">{escape(text)}</a>'
 
 
-def _page(title: str, body: str, *, description: str = "", image_url: str | None = None) -> str:
+def _page(
+    title: str,
+    body: str,
+    *,
+    description: str = "",
+    image_url: str | None = None,
+    canonical: str | None = None,
+    og_type: str = "website",
+    structured_data: dict[str, Any] | list[dict[str, Any]] | None = None,
+    feed_url: str | None = None,
+) -> str:
+    """Wrap a rendered body in the document shell.
+
+    Args:
+        title: Document title.
+        body: Rendered HTML for `<main>`.
+        description: Meta and Open Graph description.
+        image_url: Social preview image, absolute where it is for unfurlers.
+        canonical: The one URL this content should be indexed under. Matters
+            most for `today.html`, which is a copy of the newest dated page and
+            would otherwise compete with it.
+        og_type: `article` for a digest, `website` for the index.
+        structured_data: schema.org JSON-LD, one object or several.
+        feed_url: RSS feed to advertise, so readers and aggregators find it.
+
+    Returns:
+        A complete HTML document.
+    """
     meta = [
         '<meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         '<meta name="color-scheme" content="light dark">',
         f"<title>{escape(title)}</title>",
         f'<meta property="og:title" content="{escape(title, quote=True)}">',
+        f'<meta property="og:type" content="{escape(og_type, quote=True)}">',
+        '<meta name="robots" content="index, follow, max-image-preview:large, '
+        'max-snippet:-1">',
     ]
+    if canonical:
+        meta.append(f'<link rel="canonical" href="{escape(canonical, quote=True)}">')
+        meta.append(f'<meta property="og:url" content="{escape(canonical, quote=True)}">')
     if description:
         meta.append(f'<meta name="description" content="{escape(description, quote=True)}">')
         meta.append(f'<meta property="og:description" content="{escape(description, quote=True)}">')
     if image_url:
         meta.append(f'<meta property="og:image" content="{escape(image_url, quote=True)}">')
         meta.append('<meta name="twitter:card" content="summary_large_image">')
+    if feed_url:
+        meta.append(
+            '<link rel="alternate" type="application/rss+xml" title="NewsRing" '
+            f'href="{escape(feed_url, quote=True)}">'
+        )
+    head = "".join(meta)
+    if structured_data is not None:
+        # `</` is escaped so a title containing it cannot close the script tag.
+        payload = json.dumps(structured_data, ensure_ascii=False).replace("</", "<\\/")
+        head += f'<script type="application/ld+json">{payload}</script>'
     return (
         '<!doctype html>\n<html lang="en"><head>'
-        + "".join(meta)
+        + head
         + f'<link rel="stylesheet" href="{_FONTS}"><style>{_CSS}</style></head>'
         + f"<body><main>{body}</main></body></html>\n"
     )
+
+
+def _news_article(
+    record: DigestRecord,
+    *,
+    canonical: str | None,
+    image_url: str | None,
+    project_url: str | None,
+) -> dict[str, Any]:
+    """schema.org `NewsArticle` for one digest.
+
+    A digest is a dated piece of original writing about the day's news, which
+    is what this type is for. It is also what makes the archive eligible to be
+    crawled as a publication with a history rather than one page that changes.
+    """
+    publisher: dict[str, Any] = {"@type": "Organization", "name": "NewsRing"}
+    if project_url:
+        publisher["url"] = project_url
+    data: dict[str, Any] = {
+        "@context": "https://schema.org",
+        "@type": "NewsArticle",
+        "headline": record.title[:110],
+        "description": record.intro,
+        "datePublished": record.generated_at.isoformat(),
+        "dateModified": record.generated_at.isoformat(),
+        "inLanguage": "en",
+        "isAccessibleForFree": True,
+        "author": publisher,
+        "publisher": publisher,
+        "keywords": "AI news, artificial intelligence, machine learning, LLM",
+    }
+    if canonical:
+        data["url"] = canonical
+        data["mainEntityOfPage"] = canonical
+    if image_url:
+        data["image"] = image_url
+    if record.headlines:
+        data["about"] = [
+            {"@type": "Thing", "name": h.headline[:110]} for h in record.headlines[:5]
+        ]
+    return data
 
 
 def _cta(project_url: str) -> str:
@@ -238,6 +323,8 @@ def to_html(
     image_url: str | None = None,
     share_image_url: str | None = None,
     project_url: str | None = None,
+    canonical: str | None = None,
+    feed_url: str | None = None,
 ) -> str:
     """Render a digest as a standalone web page.
 
@@ -250,6 +337,10 @@ def to_html(
             tags, which link unfurlers fetch from outside the site. Defaults
             to `image_url`.
         project_url: Where readers can get their own feed.
+        canonical: The dated page's own URL. `today.html` renders the same
+            digest and passes the same value, so the two stop competing for
+            the same content and the dated one wins.
+        feed_url: RSS feed to advertise in the document head.
 
     Returns:
         A complete HTML document.
@@ -302,6 +393,15 @@ def to_html(
         "\n".join(out),
         description=record.intro,
         image_url=share_image_url or image_url,
+        canonical=canonical,
+        og_type="article",
+        structured_data=_news_article(
+            record,
+            canonical=canonical,
+            image_url=share_image_url,
+            project_url=project_url,
+        ),
+        feed_url=feed_url,
     )
 
 
@@ -312,6 +412,8 @@ def index_html(
     image_url: str | None = None,
     share_image_url: str | None = None,
     project_url: str | None = None,
+    base_url: str = "",
+    feed_url: str | None = None,
 ) -> str:
     """Render the site's front page: today's card, then every digest, newest first.
 
@@ -340,6 +442,28 @@ def index_html(
         out.append('<p><a href="today.html">Read today\'s digest →</a></p>')
     if project_url:
         out.append(_cta(project_url))
+    collection: dict[str, Any] = {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "name": f"{site_title}: daily AI news digests",
+        "description": (
+            "Every NewsRing digest, newest first. A free daily roundup of AI news, "
+            "written each morning by an open-source agent."
+        ),
+        "inLanguage": "en",
+        "isAccessibleForFree": True,
+        "hasPart": [
+            {
+                "@type": "NewsArticle",
+                "headline": r.title[:110],
+                "datePublished": r.generated_at.isoformat(),
+                **({"url": f"{base_url}{r.date}.html"} if base_url else {}),
+            }
+            for r in newest
+        ],
+    }
+    if base_url:
+        collection["url"] = base_url
     out.append("<h3>Every digest</h3>")
     out.append(
         '<ul class="index">'
@@ -352,8 +476,14 @@ def index_html(
     return _page(
         site_title,
         "\n".join(out),
-        description="A daily AI news digest written by NewsRing.",
+        description=(
+            "A free daily AI news digest, written each morning by an open-source "
+            "agent. Every edition is kept, newest first."
+        ),
         image_url=share_image_url or image_url,
+        canonical=base_url or None,
+        structured_data=collection,
+        feed_url=feed_url,
     )
 
 
