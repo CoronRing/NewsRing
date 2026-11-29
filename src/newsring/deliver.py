@@ -204,7 +204,7 @@ def _rss_xml(records: Sequence[DigestRecord], base: str, title: str) -> str:
             "    <item>\n"
             f"      <title>{escape(record.title)}</title>\n"
             f"      <link>{escape(url, quote=False)}</link>\n"
-            f"      <guid isPermaLink=\"true\">{escape(url, quote=False)}</guid>\n"
+            f'      <guid isPermaLink="true">{escape(url, quote=False)}</guid>\n'
             f"      <pubDate>{format_datetime(record.generated_at)}</pubDate>\n"
             f"      <description>{escape(record.intro)}</description>\n"
             "    </item>"
@@ -219,9 +219,7 @@ def _rss_xml(records: Sequence[DigestRecord], base: str, title: str) -> str:
         "by an open-source agent.</description>\n"
         "    <language>en</language>\n"
         f'    <atom:link href="{escape(base + RSS_FILE, quote=True)}" '
-        'rel="self" type="application/rss+xml"/>\n'
-        + "\n".join(items)
-        + "\n  </channel>\n</rss>\n"
+        'rel="self" type="application/rss+xml"/>\n' + "\n".join(items) + "\n  </channel>\n</rss>\n"
     )
 
 

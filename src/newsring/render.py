@@ -227,8 +227,7 @@ def _page(
         f"<title>{escape(title)}</title>",
         f'<meta property="og:title" content="{escape(title, quote=True)}">',
         f'<meta property="og:type" content="{escape(og_type, quote=True)}">',
-        '<meta name="robots" content="index, follow, max-image-preview:large, '
-        'max-snippet:-1">',
+        '<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">',
     ]
     if canonical:
         meta.append(f'<link rel="canonical" href="{escape(canonical, quote=True)}">')
@@ -292,9 +291,7 @@ def _news_article(
     if image_url:
         data["image"] = image_url
     if record.headlines:
-        data["about"] = [
-            {"@type": "Thing", "name": h.headline[:110]} for h in record.headlines[:5]
-        ]
+        data["about"] = [{"@type": "Thing", "name": h.headline[:110]} for h in record.headlines[:5]]
     return data
 
 
