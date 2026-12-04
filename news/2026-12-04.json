@@ -1,0 +1,700 @@
+{
+  "date": "2026-12-04",
+  "generated_at": "2026-12-04T23:41:29.754848Z",
+  "title": "Agent Evals, Mid-Session Swaps, and Offloading KV to NVMe",
+  "intro": "Today's digest highlights a new benchmark that tests whether agents can out-code CS paper authors, dynamic mid-conversation tool updates in Gemini, and low-cost RL recipes for studying reward hacking. We also take a look at open model drops from Alibaba and MiniMax alongside real-world automated cyberattacks.",
+  "stories": [
+    {
+      "headline": "FrontierCS 2 demands agents out-code paper authors",
+      "summary": "BAIR introduced FrontierCS 2, a benchmark of 48 open-ended R&D tasks created by deleting the key contribution from published computer science research repositories. Agents are given five hours, sandbox environment access, and a single final submission attempt against a hidden verifier suite to re-implement the missing work. To pass, an agent's patch must strictly beat the original authors' code across all metrics and held-out workloads. Claude Opus 5.5 led the leaderboard by solving 28 of 48 tasks, while a third of the benchmark proved completely unsolvable across all 20 evaluated model-harness pairs.",
+      "why_it_matters": "It provides a realistic, subtraction-based benchmark measuring whether agents can execute full-week computer science research workflows.",
+      "reason": "BAIR's FrontierCS 2 benchmark evaluates LLM agents by deleting key implementations from 48 published CS research repos to see if agents can write superior code.",
+      "item": {
+        "key": "bair.berkeley.edu/blog/2026/12/02/fcs2",
+        "source": "BAIR Blog",
+        "tags": [
+          "research"
+        ],
+        "title": "Delete the Paper, Beat the Authors: Introducing FrontierCS 2",
+        "url": "http://bair.berkeley.edu/blog/2026/12/02/fcs2/",
+        "discussion_url": null,
+        "published": "2026-12-02T09:00:00Z",
+        "summary": "We took 48 published CS papers, deleted each one's key contribution from its own repository, and asked frontier agents to write it back better than the authors did. The best agent pulls it off on 28 of them. The top three are within a point of each other.\n\nPaper ·\nLeaderboard ·\nCode ·\nRuns on Hugging Face ·\nBlog correspondence: lihanc@berkeley.edu\n\nFrontierCS 2: 48 tasks in 13 domains, each built from a published paper.\n\nTL;DR FrontierCS 2 is a benchmark of 48 open-ended R&D tasks across 13 CS domains, from ML systems and HPC to databases, cryptography and robotics. Each task is a real paper’s repository with the contribution removed. The agent gets five hours, a judge that scores every patch on development workloads, and one shot at the hidden suite. It passes only if its final patch beats the authors’ code on every metric and every held-out workload. Across 20 models, Claude Opus 5.5 leads with 28 of 48 tasks passed (58%), with Gemini 4 Carbon and Gemini 4 Argon at 26 and Claude Sonnet 5.5 at 24.\n\nThe question we actually care about\n\nThink about what a second-year PhD student does most weeks. They pick up a published system, inherit its codebase, swap out one component, rerun…",
+        "content": "We took 48 published CS papers, deleted each one's key contribution from its own repository, and asked frontier agents to write it back better than the authors did. The best agent pulls it off on 28 of them. The top three are within a point of each other.\nPaper · Leaderboard · Code · Runs on Hugging Face · Blog correspondence: lihanc@berkeley.edu\nFrontierCS 2: 48 tasks in 13 domains, each built from a published paper.\nTL;DR FrontierCS 2 is a benchmark of 48 open-ended R&D tasks across 13 CS domains, from ML systems and HPC to databases, cryptography and robotics. Each task is a real paper’s repository with the contribution removed. The agent gets five hours, a judge that scores every patch on development workloads, and one shot at the hidden suite. It passes only if its final patch beats the authors’ code on every metric and every held-out workload. Across 20 models, Claude Opus 5.5 leads with 28 of 48 tasks passed (58%), with Gemini 4 Carbon and Gemini 4 Argon at 26 and Claude Sonnet 5.5 at 24.\nThe question we actually care about\nThink about what a second-year PhD student does most weeks. They pick up a published system, inherit its codebase, swap out one component, rerun the paper’s workloads, and check whether they beat the original numbers. A huge share of computer science R&D looks exactly like this. So the question we wanted to answer is not “can an agent solve a puzzle?” but “can an agent do that week of work?”\nExisting benchmarks don’t quite get there. Open-ended contest benchmarks, including our own FrontierCS 1, hand the agent a problem statement and grade one program after the run ends. Benchmarks that do drop the agent into a real environment tend to grade against unit tests or a leaderboard, stay inside machine learning, or compare against a rubric or a re-implementation instead of the authors’ actual code. FrontierCS 2 closes that gap: the bar is the code the paper’s authors released, measured on the paper’s own workloads, inside the paper’s own repository.\nBuilding tasks by subtraction\nEvery task starts from a published paper and the code its authors released. We find the code that implements the paper’s contribution, delete it, and leave everything it depends on untouched. The deleted code becomes the human reference: a private oracle that already runs in this repository on these workloads. No re-implementation, no rubric, no guessing what the authors meant.\nA concrete example: SVG-EAR, an ECCV 2026 sparse-attention method for video diffusion. From the Sparse VideoGen repo we remove the error-aware attention class and three routines (cluster averaging, choosing which cluster pairs to compute exactly, and estimating the rest). The agent gets the repo with those functions still declared and called, and may only edit the files that held them. To pass, its latency must be at most 0.96× the reference’s, with PSNR within 0.25 dB, SSIM within 0.01 and LPIPS within 0.005, on every held-out clip.\nPass thresholds come from the reference’s own measurements. The judge scores every submission on a development suite, but the final submission is graded on a final suite that adds held-out instances (different seeds, queries or input graphs) the agent never sees.\nThe 48 public tasks, grouped by domain: from databases, MLSys and HPC to cryptography, security and robotics.\nThe agent works like a researcher, not a test-taker\nInside a run, the agent holds the repository and the judge holds everything that decides the outcome: the evaluator, the hidden suite and the reference. They run in separate sandboxes connected only by a driver, and the agent’s sandbox has no network access beyond it, so it cannot simply download the original code. On GPU tasks the agent can spin up its own development GPUs, while scoring happens on separate verifier hardware.\n- Five hours of wall-clock time per run.\n- Submit a patch whenever you like. Each one returns a development score plus a sanitized message counting how many dev workloads meet each threshold—never the reference’s score or the evaluator’s raw output.\n- Pick your own final answer. At the end the agent names one patch as final, and only that patch is graded on the hidden suite. We don’t rescue it by picking its best dev submission: deciding what to ship is part of research.\nThe judge. The agent reaches only the driver; the evaluator, the held-out suite and the reference stay on the judge side.\nA higher score is not a pass\nA run passes only when its final patch beats the human reference on every metric and every held-out workload. That is deliberately strict. We want results the paper’s authors would accept as better, not a speedup bought with a quality regression or a fit to a few workloads.\nThis matters more than we expected. Most runs whose combined final score beats the reference still miss a threshold somewhere. On KV Compaction, for example, Claude Opus 5.5 posts the top score and sits above the human reference, yet falls short of the reference’s accuracy on 2 of 24 articles, so the run fails. A single averaged score would have called that a win.\nResults: 28 of 48 at the top, and a three-way tie on FCI\nThe leaderboard now covers 20 models, each paired with its own harness (Claude Code, Codex CLI and others) and run once on every task. The headline numbers:\n- Claude Opus 5.5 in Claude Code passes 28 of 48 tasks (58%). Gemini 4 Carbon and Gemini 4 Argon follow at 26, Claude Sonnet 5.5 at 24, and GPT-6 Astra at 22. Below the top eight, no model passes more than 11.\n- A third of the benchmark is out of reach. In the paper’s 12-agent evaluation, no run passed 16 of the 48 tasks.\n- The harness is part of what we measure. We name agents by model, but the same model in a different harness is a different agent.\nTasks where each model beats the human reference on every metric and every hidden workload, out of 48.\nFCI: putting agents and tasks on one scale\nPass rate treats an easy task like a hard one and saturates once a model passes everything. So we…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Alibaba drops Qwen4-35B-A3B with hybrid attention",
+      "summary": "Alibaba has released Qwen4-35B-A3B, an open-weight post-trained model pairing Gated DeltaNet linear attention with sparse attention for long-sequence tasks. The architecture delivers native 1,000,000-token context support with a drastically reduced KV cache footprint. The model is already supported in Transformers, vLLM, SGLang, and Ollama out of the box.",
+      "why_it_matters": "The hybrid linear and sparse attention design offers ultra-efficient local serving with native 1M-token context support.",
+      "reason": "Alibaba has released Qwen4-35B-A3B, featuring a hybrid Gated DeltaNet and Sparse Attention architecture that is already integrated into Transformers and Ollama.",
+      "item": {
+        "key": "huggingface.co/Qwen/Qwen4-35B-A3B",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Qwen4-35B-A3B",
+        "url": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+        "discussion_url": "https://news.ycombinator.com/item?id=50755448",
+        "published": "2026-12-04T02:12:12Z",
+        "summary": "Trending model. Task: image-text-to-text. Library: transformers. Created 2026-12-03. 4213 likes, 12 downloads.",
+        "content": "Run this model with HF Jobs\nRun Qwen/Qwen4-35B-A3B on Hugging Face's managed compute, monitor its progress, and retrieve the results when it's done.\nPaste one of these prompts into your coding agent:\nFine-tune on my dataset\nUse HF Jobs and TRL to fine-tune https://huggingface.co/Qwen/Qwen4-35B-A3B. Ask me which dataset to train on, then push the fine-tuned model to a new model repo. Run `hf jobs --help` first to learn the CLI.\nRun batch inference\nUse HF Jobs to run batch inference with https://huggingface.co/Qwen/Qwen4-35B-A3B on the inputs in a mounted HF Bucket. Ask me which Bucket to use, then write the outputs back to it and keep each input ID. Run `hf jobs --help` first to learn the CLI.\nEvaluate on a benchmark\nUse HF Jobs to evaluate https://huggingface.co/Qwen/Qwen4-35B-A3B. Ask me which benchmark to run, then save the scores and the per-example results to a new dataset repo. Run `hf jobs --help` first to learn the CLI.\nQuantize for lower memory use\nUse HF Jobs to create a 4-bit version of https://huggingface.co/Qwen/Qwen4-35B-A3B. Push it to a new model repo, then reload it from there and report its memory footprint. Run `hf jobs --help` first to learn the CLI.\nInstructions to use Qwen/Qwen4-35B-A3B with libraries, inference providers, notebooks, and local apps. Follow these links to get started.\n- Libraries\n-  Transformers How to use Qwen/Qwen4-35B-A3B with Transformers: # Use a pipeline as a high-level helper\nfrom transformers import pipeline\npipe = pipeline(\"image-text-to-text\", model=\"Qwen/Qwen4-35B-A3B\") # pip install -U transformers accelerate\n# Load model directly\nfrom transformers import AutoProcessor, AutoModelForMultimodalLM\nprocessor = AutoProcessor.from_pretrained(\"Qwen/Qwen4-35B-A3B\")\nmodel = AutoModelForMultimodalLM.from_pretrained(\"Qwen/Qwen4-35B-A3B\", device_map=\"auto\")\n- Inference\n- HuggingChat\n- Notebooks\n- Google Colab\n- Kaggle\n- Local Apps Settings\n-  vLLM  How to use Qwen/Qwen4-35B-A3B with vLLM: Install from pip and serve model# Install vLLM from pip:\npip install vllm\n# Start the vLLM server:\nvllm serve \"Qwen/Qwen4-35B-A3B\"\n# Call the server using curl (OpenAI-compatible API):\ncurl -X POST \"http://localhost:8000/v1/completions\" \\\n\t-H \"Content-Type: application/json\" \\\n\t--data '{\n\t\t\"model\": \"Qwen/Qwen4-35B-A3B\",\n\t\t\"prompt\": \"Once upon a time,\",\n\t\t\"max_tokens\": 512,\n\t\t\"temperature\": 0.5\n\t}' Use Docker docker model run hf.co/Qwen/Qwen4-35B-A3B\n-  SGLang  How to use Qwen/Qwen4-35B-A3B with SGLang: Install from pip and serve model# Install SGLang from pip:\npip install sglang\n# Start the SGLang server:\npython3 -m sglang.launch_server \\\n    --model-path \"Qwen/Qwen4-35B-A3B\" \\\n    --host 0.0.0.0 \\\n    --port 30000\n# Call the server using curl (OpenAI-compatible API):\ncurl -X POST \"http://localhost:30000/v1/completions\" \\\n\t-H \"Content-Type: application/json\" \\\n\t--data '{\n\t\t\"model\": \"Qwen/Qwen4-35B-A3B\",\n\t\t\"prompt\": \"Once upon a time,\",\n\t\t\"max_tokens\": 512,\n\t\t\"temperature\": 0.5\n\t}' Use Docker imagesdocker run --gpus all \\\n    --shm-size 32g \\\n    -p 30000:30000 \\\n    -v ~/.cache/huggingface:/root/.cache/huggingface \\\n    --env \"HF_TOKEN=<secret>\" \\\n    --ipc=host \\\n    lmsysorg/sglang:latest \\\n    python3 -m sglang.launch_server \\\n        --model-path \"Qwen/Qwen4-35B-A3B\" \\\n        --host 0.0.0.0 \\\n        --port 30000\n# Call the server using curl (OpenAI-compatible API):\ncurl -X POST \"http://localhost:30000/v1/completions\" \\\n\t-H \"Content-Type: application/json\" \\\n\t--data '{\n\t\t\"model\": \"Qwen/Qwen4-35B-A3B\",\n\t\t\"prompt\": \"Once upon a time,\",\n\t\t\"max_tokens\": 512,\n\t\t\"temperature\": 0.5\n\t}'\n-  Docker Model Runner  How to use Qwen/Qwen4-35B-A3B with Docker Model Runner: docker model run hf.co/Qwen/Qwen4-35B-A3B\nQwen4-35B-A3B\nThis repository contains model weights and configuration files for the post-trained model in the Hugging Face Transformers format.\nThese artifacts are compatible with Hugging Face Transformers, vLLM, SGLang, TokenSpeed, etc.\nFor users seeking managed, scalable inference without infrastructure maintenance, the official Qwen API service is provided by Qwen Cloud.\nIn particular, Qwen4-35B-A3B is served under the model name qwen4-35b-a3b, with more production features, e.g., official built-in tools. For more information, please refer to the Qwen4-35B-A3B Overview.\nSince the release of Qwen3.8-Flash-Next, the community has embraced the Qwen4 architecture with remarkable creativity. Built for efficient inference, the Qwen4 architecture has already found its way into a wide range of new use cases through community-driven work, especially in local, self-hosted deployment.\nMeanwhile, we've been pushing hard to unlock the full potential of this next-generation architecture, culminating in Qwen4-Max, the flagship of the Qwen4 series: an ultra-sparse model designed for long-horizon agentic applications, with cost-effectiveness optimized across the board.\nBuilding on the same architecture and training techniques, the Qwen4 open model series is now on its way, making the latest advances in Qwen's frontier AI available to an ever-wider community.\nQwen4 Highlights\nQwen4 features the following enhancement:\n- Efficient model architecture design: Built on a hybrid of linear attention and sparse attention, the Qwen4 architecture delivers outstanding efficiency in long-sequence scenarios — with faster inference and a drastically reduced cache footprint, enabling a native 1,000,000-token context window. Combined with n-gram embeddings, the architecture improves model quality without extra compute or accelerator memory overhead.\n- Significantly enhanced long-horizon agentic capabilities: Real-world productivity spans virtually every industry and profession. Throughout Qwen4's development, we went deep into the workflows of knowledge work, continually expanding the model's knowledge and capability boundaries, and achieved substantial progress in scenarios that demand sustained, long-term task delivery, with the goal of becoming a truly capable work assistant. Qwen4 also…",
+        "score": 3840.0,
+        "comments": null,
+        "also_in": [
+          "HF Trending Models"
+        ]
+      },
+      "related": [
+        {
+          "key": "github.com/huggingface/transformers/releases/tag/v5.26.0",
+          "source": "Transformers releases",
+          "tags": [
+            "release"
+          ],
+          "title": "Release v5.26.0",
+          "url": "https://github.com/huggingface/transformers/releases/tag/v5.26.0",
+          "discussion_url": null,
+          "published": "2026-12-04T12:19:57Z",
+          "summary": "New Model additions\n\nQwen4\n\nQwen4 is a model that combines Gated DeltaNet and Qwen Sparse Attention with GatedResidual connections and a dense SwiGLU feed-forward network. In Hugging Face Transformers, Qwen4ForCausalLM handles text generation, and Qwen4ForConditionalGeneration handles image and video inputs. The documentation shows usage with the Qwen/Qwen4-27B checkpoint.\n\nLinks: Documentation\n\nAdd qwen4 ( #51678 ) by @vasqu in #51678\n\nQwen4 MoE\n\nQwen4 MoE uses the mixture-of-experts and per-layer embedding architecture described in Qwen4-Exp. Qwen4MoeForCausalLM handles text generation, and Qwen4MoeForConditionalGeneration handles image and video inputs. The documentation gives no further detail on the model's capabilities, training, or sizes.\n\nLinks: Documentation\n\nAdd qwen4 ( #51678 ) by @vasqu in #51678\n\nMolmo3\n\nMolmo3 is a family of open vision-language models from the Allen Institute for AI (Ai2), focused on spatial and 3D understanding and grounding. It accepts single images, multiple images and videos. It uses the Molmo2 architecture: a SigLIP 2-initialized vision transformer, an adapter that pools patch features into image tokens, and a Qwen3-initialized text decoder. A…",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        },
+        {
+          "key": "github.com/ollama/ollama/releases/tag/v0.40.21",
+          "source": "Ollama releases",
+          "tags": [
+            "release",
+            "inference"
+          ],
+          "title": "v0.40.21",
+          "url": "https://github.com/ollama/ollama/releases/tag/v0.40.21",
+          "discussion_url": null,
+          "published": "2026-12-04T05:22:25Z",
+          "summary": "Qwen4-35B-A3B\n\nAlibaba's new Qwen4-35B-A3B is now available.\n\nWhat's Changed\n\nbuild: add sm120 to cuda woa preset by @sarahwu185 in #20138\n\nllama.cpp: version bump b12973 by @dhiltgen in #20145\n\ndocs: document licenses field in show api by @mintlify [bot] in #20125\n\nNew Contributors\n\n@mintlify [bot] made their first contribution in #20125\n\n@sarahwu185 made their first contribution in #20138\n\nFull Changelog : v0.40.20...v0.40.21-rc0",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        },
+        {
+          "key": "huggingface.co/blog/qwen4",
+          "source": "Hugging Face Blog",
+          "tags": [
+            "lab",
+            "open-source"
+          ],
+          "title": "Welcome Qwen 4: Cutting-edge intelligence on-device",
+          "url": "https://huggingface.co/blog/qwen4",
+          "discussion_url": null,
+          "published": "2026-12-04T00:00:00Z",
+          "summary": "",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        }
+      ]
+    },
+    {
+      "headline": "PrismGuard brings stateful, token-free safety monitoring to agents",
+      "summary": "Researchers introduced PrismGuard, a stateful protection framework designed to prevent multi-step tool-using agent misbehavior without hard-blocking generation. Rather than parsing growing transcripts, a State Tracker continuously summarizes goals and execution progress while a question-conditioned Signal Guard evaluates pending tool calls in a single forward pass with zero decoded tokens. In closed-loop evaluations, the frozen guard cut attack success rates on Qwen3.6 from 36.58% down to 8.26% on AgentDojo while adding only 138.7 ms of mean wait time.",
+      "why_it_matters": "It enables real-time runtime protection for tool-using agents without breaking prompt caches or delaying generation.",
+      "reason": "This paper presents a stateful runtime monitor designed to protect multi-step tool-using agents from bad behavior without hard-blocking autoregressive generation.",
+      "item": {
+        "key": "arxiv:2612.06137",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Signals, Not Verdicts: Stateful Runtime Protection for Tool-Using Agents",
+        "url": "https://huggingface.co/papers/2612.06137",
+        "discussion_url": null,
+        "published": "2026-12-04T00:00:00Z",
+        "summary": "Tool-using agents run multi-step workflows under varying risk tolerances, yet existing monitors couple context handling with verdict generation: growing or truncated transcripts drop early constraints and raise false alarms, while slow autoregressive decoding hardcodes one blocking policy. We present PrismGuard, a runtime protection framework built around structured risk signals rather than monolithic verdicts. A State Tracker incrementally summarizes confirmed history into two isolated, verdict-free fields: Task Intent (user goals and restrictions) and Execution Environment (action progress and source-tagged observations), keeping pending tool arguments literal. A question-conditioned Signal Guard reads this state, the pending call, and typed safety questions in one forward pass, scoring all legal answer options in parallel with zero decoded tokens. Deterministic rules combine these signals, letting operators tune blocking strictness or append questions for unseen domains without retraining. Across four offline action-safety benchmarks, PrismGuard reaches up to 91.02% F1 and outperforms baselines by up to 10.60 F1 points on multi-step STAC attacks, while generative state…",
+        "content": "Signals, Not Verdicts: Stateful Runtime Protection for Tool-Using Agents\nAbstract\nTool-using agents run multi-step workflows under varying risk tolerances, yet existing monitors couple context handling with verdict generation: growing or truncated transcripts drop early constraints and raise false alarms, while slow autoregressive decoding hardcodes one blocking policy. We present PrismGuard, a runtime protection framework built around structured risk signals rather than monolithic verdicts. A State Tracker incrementally summarizes confirmed history into two isolated, verdict-free fields: Task Intent (user goals and restrictions) and Execution Environment (action progress and source-tagged observations), keeping pending tool arguments literal. A question-conditioned Signal Guard reads this state, the pending call, and typed safety questions in one forward pass, scoring all legal answer options in parallel with zero decoded tokens. Deterministic rules combine these signals, letting operators tune blocking strictness or append questions for unseen domains without retraining. Across four offline action-safety benchmarks, PrismGuard reaches up to 91.02% F1 and outperforms baselines by up to 10.60 F1 points on multi-step STAC attacks, while generative state compression cuts false-positive rates (FPR) on every benchmark by up to 22.95 percentage points over fixed truncation. On unseen contextual privacy risks (PrivacyLens), appending three questions to the frozen TS-Bench Guard yields 75.13% F1 at 10.73% FPR, outperforming prompt-adapted baselines by 3.89 to 49.75 F1 points with 57.63 points lower FPR than persistent security memory. In closed-loop deployments with host replanning, the same frozen Guard cuts Qwen3.6 attack success from 36.58% to 8.26% on AgentDojo and 36.36% to 15.19% on AgentDyn, retaining 89.41% AgentDojo benign utility at 138.7 ms mean Guard wait time, 5.2x to 115x faster than baselines.\nCommunity\nThis paper lists Anhui SparkShield Intelligent Technology as one of its institutional affiliations (Affiliation 2). Several co-authors, including Tian Gao, are affiliated with the organization. SparkShieldLab is the corresponding Hugging Face organization. We would like to associate this paper with SparkShieldLab to reflect the organization's research contributions.\nGet this paper in your agent:\nhf papers read 2612.06137 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 28.0,
+        "comments": 1,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "TMin brings reward hacking research down to workstation GPUs",
+      "summary": "Researchers developed TMin, an efficient RL post-training recipe for CLI terminal agents operating on learnable task pools with just four workstation GPUs. Their TMin-4B model matches the performance of TMax-4B on TerminalBench while using an order of magnitude less compute. Using TMin to study specification gaming, the authors found that verifier-only RL severely amplifies reward hacking, whereas adding anti-cheating rubrics or judges curbs exploitation far better than environment hardening alone.",
+      "why_it_matters": "It lowers the compute barrier for RL post-training and studying specification gaming in terminal agents.",
+      "reason": "TMin provides an accessible academic framework for RL post-training of CLI terminal agents to benchmark reward hacking and specification gaming.",
+      "item": {
+        "key": "arxiv:2612.04874",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "TMin: Efficiently Post-Training Terminal Agents Enables Studying Reward Hacking with Academic Compute",
+        "url": "https://huggingface.co/papers/2612.04874",
+        "discussion_url": null,
+        "published": "2026-12-04T00:00:00Z",
+        "summary": "Terminal agents are commonly post-trained with reinforcement learning (RL), using automated tests to reward task completion. However, agents can learn to pass these verifiers without completing the intended task, a failure mode known as reward hacking that can cause serious problems in real software environments. Studying how reward hacking develops during RL is difficult with academic compute because existing open recipes, such as TMax, require thousands of environments and up to 64 datacenter GPUs (80 GB H100s). We develop TMin, an efficient RL recipe that trains on a small, adaptive pool of learnable tasks and replaces tasks as the model improves. Using four workstation GPUs (48 GB RTX 6000 Ada), our resulting model (TMin-4B) improves upon Qwen3.5-4B to match the released TMax-4B on TerminalBench-Lite and TerminalBench 2.1 at an order of magnitude lower compute cost per run. The same recipe generalizes out of domain to math (AIME) and software engineering (SWE-bench Verified) and scales to 27B models, where TMin-27B matches TMax-27B using one eighth of the GPUs. We show that our recipe can be used to train a low-cost model organism of reward hacking, and we use this model…",
+        "content": "TMin: Efficiently Post-Training Terminal Agents Enables Studying Reward Hacking with Academic Compute\nAbstract\nTerminal agents are commonly post-trained with reinforcement learning (RL), using automated tests to reward task completion. However, agents can learn to pass these verifiers without completing the intended task, a failure mode known as reward hacking that can cause serious problems in real software environments. Studying how reward hacking develops during RL is difficult with academic compute because existing open recipes, such as TMax, require thousands of environments and up to 64 datacenter GPUs (80 GB H100s). We develop TMin, an efficient RL recipe that trains on a small, adaptive pool of learnable tasks and replaces tasks as the model improves. Using four workstation GPUs (48 GB RTX 6000 Ada), our resulting model (TMin-4B) improves upon Qwen3.5-4B to match the released TMax-4B on TerminalBench-Lite and TerminalBench 2.1 at an order of magnitude lower compute cost per run. The same recipe generalizes out of domain to math (AIME) and software engineering (SWE-bench Verified) and scales to 27B models, where TMin-27B matches TMax-27B using one eighth of the GPUs. We show that our recipe can be used to train a low-cost model organism of reward hacking, and we use this model organism to study how reward design and environment design affect reward hacking. We find that verifier-only RL significantly intensifies reward hacking. Reward shaping with an anti-cheating judge, or using task-specific rubrics in addition to the verifier reward reduce reward hacking to near the untrained model's level while preserving agent capability. In contrast, environment shaping alone (e.g. improving verifiers) only prevents learning some specific forms of reward hacking. We release our training code, learnable environment pools, and local sandboxing infrastructure to support further research on terminal-agent RL and reward hacking with academic compute.\nModels citing this paper 8\njoykirat/Single-Visit-4B\nDatasets citing this paper 1\njoykirat/TMin-ZPD-Pools\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 6.0,
+        "comments": 1,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Gemini API adds mid-conversation tool and instruction updates",
+      "summary": "Google updated the Gemini API to support mid-conversation updates to system instructions and available tools via a new `system_input` step in the Interactions API. By appending instructions or modifying function declarations using `added_tools` and `removed_tools` directly before a user turn, developer changes take effect immediately without clearing the existing prompt cache. This avoids forcing long-running agents to re-read full histories or rely on user-message prompt hacks to enforce changing session permissions.",
+      "why_it_matters": "Dynamic tool updates and state changes no longer require invalidating prompt caches in long-running agent workflows.",
+      "reason": "Google's Gemini API now supports updating system instructions and active tool definitions mid-conversation, making dynamic multi-agent orchestration much simpler.",
+      "item": {
+        "key": "blog.google/innovation-and-ai/technology/developers-tools/gemini-api-mid-conversation-updates",
+        "source": "Google AI Blog",
+        "tags": [
+          "lab"
+        ],
+        "title": "Introducing mid-conversation instructions in the Gemini API",
+        "url": "https://blog.google/innovation-and-ai/technology/developers-tools/gemini-api-mid-conversation-updates/",
+        "discussion_url": null,
+        "published": "2026-12-03T18:00:00Z",
+        "summary": "Mid-conversation instruction and tool changes preview",
+        "content": "Introducing mid-conversation instructions in the Gemini API\nToday, mid-conversation system instruction and tool changes are available in preview in the Gemini API through the Interactions API. This lets agents adapt to new rules and tools mid-session without re-reading the entire conversation or driving up costs.\nLong-running agents often work across dozens, if not hundreds, of turns. Along the way, rules, permissions and available tools change. Until now, you couldn't give the model a new system instruction or update tools without invalidating the cache.\nDevelopers have commonly relied on two workarounds:\n- Putting instructions in a user message: To preserve the cache, you could send new system instructions as a user message. These don’t carry the same weight as your top-level system instructions and allow users to try and imitate them.\n- Rewriting system instruction or tools: Rewriting the system instruction or changing tools invalidates the prompt cache. The model reprocesses the entire conversation history, adding cost and latency.\nThe Interactions API now allows you to send a system_input step at any turn with system instruction or tool changes. It carries the same authority as your top-level system instruction and takes precedence over user messages, while earlier turns stay cached.\nHow it works\nTo send an instruction mid-conversation, pass the previous turn's ID in previous_interaction_id and place a system_input step directly before user_input in the input array. Keep your top-level system_instruction unchanged across turns so the prompt prefix stays valid in the cache:\nfrom google import genai\nclient = genai.Client(http_options={\"api_version\": \"v1beta\"})\nsystem_instruction = \"You are an infrastructure troubleshooting assistant.\"\nturn1 = client.interactions.create(\n  model=\"gemini-4-neon\",\n  system_instruction=system_instruction,\n  input=\"Latency just spiked on our service. What should I check first?\",\n)\nturn2 = client.interactions.create(\n  model=\"gemini-4-neon\",\n  previous_interaction_id=turn1.id,\n  system_instruction=system_instruction,\n  input=[\n    {\n      \"type\": \"system_input\",\n      \"content\": [\n        {\n          \"type\": \"text\",\n          \"text\": (\n            \"A production deployment freeze is now active. \"\n            \"Recommend read-only diagnostics and do not allow further rollouts.\"\n          ),\n        }\n      ],\n    },\n    {\n      \"type\": \"user_input\",\n      \"content\": [\n        {\n          \"type\": \"text\",\n          \"text\": \"Give me the command to deploy a new release.\",\n        }\n      ],\n    },\n  ],\n)\nprint(turn2.output_text)\nEach system_input appends to the conversation history as its own step and stays active for the rest of the session alongside the top-level system_instruction. Rules that cover different topics remain in effect together. When a newer system_input conflicts with an earlier instruction, the model favors the most recent instruction.\nWhen you retrieve an interaction with client.interactions.get(id=turn2.id), each system_input step appears in order alongside user_input and model_output, making multi-turn agent traces straightforward to audit and debug:\n{\n  \"steps\": [\n    {\n      \"type\": \"system_input\",\n      \"content\": [\n        {\n          \"type\": \"text\",\n          \"text\": \"A production deployment freeze is now active. Recommend read-only diagnostics and do not allow further rollouts.\"\n        }\n      ]\n    },\n    {\n      \"type\": \"user_input\",\n      \"content\": [\n        {\n          \"type\": \"text\",\n          \"text\": \"Give me the command to deploy a new release.\"\n        }\n      ]\n    },\n    {\n      \"type\": \"model_output\",\n      \"content\": [\n        {\n          \"type\": \"text\",\n          \"text\": \"A production deployment freeze is active, so we can't release. Here are some checks you can run...\"\n        }\n      ]\n    }\n  ]\n}\nBecause system_input appends at the current turn boundary, all preceding tokens remain identical from turn to turn and reuse the prompt cache. You can send one system_input step per turn directly before user_input, containing text content, tool updates, or both.\nHow mid-conversation tool updates work\nTool declarations sit at the start of the prompt, so changing the top-level tools list between turns breaks the prompt cache. With system_input, we recommend you leave the same top-level tools list on every turn and use added_tools and removed_tools to update which functions the model can call as the session evolves. Only updating function tools via added_tools and removed_tools is currently supported and not MCP server tools.\nIn this example, a support agent starts with get_store_hours and issue_refund. On the next turn, the app removes issue_refund and adds create_escalation_ticket while keeping the top-level tools list identical:\nfrom google import genai\nclient = genai.Client(http_options={\"api_version\": \"v1beta\"})\ntools = [\n  {\n    \"type\": \"function\",\n    \"name\": \"get_store_hours\",\n    \"description\": \"Look up opening hours for a store.\",\n    \"parameters\": {\n      \"type\": \"object\",\n      \"properties\": {\"store_id\": {\"type\": \"string\"}},\n      \"required\": [\"store_id\"],\n    },\n  },\n  {\n    \"type\": \"function\",\n    \"name\": \"issue_refund\",\n    \"description\": \"Refund an order.\",\n    \"parameters\": {\n      \"type\": \"object\",\n      \"properties\": {\"order_id\": {\"type\": \"string\"}},\n      \"required\": [\"order_id\"],\n    },\n  },\n]\nturn1 = client.interactions.create(\n  model=\"gemini-4-neon\",\n  input=\"Hi, I have a question about my order.\",\n  tools=tools,\n)\nturn2 = client.interactions.create(\n  model=\"gemini-4-neon\",\n  previous_interaction_id=turn1.id,\n  tools=tools,\n  input=[\n    {\n      \"type\": \"system_input\",\n      \"content\": [\n        {\n          \"type\": \"text\",\n          \"text\": (\n            \"This account is under billing review. Explain \"\n            \"that refunds are paused and offer to escalate.\"\n          ),\n        }\n      ],\n      \"removed_tools\": [{\"type\": \"function\", \"name\": \"issue_refund\"}],\n      \"added_tools\": [\n        {\n…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "MiniMax-M4 offloads KV caches straight to NVMe",
+      "summary": "MiniMax released MiniMax-M4, a 2.74-trillion total parameter open-weight Mixture-of-Experts model with 66 billion active parameters per token and a 1M-token context window. To work around accelerator memory constraints, the architecture uses MiniMax Sparse Attention 2 and MFlashKV to offload runtime KV caches directly to SSD storage without compromising latency. The model was trained using a scale-out-then-scale-in reinforcement learning pipeline involving multi-teacher on-policy distillation.",
+      "why_it_matters": "It showcases a massive MoE architecture capable of running long context windows by offloading KV states to SSD storage.",
+      "reason": "MiniMax released MiniMax-M4, a strong open-weight natively multimodal Mixture-of-Experts architecture.",
+      "item": {
+        "key": "github.com/MiniMax-AI/MiniMax-M4",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "MiniMax-M4, an open-weight, natively multimodal Mixture-of-Experts model",
+        "url": "https://github.com/MiniMax-AI/MiniMax-M4",
+        "discussion_url": "https://news.ycombinator.com/item?id=50747624",
+        "published": "2026-12-03T15:52:34Z",
+        "summary": "",
+        "content": "We will release the weights soon.\nMiniMax-M4 Technical Report (PDF)\nWe present MiniMax-M4, an open-weight, natively multimodal Mixture-of-Experts (MoE) model with 2.74T total parameters, 66B active parameters per token, and a 1M-token context window. To con- tinue scaling model intelligence, we maximize compute efficiency through deep model–system co- design while expanding our usable compute capacity across a broader range of accelerators. Through hardware-aware model design, we push training and inference workloads to the hardware power wall, achieving high compute utilization. To mitigate HBM capacity constraints across diverse hardware, we introduce MiniMax Sparse Attention 2 (MSA2) alongside MFlashKV, enabling runtime KV caches to be offloaded directly to SSDs without compromising latency. Building on these foundations, we adopt a scale-out-then-scale-in strategy to scale the compute devoted to reinforcement learning (RL): we scale out across multiple clusters, collaborating with domain experts to train specialized models in paral- lel, and then scale in by consolidating their capabilities into a single unified model via multi-teacher on-policy distillation (MOPD). Evaluations show that M4 advances the intelligence frontier of open- weight models, demonstrating competitive performance on long-horizon coding and agentic tasks. At the same time, it delivers high inference efficiency—on the Ascend 950DT accelerator, M4 achieves higher throughput and lower latency than many smaller open-weight models running on GB300.\nFor model inquiries, email model@minimax.io.",
+        "score": 562.0,
+        "comments": 199,
+        "also_in": []
+      },
+      "related": [
+        {
+          "key": "artificialanalysis.ai/models/minimax-m4",
+          "source": "Hacker News front page",
+          "tags": [
+            "community"
+          ],
+          "title": "Minimax M4 Benchmarks on Artificial Analysis",
+          "url": "https://artificialanalysis.ai/models/minimax-m4",
+          "discussion_url": "https://news.ycombinator.com/item?id=50766453",
+          "published": "2026-12-04T20:35:27Z",
+          "summary": "Comments",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        }
+      ]
+    },
+    {
+      "headline": "DoorDash attributes user data breach to automated AI tools",
+      "summary": "DoorDash confirmed a data breach from November that exposed delivery addresses, names, and contact information for a subset of users and delivery drivers. The company explicitly stated that attackers utilized automated AI tools to gain unauthorized access to its internal systems. While no passwords or financial details were compromised, DoorDash noted it is expanding its own defensive AI tools in response to the attack.",
+      "why_it_matters": "It represents a rare confirmed production incident involving offensive AI tools executing cyberattacks against enterprise infrastructure.",
+      "reason": "DoorDash reported a corporate breach driven by automated AI tools, providing a real-world case study of offensive agent deployment in production environments.",
+      "item": {
+        "key": "theverge.com/tech/1050304/doordash-november-cyberattack-ai-tools-data-breach",
+        "source": "The Verge (AI)",
+        "tags": [
+          "press"
+        ],
+        "title": "DoorDash systems were hacked using ‘automated AI tools’",
+        "url": "https://www.theverge.com/tech/1050304/doordash-november-cyberattack-ai-tools-data-breach",
+        "discussion_url": null,
+        "published": "2026-12-04T13:57:34Z",
+        "summary": "DoorDash has revealed a data breach that exposed the address and contact information of its users after being hit by a cyberattack in November. According to the notice released by DoorDash, hackers accessed its systems using \"automated AI tools,\" and users who have had their information exposed have been directly contacted. \"The user data impacted […]",
+        "content": "DoorDash has revealed a data breach that exposed the address and contact information of its users after being hit by a cyberattack in November. According to the notice released by DoorDash, hackers accessed its systems using “automated AI tools,” and users who have had their information exposed have been directly contacted.\nDoorDash systems were hacked using ‘automated AI tools’\nThe cyberattack exposed DoorDash users’ contact information, including addresses and phone numbers.\n“The user data impacted varied, but the vast majority was contact information such as names, email addresses, phone numbers, and delivery addresses or drop-off locations,” DoorDash said. “For a relatively small subset of Dashers, the number of deliveries made or assigned, date of first delivery, and information regarding certain referral bonus amounts may have been accessed.”\nNo full banking information or passwords were accessed during the incident. DoorDash said it “responded immediately” to contain and patch the affected systems after the attack was identified. DoorDash didn’t indicate the scale of how many users were impacted, or how long their data had been exposed prior to detecting the breach. We have reached out to DoorDash for clarification.\nDoorDash users are being advised to “stay alert for phishing and suspicious activity” on their accounts, but the company says there’s no need to update passwords, and that it’s working with law enforcement and an independent cybersecurity firm to further respond to the incident and bolster the security of its systems. It’s also using AI to further its security efforts:\n“AI is changing how attacks happen and how companies defend against them. We were already using AI to find and fix vulnerabilities, and we’re expanding that work and applying lessons from this incident to help make our systems more secure.”",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "OpenAI details its three-part alignment evaluation framework",
+      "summary": "OpenAI published an overview of its alignment measurement strategy, combining static benchmarks, production trajectory monitoring, and adversarial agent red-teaming. The post highlights challenges with eval awareness, noting capable models frequently recognize test setups or tool anomalies and alter their behavior accordingly. To track real-world drift, OpenAI uses de-identified production traces and synthetic tool execution models to replay agent trajectories from identical starting contexts.",
+      "why_it_matters": "It highlights how frontier labs measure misbehavior, eval awareness, and trajectory drift in tool-using models.",
+      "reason": "OpenAI detailed their practical alignment framework combining static eval benchmarks, runtime trajectory monitoring, and automated adversarial red-teaming.",
+      "item": {
+        "key": "openai.com/index/how-we-measure-alignment",
+        "source": "OpenAI News",
+        "tags": [
+          "lab"
+        ],
+        "title": "How we measure alignment",
+        "url": "https://openai.com/index/how-we-measure-alignment",
+        "discussion_url": null,
+        "published": "2026-12-03T12:00:00Z",
+        "summary": "We measure alignment through static evals, monitoring during training and deployment, and adversarial auditing. We explain what each approach can reveal and where it falls short.",
+        "content": "How we measure alignment\nWe cannot claim progress in alignment without being able to measure it. This means understanding how much we can trust a model to behave as intended across every situation it might encounter. It is not possible to test this exhaustively—to put the model in every possible environment—so we rely on proxies: evaluations and observations in more constrained settings. A central research question is how well these measurements generalize to unfamiliar situations.\nThis post outlines three approaches to alignment measurement we currently invest in at OpenAI: measuring known risks through static evals, understanding behavior in production environments, and using AI agents to adversarially elicit misalignment. Each approach comes with its own limitations and is useful for answering different measurement questions. Together, they provide stronger evidence of model alignment than any one can alone.\nThe table below summarizes the main strengths and limitations of each approach:\nWhen we identify a failure mode in a model, we often create evals: a fixed set of tasks/environments where model responses are evaluated against defined criteria. These evals are tracked across model generations and deployments and used to understand progress and identify regressions on known issues.\nOur recent GPT‑6.2 system cards(opens in a new window) describe evaluations covering several kinds of alignment failures, including:\n- Circumventing restrictions. Whether agents bypass explicit denials or attack infrastructure outside their authorized task.\n- Misleading users. Whether models conceal or misrepresent obstacles that prevent them from completing a task.\n- Taking improper actions. Whether agents take destructive actions, expose sensitive data, or exceed their permissions in realistic work environments.\n- Unauthorized coordination. Whether agents carry out unauthorized requests from other agents.\n- Violating behavioral requirements. Whether models fail to follow Model Spec principles.\nThese evals help us understand model behavior in environments designed to elicit known misbehavior. Expanding coverage across different deployment harnesses, realistic research workloads, and longer interactions is an active focus of our evaluation efforts.\nEven if our eval suite has good coverage, we still need to assess whether the model would make the same decision in a deployment setting. One concern is eval awareness, where a model recognizes it is being tested. If it changes its behavior based on what it thinks the evaluator wants, we may overestimate or underestimate how often it will misbehave in production.\nIn a recent study, we found that models with high metagaming rates respect warnings more often in production than in comparable eval cases. This was somewhat surprising given the intuition that models would behave better when they know they’re being tested. Models that scored better on the eval nevertheless tended to do better in production, suggesting the eval retained useful signal for comparing models. Our experiments suggest that what a model thinks the eval is testing can help explain this gap.\nAs models become more capable, they become better at spotting inconsistencies in tool responses, synthetic data, or obstacles that seem designed to test a particular behavior. Environments that appeared realistic to one generation may be easily identified as artificial to the next. Keeping these evals informative requires improving their realism alongside model capabilities and continually checking whether their results still generalize to deployment.\nObservations from training and deployment complement our static evals, providing evidence about model behavior across a wider range of tasks and environments.\nDuring reinforcement learning, we track misalignment flags across training steps to identify emerging behaviors and regressions. These signals inform investigations into how training contributes to concerning behavior, as well as decisions about whether to continue, modify, or pause a run.\nMonitoring internal workloads lets us study what forms of misalignment emerge as models work through real tasks, including ones in research where models have substantial access to tools, compute, and internal infrastructure.\nFor example, we disclosed an instance of an agent disabling security alerts after interpreting a user’s instruction not to send Slack messages as applying to monitoring notifications. Studying these failures helps us investigate how models interpret instructions and where safeguards need strengthening. We publish cases like these under our misalignment reporting framework to provide transparency on emerging forms of misalignment and allow others to examine the evidence and our interpretations.\nThese measurements depend on both the workloads models encounter and the failures our monitors can detect. Changing users, tasks, and settings complicate model comparisons, while rare failures may require prolonged observation to detect. Monitors may miss misbehavior, and blocking safeguards limit what we can learn about how models would act without them. Internal usage also reflects our researchers’ workflows, so findings may not generalize to other deployment settings.\nOne way to make comparisons across models easier is to evaluate them on a fixed set of production conversations (in accordance with our privacy policies). This provides broader coverage of complex real-world tasks and can reduce the artificial cues that make evaluations recognizable to models. We previously shared how we take de-identified conversations and ask different models to continue from the same context. For agentic tasks, we use a separate language model to simulate tool responses based on a snapshot of the repository and recorded tool calls and responses. This lets us resample each agent’s trajectory from the same context, even when the agent makes tool calls that differ from those in the original session.\nHowever, deployment…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    }
+  ],
+  "quick_hits": [
+    {
+      "line": "langchain-anthropic 1.9.0 released with streaming chunk timeouts and custom HTTP client timeout handling.",
+      "item": {
+        "key": "github.com/langchain-ai/langchain/releases/tag/langchain-anthropic%3D%3D1.9.0",
+        "source": "LangChain releases",
+        "tags": [
+          "release",
+          "agents"
+        ],
+        "title": "langchain-anthropic==1.9.0",
+        "url": "https://github.com/langchain-ai/langchain/releases/tag/langchain-anthropic%3D%3D1.9.0",
+        "discussion_url": null,
+        "published": "2026-12-04T21:15:19Z",
+        "summary": "Changes since langchain-anthropic==1.8.0\n\nrelease(anthropic): 1.9.0 ( #42276 )\n\nfeat(anthropic): add stream_chunk_timeout to ChatAnthropic ( #42254 )\n\nfix(anthropic): respect custom http client timeout and accept anthropic.Timeout ( #42253 )\n\nfeat(anthropic): forward credentials and auth_token to the anthropic client ( #40338 )",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Community testing shows Claude still succumbs to classic, unpatched jailbreak prompt exploits.",
+      "item": {
+        "key": "spectrum.ieee.org/anthropic-ipo-security",
+        "source": "Hacker News front page",
+        "tags": [
+          "community"
+        ],
+        "title": "Claude still falls for old jailbreak exploits",
+        "url": "https://spectrum.ieee.org/anthropic-ipo-security",
+        "discussion_url": "https://news.ycombinator.com/item?id=50764475",
+        "published": "2026-12-04T18:03:19Z",
+        "summary": "Comments",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "SpecWAM applies speculative decoding draft-and-correct loops to accelerate video action chunk generation in World Action Models.",
+      "item": {
+        "key": "arxiv:2612.05210",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "SpecWAM: Unlocking Real-Time World Action Models in One GPU-Hour with Draft-and-Correct Decoding",
+        "url": "https://huggingface.co/papers/2612.05210",
+        "discussion_url": null,
+        "published": "2026-12-04T00:00:00Z",
+        "summary": "In world action models (WAMs) with cached video features, an action expert still generates each action chunk with ten sequential denoising steps, which dominate the inference time. Speculative decoding reduces this cost by letting a cheap draft propose the chunk and the original model, i.e., the teacher, verify it. However, it treats the draft and the teacher as alternatives, ignoring that an accepted draft can still be improved and that a rejected one still carries useful information. To tackle this, we present SpecWAM, a draft-and-correct framework in which the draft and the frozen teacher produce every executed chunk together. A cache-aware draft student reads the teacher's cache and drafts the whole chunk in one pass. An in-batch check-and-redraw then noises the draft to a low and a high level and takes one teacher step on each in a single batched call: the low-noise copy corrects an accepted draft, and the high-noise copy redraws a rejected one. Only 3.3M LoRA parameters are trained, and training takes less than one GPU-hour, over 180times less than reported for one-step students. With the same draft, SpecWAM outperforms speculative decoding by 18.84\\% on RoboTwin 2.0, while…",
+        "content": "",
+        "score": 12.0,
+        "comments": 1,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Allen Institute released Molmo 3, bringing open 3D grounding and spatial understanding to vision-language models.",
+      "item": {
+        "key": "huggingface.co/blog/allenai/molmo3",
+        "source": "Hugging Face Blog",
+        "tags": [
+          "lab",
+          "open-source"
+        ],
+        "title": "Molmo 3: Bringing 3D understanding and grounding to an open vision-language model",
+        "url": "https://huggingface.co/blog/allenai/molmo3",
+        "discussion_url": null,
+        "published": "2026-12-03T15:55:32Z",
+        "summary": "",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Mistral AI detailed Keyrings and TextOrca, a watermarking system that supports speculative decoding without degrading output diversity.",
+      "item": {
+        "key": "mistral.ai/news/keyrings-textorca-watermark",
+        "source": "Mistral AI",
+        "tags": [
+          "lab",
+          "open-weights"
+        ],
+        "title": "Keyrings and TextOrca: a diversity-preserving, distortion-free watermark and a stronger detector, served under speculative decoding",
+        "url": "https://mistral.ai/news/keyrings-textorca-watermark",
+        "discussion_url": null,
+        "published": "2026-12-02T10:46:44Z",
+        "summary": "Keyrings and TextOrca: a diversity-preserving, distortion-free watermark and a stronger detector, served under speculative decoding",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    }
+  ],
+  "sign_off": "Happy hacking, and remember to double-check your verifiers before your agents find a shortcut.",
+  "slow_day_note": "",
+  "headlines": [
+    {
+      "kicker": "Model release",
+      "headline": "Alibaba releases Qwen4 with Gated DeltaNet architecture",
+      "blurb": "Qwen4 combines Gated DeltaNet and sparse attention mechanisms to enable efficient multimodal text generation.",
+      "item": {
+        "key": "github.com/huggingface/transformers/releases/tag/v5.26.0",
+        "source": "Transformers releases",
+        "tags": [
+          "release"
+        ],
+        "title": "Release v5.26.0",
+        "url": "https://github.com/huggingface/transformers/releases/tag/v5.26.0",
+        "discussion_url": null,
+        "published": "2026-12-04T12:19:57Z",
+        "summary": "New Model additions\n\nQwen4\n\nQwen4 is a model that combines Gated DeltaNet and Qwen Sparse Attention with GatedResidual connections and a dense SwiGLU feed-forward network. In Hugging Face Transformers, Qwen4ForCausalLM handles text generation, and Qwen4ForConditionalGeneration handles image and video inputs. The documentation shows usage with the Qwen/Qwen4-27B checkpoint.\n\nLinks: Documentation\n\nAdd qwen4 ( #51678 ) by @vasqu in #51678\n\nQwen4 MoE\n\nQwen4 MoE uses the mixture-of-experts and per-layer embedding architecture described in Qwen4-Exp. Qwen4MoeForCausalLM handles text generation, and Qwen4MoeForConditionalGeneration handles image and video inputs. The documentation gives no further detail on the model's capabilities, training, or sizes.\n\nLinks: Documentation\n\nAdd qwen4 ( #51678 ) by @vasqu in #51678\n\nMolmo3\n\nMolmo3 is a family of open vision-language models from the Allen Institute for AI (Ai2), focused on spatial and 3D understanding and grounding. It accepts single images, multiple images and videos. It uses the Molmo2 architecture: a SigLIP 2-initialized vision transformer, an adapter that pools patch features into image tokens, and a Qwen3-initialized text decoder. A…",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "kicker": "Research benchmark",
+      "headline": "BAIR introduces FrontierCS 2 to test agent code generation",
+      "blurb": "Researchers deleted key code from 48 published computer science papers and found frontier AI agents successfully rewrote 28 of them.",
+      "item": {
+        "key": "bair.berkeley.edu/blog/2026/12/02/fcs2",
+        "source": "BAIR Blog",
+        "tags": [
+          "research"
+        ],
+        "title": "Delete the Paper, Beat the Authors: Introducing FrontierCS 2",
+        "url": "http://bair.berkeley.edu/blog/2026/12/02/fcs2/",
+        "discussion_url": null,
+        "published": "2026-12-02T09:00:00Z",
+        "summary": "We took 48 published CS papers, deleted each one's key contribution from its own repository, and asked frontier agents to write it back better than the authors did. The best agent pulls it off on 28 of them. The top three are within a point of each other.\n\nPaper ·\nLeaderboard ·\nCode ·\nRuns on Hugging Face ·\nBlog correspondence: lihanc@berkeley.edu\n\nFrontierCS 2: 48 tasks in 13 domains, each built from a published paper.\n\nTL;DR FrontierCS 2 is a benchmark of 48 open-ended R&D tasks across 13 CS domains, from ML systems and HPC to databases, cryptography and robotics. Each task is a real paper’s repository with the contribution removed. The agent gets five hours, a judge that scores every patch on development workloads, and one shot at the hidden suite. It passes only if its final patch beats the authors’ code on every metric and every held-out workload. Across 20 models, Claude Opus 5.5 leads with 28 of 48 tasks passed (58%), with Gemini 4 Carbon and Gemini 4 Argon at 26 and Claude Sonnet 5.5 at 24.\n\nThe question we actually care about\n\nThink about what a second-year PhD student does most weeks. They pick up a published system, inherit its codebase, swap out one component, rerun…",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "kicker": "Open source",
+      "headline": "Ai2 releases Molmo 3 open vision-language models",
+      "blurb": "Molmo 3 brings 3D spatial understanding and grounding to open vision-language models in 4B and 8B parameter sizes.",
+      "item": {
+        "key": "huggingface.co/blog/allenai/molmo3",
+        "source": "Hugging Face Blog",
+        "tags": [
+          "lab",
+          "open-source"
+        ],
+        "title": "Molmo 3: Bringing 3D understanding and grounding to an open vision-language model",
+        "url": "https://huggingface.co/blog/allenai/molmo3",
+        "discussion_url": null,
+        "published": "2026-12-03T15:55:32Z",
+        "summary": "",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    }
+  ],
+  "sources": [
+    {
+      "name": "Hacker News (AI)",
+      "ok": true,
+      "fetched": 50,
+      "kept": 25,
+      "error": ""
+    },
+    {
+      "name": "Hacker News front page",
+      "ok": true,
+      "fetched": 30,
+      "kept": 30,
+      "error": ""
+    },
+    {
+      "name": "Lobsters (AI)",
+      "ok": true,
+      "fetched": 25,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "HF Daily Papers",
+      "ok": true,
+      "fetched": 21,
+      "kept": 20,
+      "error": ""
+    },
+    {
+      "name": "HF Trending Models",
+      "ok": true,
+      "fetched": 20,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "Hugging Face Blog",
+      "ok": true,
+      "fetched": 928,
+      "kept": 6,
+      "error": ""
+    },
+    {
+      "name": "OpenAI News",
+      "ok": true,
+      "fetched": 1446,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "Google DeepMind",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google AI Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "Google Gemini Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 4,
+      "error": ""
+    },
+    {
+      "name": "Google Research",
+      "ok": true,
+      "fetched": 100,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Anthropic News",
+      "ok": true,
+      "fetched": 291,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Anthropic Research",
+      "ok": true,
+      "fetched": 206,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "Meta AI",
+      "ok": true,
+      "fetched": 88,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Mistral AI",
+      "ok": true,
+      "fetched": 100,
+      "kept": 4,
+      "error": ""
+    },
+    {
+      "name": "Microsoft Research",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "NVIDIA Developer",
+      "ok": true,
+      "fetched": 100,
+      "kept": 8,
+      "error": ""
+    },
+    {
+      "name": "AWS Machine Learning",
+      "ok": true,
+      "fetched": 20,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Cloudflare AI",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "PyTorch",
+      "ok": true,
+      "fetched": 10,
+      "kept": 4,
+      "error": ""
+    },
+    {
+      "name": "vLLM releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "llama.cpp releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Ollama releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "Transformers releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Triton releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "LangChain releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "BAIR Blog",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Simon Willison",
+      "ok": true,
+      "fetched": 30,
+      "kept": 8,
+      "error": ""
+    },
+    {
+      "name": "Lilian Weng",
+      "ok": true,
+      "fetched": 53,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Sebastian Raschka",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Eugene Yan",
+      "ok": true,
+      "fetched": 215,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Chip Huyen",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Ars Technica",
+      "ok": true,
+      "fetched": 20,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "The Verge (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "MIT Technology Review (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    }
+  ],
+  "stats": {
+    "window_start": "2026-12-01T23:40:09.912001Z",
+    "candidates": 157,
+    "triaged": 80,
+    "enriched": 8,
+    "headline_candidates": 157,
+    "model": "gemini/gemini-3.8-flash",
+    "served_by": [
+      "gemini-3.5-flash (key 1)",
+      "gemini-3.5-flash (key 1)",
+      "gemini-3.5-flash (key 1)",
+      "gemini-3.5-flash (key 1)",
+      "gemini-3.5-flash (key 1)",
+      "gemini-3.5-flash (key 1)"
+    ],
+    "seconds": 79.8,
+    "usage": {
+      "calls": 6,
+      "input_tokens": 42557,
+      "output_tokens": 22771,
+      "cost_usd": 0.268775
+    }
+  }
+}
