@@ -1,0 +1,763 @@
+{
+  "date": "2026-12-05",
+  "generated_at": "2026-12-05T22:58:13.072020Z",
+  "title": "Crypto Warnings, Filesystem MCPs, and Pacing Frontier Eval",
+  "intro": "Today's dispatch highlights an unexpected joint disclosure on classical cryptography from Anthropic and OpenAI, alongside deep dives into evaluation methodology and tooling. We also cover practical agent scaffolding updates, from filesystem-mounted MCP servers to LangChain's overhauled tool search.",
+  "stories": [
+    {
+      "headline": "Anthropic and OpenAI Jointly Flag Cryptographic Vulnerabilities",
+      "summary": "Anthropic and OpenAI issued a rare joint statement revealing that unreleased frontier reasoning models independently identified mathematical weaknesses in classical internet cryptography. The flaws affect long-standing algorithms rather than NIST's post-quantum standards, but both labs have notified the US government and pulled forward their internal migrations to post-quantum infrastructure to early 2027. Both companies are restricting discovery methods, tightening access to the models involved, and adding safeguards to commercial and internal systems to prevent automated discovery of attack vectors against legacy ciphers.",
+      "why_it_matters": "When frontier reasoning models start discovering fundamental weaknesses in production security primitives, red-teaming and safety guardrails cease being hypothetical compliance exercises.",
+      "reason": "Unreleased frontier reasoning models from OpenAI and Anthropic independently identified structural vulnerabilities in standard classical cryptography, marking a critical milestone in model-driven security discoveries.",
+      "item": {
+        "key": "anthropic.com/news/joint-statement-cryptography",
+        "source": "Hacker News front page",
+        "tags": [
+          "community"
+        ],
+        "title": "Joint statement from Anthropic and OpenAI on recent advances in cryptography",
+        "url": "https://www.anthropic.com/news/joint-statement-cryptography",
+        "discussion_url": "https://news.ycombinator.com/item?id=50775641",
+        "published": "2026-12-05T17:22:31Z",
+        "summary": "We're publishing a joint statement with OpenAI on recent advances in cryptography, including weaknesses our researchers separately found while testing unreleased models, and why we support the US government's call to move quickly to post-quantum standards.",
+        "content": "In recent months, while testing unreleased models, researchers at Anthropic and OpenAI separately found weaknesses in some of the cryptography that protects the internet. The weaknesses are in the underlying mathematics and have always existed. These findings do not affect NIST’s post-quantum standards and they aren’t an immediate threat to the public.\nWe promptly reported these weaknesses to the US government and have been working closely with them since then, including close consultation on what to disclose and when, while emphasizing the need to move responsibly and quickly. The government referred to these discoveries in its December 2 announcement.\nWe strongly support the government’s call to speed up the move to post-quantum cryptography—the new standards rely on different math principles that do not share the same weaknesses. These weaknesses are also unrelated to Anthropic’s recent papers on lattice cryptography.\nAI is advancing quickly, and American labs are not the only research labs. We and everyone else can address these challenges by taking the steps the NSA has laid out. Anthropic and OpenAI are aggressively bringing forward the migration of our own systems from several years out to the first half of 2027, with critical systems finishing migration earlier.\nWe test our models’ cryptographic capabilities to learn what they can do before we release them, and because finding weaknesses early gives defenders time to act. This is best practice in cryptography: systems earn trust by surviving repeated attempts to break them. As the Turing Award-winning cryptographer Shafi Goldwasser wrote this week, slowing legitimate research will not prevent adversaries from making similar discoveries. We have restricted access to these findings, tightened security around our most capable models, and are not publishing our methods or exact discovery timelines. Both companies are also increasing safeguards around our commercial and internal models to prevent them from helping to develop new attacks on widely used cryptography.",
+        "score": null,
+        "comments": null,
+        "also_in": [
+          "Anthropic News"
+        ]
+      },
+      "related": [
+        {
+          "key": "theverge.com/ai-artificial-intelligence/1050928/openai-anthropic-weaknesses-internet-cryptography",
+          "source": "The Verge (AI)",
+          "tags": [
+            "press"
+          ],
+          "title": "OpenAI and Anthropic found ‘weaknesses’ in internet cryptography",
+          "url": "https://www.theverge.com/ai-artificial-intelligence/1050928/openai-anthropic-weaknesses-internet-cryptography",
+          "discussion_url": null,
+          "published": "2026-12-05T19:49:32Z",
+          "summary": "OpenAI and Anthropic released a joint statement saying they had separately identified weaknesses in the cryptography that underlies internet security. These flaws are baked into the mathematics of our current cryptographic systems. The companies say they immediately disclosed these weaknesses to the US government and acknowledged that they were the \"frontier SI companies\" referred to […]",
+          "content": "OpenAI and Anthropic released a joint statement saying they had separately identified weaknesses in the cryptography that underlies internet security. These flaws are baked into the mathematics of our current cryptographic systems. The companies say they immediately disclosed these weaknesses to the US government and acknowledged that they were the \"frontier SI companies\" referred to in the December 2nd NSA announcement recommending accelerating the transition to post-quantum cryptography standards.\n\nTheir joint statement begins:\n\nIn recent months, while testing unreleased models, researchers at OpenAI and Anthropic separately found weaknes …\n\nRead the full story at The Verge.",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        },
+        {
+          "key": "simonwillison.net/2026/Dec/5/joint-statement-from-openai-and-anthropic",
+          "source": "Simon Willison",
+          "tags": [
+            "practitioner"
+          ],
+          "title": "Quoting Joint statement from OpenAI and Anthropic",
+          "url": "https://simonwillison.net/2026/Dec/5/joint-statement-from-openai-and-anthropic/",
+          "discussion_url": null,
+          "published": "2026-12-05T18:13:53Z",
+          "summary": "In recent months, while testing unreleased models, researchers at OpenAI and Anthropic separately found weaknesses in some of the cryptography that protects the internet. The weaknesses are in the underlying mathematics and have always existed. These findings do not affect NIST’s post-quantum standards and they aren’t an immediate threat to the public. [...]\n\nWe strongly support the government’s call⁠ to speed up the move to post-quantum cryptography—the new standards rely on different math principles that do not share the same weaknesses. These weaknesses are also unrelated to Anthropic’s recent papers on lattice cryptography⁠ .\n\n— Joint statement from OpenAI and Anthropic , on recent advances in cryptography\n\nTags: anthropic , ai-security-research , openai , cryptography , ai",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        },
+        {
+          "key": "int08h.com/post/how-cooked-are-your-keys",
+          "source": "Hacker News front page",
+          "tags": [
+            "community"
+          ],
+          "title": "Yes, P-256 is probably cooked",
+          "url": "https://www.int08h.com/post/how-cooked-are-your-keys/",
+          "discussion_url": "https://news.ycombinator.com/item?id=50775795",
+          "published": "2026-12-05T17:37:21Z",
+          "summary": "Comments",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        },
+        {
+          "key": "openai.com/index/joint-statement-recent-advances-cryptography",
+          "source": "OpenAI News",
+          "tags": [
+            "lab"
+          ],
+          "title": "Joint statement from OpenAI and Anthropic on recent advances in cryptography",
+          "url": "https://openai.com/index/joint-statement-recent-advances-cryptography",
+          "discussion_url": null,
+          "published": "2026-12-05T09:00:00Z",
+          "summary": "OpenAI and Anthropic report weaknesses in some cryptography used online and support faster adoption of NIST’s post-quantum standards, which are unaffected.",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        },
+        {
+          "key": "an.dywa.ng/ecc.html",
+          "source": "Hacker News (AI)",
+          "tags": [
+            "community"
+          ],
+          "title": "Did AI rediscover a cryptographic attack NSA had known since 2015?",
+          "url": "https://an.dywa.ng/ecc.html",
+          "discussion_url": "https://news.ycombinator.com/item?id=50762585",
+          "published": "2026-12-04T16:00:11Z",
+          "summary": "",
+          "content": "",
+          "score": 980.0,
+          "comments": 662,
+          "also_in": []
+        }
+      ]
+    },
+    {
+      "headline": "Mistral Launches Vibe for Large-Scale Codebase Operations",
+      "summary": "Mistral has unified its product line under Vibe, pairing its chat assistant (formerly Le Chat) with an agent harness tailored for navigating and editing large repositories. The coding runtime features asynchronous PR generation, test suite scaffolding, and framework migration workflows designed to preserve domain context across multi-service refactors. The platform supports local development via CLI, editor integration via ACP (VS Code, JetBrains, Zed), and multi-tool orchestration through full MCP compatibility and enterprise on-premise deployments.",
+      "why_it_matters": "Mistral is leaning hard into turnkey agent harnesses with native MCP integration, targeting the developer experience gaps in long-running repository maintenance.",
+      "reason": "Mistral has introduced an agent harness engineered to let coding agents navigate, index, and refactor very large repositories efficiently.",
+      "item": {
+        "key": "mistral.ai/products/vibe",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Mistral Vibe: The coding agent for chonky codebases",
+        "url": "https://mistral.ai/products/vibe/",
+        "discussion_url": "https://news.ycombinator.com/item?id=50774578",
+        "published": "2026-12-05T15:38:36Z",
+        "summary": "Comments",
+        "content": "Available on\nPut frontier AI to work.\nThink through, draft, and deliver finished work you can trust from a single conversation. Describe the outcome you need and Vibe gets you there.\nVibe writes, tests, and deploys across your codebase, while your developers stay on architecture and business logic.\nBuild and deploy AI agents that route, resolve, and complete work across your systems. Grounded in the knowledge and tools your teams already use.\nCustomize every layer: models fine-tuned on your data, agents that sharpen with use, and full data residency in any cloud or datacenter. Your intelligence stays yours.\nGet started with Vibe.\nStart free. Scale from personal projects to enterprise-grade deployments with full data residency.\nFree\nYour personal AI agent for everyday tasks.\nPopular\nPro\nEducation plan\nFull access to Vibe for all-day coding and long-running tasks.\n$14.99\n/mo\nExcluding taxes\nTeam\nSecure, collaborative workspace for teams building with AI.\n$24.99\n/user/mo\nExcluding taxes\nEnterprise\nPrivate deployments powered by custom models, UI, and tools.\nGo deep on any topic.\nCatch up across sources.\nGet briefed on what you missed across email, chat, calendar, and internal knowledge in a single run.\nBreak down your data.\nUpload spreadsheets or connect databases to spot patterns, flag anomalies, and extract the signals you need.\nRun deep research.\nSearch across the web, internal docs, and connected tools to compile sourced analysis on focused topics.\nCreate today’s deliverables.\nCreate and edit documents.\nGenerate PDFs, board decks, strategic briefs, RFP responses, PRDs, reports, and more from your research and data.\nPrepare for meetings.\nBuild one-page briefs with attendee context, recent news, and talking points pulled from your knowledge sources.\nDraft and send.\nDraft emails, updates, and announcements from internal context.\nAutomate what runs your business.\nMove work between systems.\nRoute data across tools, trigger actions, and complete multi-step processes.\nProcess and approve in bulk.\nHandle document processing, contract reviews, candidate screening, and more, with human checkpoints where needed.\nSchedule recurring workflows and tasks.\nPackage workflows into reusable agents, or set tasks to run on a trigger.\nHow teams use Vibe for code.\nWrite, test, and deploy code.\nBuild features end-to-end.\nScaffold multi-file features with tests, types, and documentation from single prompts.\nGenerate and run tests.\nProduce unit and integration tests matched to your existing patterns and frameworks.\nDelegate the overnight coding.\nAsync agents write, test, and open PRs while your team is offline.\nFull context before every change.\nTrace your architecture.\nReason across services, APIs, and modules so every change is fully informed.\nLearn your conventions.\nWrite code that matches your team's patterns, libraries, and standards from day one.\nConnect to your stack.\nUse context from GitHub, GitLab, Jira, project boards, and your business context to inform every coding decision.\nTranslate, refactor, and migrate.\nTranslate to modern frameworks.\nMove legacy codebases to new languages and architectures while preserving functionality and domain knowledge.\nMigrate safely at scale.\nExecute codebase upgrades, monolith-to-services shifts, and database migrations with staged cutovers and verification.\nUpgrade dependencies.\nBulk-update libraries, resolve breaking changes, and validate compatibility across your repo.\nFor individuals.\nFor developers.\nFor teams.\nFor enterprises.\nFor organizations.\nFrequently asked questions.\nVibe is Mistral's AI chat assistant and agent for work and code. It combines an AI chat assistant (Vibe for work, formerly Le Chat) and an AI coding agent (Vibe for code) in a single product for individuals, teams, and enterprises.\nLe Chat is now Vibe. All your conversations, settings, and plans carry over.\nGet quick answers, search the web, and handle simple tasks. Upgrade to Pro for agents, long-horizon tasks, and all-day coding.\nYes. Vibe supports voice input powered by Voxtral.\nYes, Vibe integrates with 100+ tools including email, calendar, Slack, GitHub, Jira, and more through connectors and full MCP compatibility.\nInstall the CLI from your terminal, launch in VS Code, JetBrains or Zed via ACP, or launch coding tasks directly in Vibe with remote agents and teleport back to the CLI to continue.\nEnterprise customers can deploy Vibe on-premises, in a private cloud, or on Mistral Cloud with full data residency.\nFine-tuning is available for enterprise deployments through Mistral Forge.",
+        "score": 270.0,
+        "comments": 104,
+        "also_in": [
+          "Hacker News front page"
+        ]
+      },
+      "related": []
+    },
+    {
+      "headline": "OpenAI Releases mcpfs: Exposing MCP Servers as POSIX Filesystems",
+      "summary": "OpenAI has open-sourced `mcpfs`, an experimental Rust-based harness that maps one or more Model Context Protocol (MCP) servers into a read-only filesystem via Linux FUSE or vhost-user virtio-fs. The adapter exposes tool catalogs, resources, and skills directly as directory trees, allowing agents to inspect schemas using standard Unix utilities and execute tools as CLI commands with named options or JSON payloads. The project packages three binaries (`mcpfs-fusefs`, `mcpfs-virtiofs`, and a guest helper), standardizing how VMs and sandboxed agent runtimes safely isolate and consume tool endpoints.",
+      "why_it_matters": "Turning MCP servers into standard files and shell executables drastically simplifies sandboxing and eliminates custom runtime glue inside agent execution environments.",
+      "reason": "OpenAI has published an MCP-compliant filesystem server, accelerating the adoption of Model Context Protocol standards for agent tool execution.",
+      "item": {
+        "key": "github.com/openai/mcpfs",
+        "source": "Hacker News front page",
+        "tags": [
+          "community"
+        ],
+        "title": "OpenAI mcpfs: MCP Filesystem Tools",
+        "url": "https://github.com/openai/mcpfs",
+        "discussion_url": "https://news.ycombinator.com/item?id=50773105",
+        "published": "2026-12-05T13:06:08Z",
+        "summary": "Comments",
+        "content": "Expose one or more MCP servers as a read-only filesystem. Mount it locally with Linux FUSE or serve it to a Linux guest over vhost-user virtio-fs. Open resource and skill files with normal Unix tools. Run each mounted tool as a shell command with named options or JSON input.\nmcpfs is a developer demo and is not production ready. Only use it with MCP servers you trust. Mounting a server processes its catalog immediately, before you open a file or run a tool. A slow or faulty server can delay startup for every server on the same mount.\nFrom the repository root on Linux, build all three binaries with Rust and Cargo. The TLS backend needs a C compiler, pkg-config, and OpenSSL development headers.\ncargo build --workspace --locked --release\nThe binaries are target/release/mcpfs-fusefs (local mounts), target/release/mcpfs-virtiofs (VM backend), and target/release/mcpfs (guest helper).\nTo try mcpfs on a FUSE-capable host, run the single-server demo. It mounts the bundled Python fixture, reads a resource and a skill, invokes a tool, and unmounts on exit.\n./examples/fuse-single/run.sh\nRun these commands from the repository root on Linux. For an unprivileged mount, the user needs access to /dev/fuse and the FUSE 3 fusermount3 helper. The mounted tool scripts use Bash.\nmkdir -p /tmp/openai-docs\ntarget/release/mcpfs-fusefs mount https://developers.openai.com/mcp /tmp/openai-docs\nThe mount runs in the foreground. In another terminal, read the tool's manual, run a search, and unmount it.\nls /tmp/openai-docs/tools\n/tmp/openai-docs/tools/list_api_endpoints --help\n/tmp/openai-docs/tools/list_api_endpoints\n/tmp/openai-docs/tools/search_openai_docs --pretty --query 'Responses API streaming' --limit=1\nfusermount3 -u -- /tmp/openai-docs\nThis example uses the public documentation server. OpenAI Docs MCP\nFor the single-server syntax above, set MCPFS_BEARER_TOKEN in the mounting process's environment for an HTTP bearer token. Have the server's auth client acquire or refresh the token and remount after replacing it. Stdio launches the supplied argv directly.\nUse an https:// endpoint whenever you supply a bearer token, whether through MCPFS_BEARER_TOKEN or a named server's --bearer-token-env option. With http://, mcpfs sends the token in the clear.\nmkdir -p /tmp/mcp\ntarget/release/mcpfs-fusefs mount /tmp/mcp \\\n  --server docs https://developers.openai.com/mcp \\\n  --server local stdio:// --command /path/to/mcp-server\nRepeat --server NAME URI to add a server. Put its --resource URI and --bearer-token-env VAR options before --command. For stdio, --command takes the program and its arguments up to the next --server. In a named mount, HTTP bearer tokens come from each server's explicit --bearer-token-env option.\nThe example exposes docs/tools/ and the namespaces provided by local/. The mount also provides merged tools/, resources/, and skills/ directories wherever there are entries. Unique names keep their paths. If two servers both have a tool named search, the merged directory exposes tools/docs:search and tools/local:search. Resources collide at the same relative path. Skill directory collisions receive the prefix on the directory, so each skill keeps its own SKILL.md and supporting files. A server named search, tools, resources, or skills gets a ~server- prefix on its top-level directory.\nInstall the mcpfs binary and Bash inside the Linux guest for executable tool and search scripts. On the host, run the virtio-fs backend with that guest binary's path and a socket in a private runtime directory.\nsocket=\"$XDG_RUNTIME_DIR/mcpfs.sock\"\ntarget/release/mcpfs-virtiofs \\\n  --guest-helper /usr/local/bin/mcpfs --uid 1000 --gid 1000 \\\n  https://developers.openai.com/mcp \"$socket\"\nPass the socket to a VMM's vhost-user virtio-fs device. For QEMU, these options add the device with the tag mcpfs to a VM configured with 2 GiB of RAM. Adjust the guest UID, GID, and memory size to fit your VM.\n-object memory-backend-memfd,id=mem,size=2G,share=on\n-machine memory-backend=mem\n-chardev socket,id=mcpfs,path=/path/to/mcpfs.sock\n-device vhost-user-fs-pci,chardev=mcpfs,tag=mcpfs\nInside the guest, run mount -t virtiofs -o ro mcpfs /mnt/mcp. The backend uses the same single-server and named-server arguments as the FUSE CLI, with a socket path in place of the mountpoint. The guest UID and GID default to the daemon's effective IDs. A process that can execute the mounted tools can act with the backend's MCP credentials. QEMU vhost-user backends\nEach daemon serves one VMM connection with a high-priority queue and a single request queue. Start a new daemon for a new connection. The guest validation used QEMU with shared memory and an externally managed socket.\nFor a resource whose size is learned on open, guest programs that use sendfile can see the initial zero size until the kernel refreshes its attributes. A direct read, such as dd if=/mnt/mcp/resources/example, fetches the bytes immediately.\n- mcpfs provides the common tool and search commands and the helper binary for guests.\n- mcpfs-fusefs adapts the VFS to a local Linux FUSE mount.\n- mcpfs-virtiofs adapts the VFS to guest filesystem requests on vhost-user queues.\n- mcpfs-vfs owns MCP sessions, the namespace, resource and skill caches, open file handles, and tool result selection.\n- mcpfs-ioctl maps the VFS to the Linux tool invocation ABI used by both adapters.\nFor a server advertising foo://a/b/c, a demo skill, and a do_stuff tool:\nsearch\nresources/foo/a/b/c\nresources/skill/demo/SKILL.md\nskills/demo/SKILL.md\nskills/demo/references/guide.txt\ntools/do_stuff\n- Resources use cached bytes on open when available. A text response becomes UTF-8, a blob becomes its decoded bytes, and a multipart reply becomes a JSON array preserving the individual content blocks. An open fd keeps a consistent copy across seeks and partial reads. Until a file is opened, its size comes from the listing, or is zero if the server supplied none.\n- Skills use the MCP Skills extension. The driver follows paginated…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Kaplan on Pacing Frontier Scaling: Why Pretraining Loss Isn't Enough",
+      "summary": "Responding to OpenAI Chief Scientist Jakub Pachocki's proposal to use pretraining loss thresholds to pace AI scaling, Anthropic CSO Jared Kaplan shared Anthropic's own loss curves while critiquing the metric's limitations. Kaplan notes that while pretraining loss measures raw text compression, it fails to capture massive post-training capability gains from large-scale reinforcement learning (RL), as demonstrated by Claude 3.5, 3.6, and 3.7 Sonnet sharing near-identical losses despite wide gaps on capability indices. Pacing by pretraining loss alone could also create perverse incentives for labs to shift development heavily toward unmonitored RL.",
+      "why_it_matters": "If you care about how frontier capability is measured and benchmarked, Kaplan's critique exposes the limits of tracking compute and pretraining loss as proxies for real agentic performance.",
+      "reason": "Anthropic's Jared Kaplan shares pretraining loss curves and critiques current evaluation methodology regarding whether loss or downstream benchmarks better predict frontier capabilities.",
+      "item": {
+        "key": "anthropic.com/research/measuring-capabilities-pacing-frontier",
+        "source": "Anthropic Research",
+        "tags": [
+          "lab",
+          "research"
+        ],
+        "title": "Measuring model capabilities for pacing the frontier",
+        "url": "https://www.anthropic.com/research/measuring-capabilities-pacing-frontier",
+        "discussion_url": null,
+        "published": "2026-12-04T00:00:00Z",
+        "summary": "Jared Kaplan shares Anthropic’s pretraining loss curve, and weighs the advantages and drawbacks of using loss to pace frontier AI.",
+        "content": "By Jared Kaplan, Co-founder and Chief Science Officer, Anthropic.\nLast month Jakub Pachocki, OpenAI’s Chief Scientist, published OpenAI’s pretraining loss trend over time, going back to GPT-3.5. He proposed that labs could individually use this measure to help pace the frontier: they could each adopt “common limits” based on loss and other measurements, and commit not to cross each limit until their ability to understand and monitor AI behavior has reached a particular milestone.\nLabs rarely share this kind of data, and Jakub’s article is a valuable contribution. I’m eager to collaborate on shared measures for pacing, and I’m responding in kind by sharing Anthropic’s pretraining loss curve below.\nGiven our uncertainties about alignment, we must avoid recursive self-improvement without human oversight. In this article, I’ll expand on the advantages and disadvantages of loss as a metric for helping us avoid it.\nPretraining loss (often expressed as “perplexity”) measures the ability of raw pretrained LLMs to compress information in text. Importantly, it does not depend on the second stage of training, reinforcement learning (RL). The RL stage teaches models how to, among other things, solve science problems, write code, and be helpful, honest, and harmless AI assistants.\nLoss is an excellent research tool—for example, it can be used to forecast the strength of a model after its pretraining. But as the basis for a limit it has three drawbacks, which a complete pacing regime would need to mitigate:\n- Loss misses a lot about what makes models capable. The arrival of large-scale RL brought large gains in capability, as measured on metrics like the Epoch Capabilities Index (ECI), but almost no change in loss.\n- It is easy to game or Goodhart. It is possible for a lab to make its loss look worse without making a resulting model any weaker. Measures like the ECI can be gamed too, but at greater cost. I expand on the difference below.\n- Limiting pretraining loss would incentivize labs to do more RL. If only pretraining is limited, labs will scale up RL instead. That may be a more dangerous path.\nNote that loss is still a far better metric for model capabilities than total training compute. This is because algorithmic progress has been swift, and has dominated the growth in model capabilities over the last few years. As Sam McCandlish noted earlier, training compute for our models has typically been overestimated in public discussions. To provide one data point, most of the Claude models Anthropic released this year, including ones that have pushed the frontier of capabilities, were trained with less compute than 1e26 FLOPs (the number of calculations in a training run). In many cases they used considerably less. Increases in AI R&D productivity mean it might even be possible for a model developer with no limitations on their rate of internal progress to remain on the frontier without training models with more than 1e26 FLOPs. (To be clear, compute remains perhaps the most important resource for AI research and development.)\nBelow I share Anthropic’s loss curve and discuss the advantages of using loss as part of a pacing regime. Then I discuss the three drawbacks listed above in more detail. I end with our overall recommendations for pacing AI progress.\nLoss and ECI trends over time\nFigure 1 shows Anthropic’s pretraining loss versus OpenAI’s. Each lab measures loss on its own codebase, so the scales cannot be compared, but the patterns can.\nFigure 1. Pretraining loss over time. The datasets and units differ, so heights are not comparable between OpenAI and Anthropic. The lowest-loss internal Anthropic model on this plot is our most capable internally deployed model. Note that we measured the losses for Claude 1, Claude 3 Opus, and Claude 3.7 Sonnet on a near-final checkpoint (not the one released). Claude models are dated at internal release, except for Claude 1 and Claude 2, which are dated at public release. Fable 5.1 is dated at an earlier internal version of that model.\nCompare this to a measure of total model capability, like the Epoch Capability Index (ECI) or Anthropic’s internal version of the same (AECI), which combines many different capability benchmarks into one scale. The AECI captures progress from pretraining, RL, and whatever else may be invented next. This kind of measure has issues too—in particular, many of the key benchmarks it includes are becoming saturated (that is, they’re too easy for today’s models). But with more effort, it may be feasible to create an appropriate aggregate capability metric.\nThe two labs’ pretraining loss curves have rather different shapes, but, as can be seen below, the labs’ best released models have stayed within about 10 points of each other on the AECI. That is an early sign that loss alone does not determine capability. Claude 3.5, 3.6, and 3.7 Sonnet follow the same pattern: they have near-identical pretraining losses, but their AECI scores differ (130, 133, and 140, respectively).\nAdvantages of loss as a pacing measure\nJakub’s case for using loss as a pacing measure is based on the following three points. First, a wide range of capabilities can be broadly described by this one number. Second, loss has stayed informative for years, whereas benchmarks saturate over time and have to be replaced. Loss may remain meaningful even as models become superhuman on benchmarks, and thus become harder to test. Third, because new capabilities have emerged as loss has fallen, loss might warn of capabilities that nobody is explicitly testing for yet.\nAnother argument in favor of loss concerns timing. We might like to know how strong a model is before RL begins, in case it is strong enough that RL itself is risky. Loss can be measured at that point, and I think this is a great way for labs to forecast the likely capabilities of future models. However, safe direct measurement of capabilities, which can be done early via a small amount of RL or supervised…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "LangChain 1.5.3.dev1 Overhauls Dynamic Tool Search",
+      "summary": "LangChain has published `1.5.3.dev1`, featuring an architectural revamp of its tool retrieval and search catalog mechanisms. The release introduces native and dispatch tool search modes, embeds a scored retriever using `BM25ToolRetriever` and shared embedding indices, and adds `ToolSearchMiddleware` for per-user tool discovery. Notably, the update tightens tool-call error semantics by marking rejected calls explicitly as tool errors and decoupling graph runtime callbacks from fixed token assumptions.",
+      "why_it_matters": "Dynamic tool indexing and semantic search are becoming mandatory plumbing for agents operating against large tool surfaces without exhausting context windows.",
+      "reason": "LangChain's latest dev and core releases overhaul dynamic tool search and improve interruption/cancellation handling in agent execution graphs.",
+      "item": {
+        "key": "github.com/langchain-ai/langchain/releases/tag/langchain%3D%3D1.5.3.dev1",
+        "source": "LangChain releases",
+        "tags": [
+          "release",
+          "agents"
+        ],
+        "title": "langchain==1.5.3.dev1",
+        "url": "https://github.com/langchain-ai/langchain/releases/tag/langchain%3D%3D1.5.3.dev1",
+        "discussion_url": null,
+        "published": "2026-12-04T21:43:11Z",
+        "summary": "Changes since langchain==1.5.2\n\nrelease(langchain): 1.5.3.dev1\n\nrelease(langchain): 1.6.0a1\n\nrefactor(langchain): drop loading=\"auto\" from tool search\n\nMerge byhow/langchain/tool-search-5-per-user-tools into ccurme/langchain/tool-search-8-native\n\nMerge byhow/langchain/tool-search-4-search-only into byhow/langchain/tool-search-5-per-user-tools\n\nMerge byhow/langchain/tool-search-3-dispatch into byhow/langchain/tool-search-4-search-only\n\nMerge byhow/langchain/tool-search-2-embeddings into byhow/langchain/tool-search-3-dispatch\n\nfix(langchain): stop widening embedding search below the score threshold\n\nMerge byhow/langchain/tool-search-5-per-user-tools into ccurme/langchain/tool-search-8-native\n\nfix(langchain): treat static searchable tool objects as names\n\nMerge byhow/langchain/tool-search-5-per-user-tools into ccurme/langchain/tool-search-8-native\n\nMerge byhow/langchain/tool-search-3-dispatch into byhow/langchain/tool-search-4-search-only\n\nMerge byhow/langchain/tool-search-4-search-only into byhow/langchain/tool-search-5-per-user-tools\n\nfix(langchain): name call_tool in the dispatch-mode search description\n\nMerge byhow/langchain/tool-search-5-per-user-tools into…",
+        "content": "Repository navigation\nlangchain==1.5.3.dev1\nChanges since langchain==1.5.2\nrelease(langchain): 1.5.3.dev1\nrelease(langchain): 1.6.0a1\nrefactor(langchain): drop loading=\"auto\" from tool search\nMerge byhow/langchain/tool-search-5-per-user-tools into ccurme/langchain/tool-search-8-native\nMerge byhow/langchain/tool-search-4-search-only into byhow/langchain/tool-search-5-per-user-tools\nMerge byhow/langchain/tool-search-3-dispatch into byhow/langchain/tool-search-4-search-only\nMerge byhow/langchain/tool-search-2-embeddings into byhow/langchain/tool-search-3-dispatch\nfix(langchain): stop widening embedding search below the score threshold\nMerge byhow/langchain/tool-search-5-per-user-tools into ccurme/langchain/tool-search-8-native\nfix(langchain): treat static searchable tool objects as names\nMerge byhow/langchain/tool-search-5-per-user-tools into ccurme/langchain/tool-search-8-native\nMerge byhow/langchain/tool-search-3-dispatch into byhow/langchain/tool-search-4-search-only\nMerge byhow/langchain/tool-search-4-search-only into byhow/langchain/tool-search-5-per-user-tools\nfix(langchain): name call_tool in the dispatch-mode search description\nMerge byhow/langchain/tool-search-5-per-user-tools into ccurme/langchain/tool-search-8-native\nMerge byhow/langchain/tool-search-1-core into byhow/langchain/tool-search-2-embeddings\nMerge byhow/langchain/tool-search-3-dispatch into byhow/langchain/tool-search-4-search-only\nMerge byhow/langchain/tool-search-4-search-only into byhow/langchain/tool-search-5-per-user-tools\nMerge byhow/langchain/tool-search-2-embeddings into byhow/langchain/tool-search-3-dispatch\nMerge origin/master into byhow/langchain/tool-search-1-core\ntest(langchain,langchain-classic): expect anthropic_auth_token in model dumps (#42251)\nchore(langchain): merge upstream-only Anthropic snapshot\nchore(langchain): merge upstream-only Anthropic snapshot\nchore(langchain): merge upstream-only Anthropic snapshot\nchore(langchain): merge upstream-only Anthropic snapshot\nchore(langchain): merge upstream-only Anthropic snapshot\nrevert(langchain): leave the Anthropic snapshot fix to upstream\nchore(langchain): merge unified catalog into native tool search\nrefactor(langchain): use one callable tool catalog\nchore(langchain): merge refreshed dynamic tool search\ntest(langchain): run sync tool search outside the event loop\nchore(langchain): merge refreshed search-only tool search\nchore(langchain): merge refreshed dispatch tool search\nchore(langchain): merge refreshed embedding tool search\nchore(langchain): merge refreshed tool search core\ntest(langchain): expect the Anthropic auth token field\nchore(langchain): merge upstream into tool search core\ntest(langchain): share provider-side tool search cases across modes\nrefactor(langchain): use graph runtime for searchable tool callbacks\nfeat(langchain): support custom search-only results\nfeat(langchain): support custom search results in dispatch mode\nfeat(langchain): merge scored search and support shared embedding indexes\nfeat(langchain): add scored tool search and result customization\nfeat(langchain): add native and automatic tool search modes\nfeat(langchain): customize tool search results and tool name\nfeat(langchain): return SearchHit from tool retrievers\nfix(langchain): share the per-call tool search catalog\nfeat(core): give every BaseMessage an id by default (#42073)\ntest(langchain): decouple configurable model tests from token defaults (#42227)\nfeat(langchain): search tools added per user in ToolSearchMiddleware\nfeat(langchain): add search-only loading to tool search\nfix(langchain): let call_tool run a searchable tool that no search returned\nfix(langchain): mark rejected call_tool calls as tool errors\nfeat(langchain): add dispatch loading to tool search\nfeat(langchain): add score_threshold to EmbeddingToolRetriever\nfix(langchain): allow a searchable tool to be missing from one request\nfeat(langchain): add embedding retriever for tool search\nfix(langchain): score a tool's name and description together in BM25ToolRetriever\ndocs(langchain): note what tool search hides and what it doesn't\nfeat(langchain): add client-side tool search middleware\nfix(core,langchain,langchain-classic,anthropic,openrouter): replace retiring Claude 4.5 models (#42053)\nrelease(standard-tests): 1.2.0 (#41996)\nrelease(text-splitters): 1.2.0 (#41998)\nchore(langchain): require langgraph 1.2.16 or newer (#41959)",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": [
+        {
+          "key": "github.com/langchain-ai/langchain/releases/tag/langchain-openai%3D%3D1.8.7",
+          "source": "LangChain releases",
+          "tags": [
+            "release",
+            "agents"
+          ],
+          "title": "langchain-openai==1.8.7",
+          "url": "https://github.com/langchain-ai/langchain/releases/tag/langchain-openai%3D%3D1.8.7",
+          "discussion_url": null,
+          "published": "2026-12-04T21:18:45Z",
+          "summary": "Changes since langchain-openai==1.8.6\n\nrelease(openai): 1.8.7 ( #42275 )\n\nfix(openai): bound stream open wait with stream_chunk_timeout ( #42252 )\n\nrefactor: cleanups after Python 3.10 removal ( #41860 )",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        },
+        {
+          "key": "github.com/langchain-ai/langchain/releases/tag/langchain-core%3D%3D1.9.1",
+          "source": "LangChain releases",
+          "tags": [
+            "release",
+            "agents"
+          ],
+          "title": "langchain-core==1.9.1",
+          "url": "https://github.com/langchain-ai/langchain/releases/tag/langchain-core%3D%3D1.9.1",
+          "discussion_url": null,
+          "published": "2026-12-04T21:00:22Z",
+          "summary": "Changes since langchain-core==1.9.0\n\nrelease(core): 1.9.1 ( #42274 )\n\nfix(core): compare RemoveMessage target ids ( #42273 )\n\nrefactor: cleanups after Python 3.10 removal ( #41860 )\n\nfeat(core): send explicit cancelled/interrupted run status from tracer ( #41785 )",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        }
+      ]
+    },
+    {
+      "headline": "Ollama v0.40.22 Adds Reasoning Controls and Conversation Persistence",
+      "summary": "Ollama's v0.40.22 release introduces native handling for Qwen4 reasoning effort levels in model renderers and adds inactive conversation cache persistence in the MLX runner. The update also lands Metal optimizations for Inkling 2 Mini and calibrates EmbeddingGemma 2 image inputs against a reference 280-token budget.",
+      "why_it_matters": "Local runtimes continue to harden reasoning controls and session state caching, narrowing the gap with hosted inference providers.",
+      "reason": "Ollama v0.40.22 adds native handling for Qwen4 reasoning effort parameters, Metal speedups for Inkling 2 Mini, and persistent conversation caching.",
+      "item": {
+        "key": "github.com/ollama/ollama/releases/tag/v0.40.22-rc0",
+        "source": "Ollama releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "v0.40.22",
+        "url": "https://github.com/ollama/ollama/releases/tag/v0.40.22-rc0",
+        "discussion_url": null,
+        "published": "2026-12-05T16:41:42Z",
+        "summary": "What's Changed\n\nrenderers: advertise only Qwen4's reasoning effort levels by @dhiltgen in #20178\n\ninkling2: speed up Inkling 2 Mini on Metal by @dhiltgen in #20127\n\nmlxrunner: persist inactive conversation caches by @dhiltgen in #19745\n\nllm: give EmbeddingGemma 2 images the reference 280-token budget by @jaingaurav in #20157\n\nFull Changelog : v0.40.21...v0.40.22-rc0",
+        "content": "Repository navigation\nv0.40.22\nPre-release\n      Pre-release\n    \nWhat's Changed\n- renderers: advertise only Qwen4's reasoning effort levels by @dhiltgen in #20178\n- inkling2: speed up Inkling 2 Mini on Metal by @dhiltgen in #20127\n- mlxrunner: persist inactive conversation caches by @dhiltgen in #19745\n- llm: give EmbeddingGemma 2 images the reference 280-token budget by @jaingaurav in #20157\nFull Changelog: v0.40.21...v0.40.22-rc0",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": [
+        {
+          "key": "github.com/ollama/ollama/releases/tag/v0.40.21-rc0",
+          "source": "Ollama releases",
+          "tags": [
+            "release",
+            "inference"
+          ],
+          "title": "v0.40.21-rc0",
+          "url": "https://github.com/ollama/ollama/releases/tag/v0.40.21-rc0",
+          "discussion_url": null,
+          "published": "2026-12-04T00:29:06Z",
+          "summary": "llama.cpp: version bump b12973 ( #20145 )",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        }
+      ]
+    },
+    {
+      "headline": "Google Introduces MedGemma 2 with Native Tool Calling",
+      "summary": "Google has open-sourced MedGemma 2, a health-specialized foundation model built on Gemma 4 in two bfloat16 base sizes up to 26B-A4B. Unlike its QA-focused predecessors, MedGemma 2 explicitly targets multi-turn clinical tool calling, integrating chain-of-thought orchestration to query external EHR records, PACS imaging systems, and terminology APIs. Checkpoints support deployment across vLLM, Ollama, and llama.cpp, accompanied by sample implementations in Google's HAI-DEF Cookbook.",
+      "why_it_matters": "Domain-specific open weights are increasingly trained for native tool orchestration rather than just passive zero-shot knowledge retrieval.",
+      "reason": "Google released MedGemma 2, providing open-weight multimodal checkpoints up to 26B-A4B tuned for structured domain-specific reasoning.",
+      "item": {
+        "key": "research.google/blog/introducing-medgemma-2-our-most-capable-open-model-for-health-ai-developers",
+        "source": "Google Research",
+        "tags": [
+          "lab",
+          "research"
+        ],
+        "title": "Introducing MedGemma 2: Our most capable open model for health AI developers",
+        "url": "https://research.google/blog/introducing-medgemma-2-our-most-capable-open-model-for-health-ai-developers/",
+        "discussion_url": null,
+        "published": "2026-12-03T17:11:00Z",
+        "summary": "Generative AI",
+        "content": "December 3, 2026\nFereshteh Mahvar and Maddie Traverse, Software Engineers, Google Research\nIntroducing MedGemma 2, our most capable open model for health AI developers. Built on Gemma 4, it adds native medical tool calling and grounding capabilities and comes in two sizes tailored for servers and edge devices.\nRealizing the promise of AI in healthcare requires collaboration among researchers, developers, clinicians, health systems, and policymakers. In that spirit of collaboration, we released MedGemma in 2025 as an open, compute-efficient foundation model, aiming to empower developers worldwide who navigate clinical and regulatory responsibilities to positively impact patients’ lives at scale.\nJust over a year later, the global developer community has transformed that foundation into a thriving health AI ecosystem. MedGemma has been downloaded over 10 million times by more than 60,000 unique users, who have contributed more than 1,000 derivative models. It has been referenced in more than 2,000 publications with the underlying research published in Nature Medicine. Most importantly, this momentum is translating into real-world impact as developers are adapting MedGemma to build tools that enable global healthcare providers to deliver better care.\nToday, we are thrilled to announce the general availability of MedGemma 2, our most capable open model for health AI developers. Built on Gemma 4, it moves beyond MedGemma 1 and 1.5’s simple question-answering to help developers build more complex tool-enabled workflows. As a technical companion to our News from Google announcement, this post describes how MedGemma 2 can be used to put medical tools to work and help developers build downstream healthcare applications on various infrastructures.\nTo be effective in real clinical applications, AI systems need to reference a patient’s evolving history in electronic health records (EHRs) and picture archiving and communication systems (PACS), while consulting continually updating sources like terminology servers, drug interaction databases, biomedical literature, and institutional guidelines.\nMedGemma 2 brings native tool calling to this problem. Combining chain-of-thought reasoning with structured function calling, it can be adapted into applications that identify when more information is needed, invoke the right tool, and process results across one or more turns. This lets MedGemma 2 serve as the reasoning and orchestration backbone for clinical agents.\nWe evaluated MedGemma 2 across several representative tool-use workflows, using a lightweight harness where needed:\nBecause MedGemma is open, developers can adapt it into applications on their own infrastructure, right where patient data is processed. Deployment targets span on-premises hospital servers, private cloud or Virtual Private Cloud (VPC) environments, mobile devices, and offline clinic workstations. To cover this range, MedGemma 2 comes in two 16-bit (bfloat16) base sizes:\nBeyond standard support for Hugging Face Transformers and vLLM, MedGemma 2 can be deployed and fine-tuned across ecosystems like Ollama, Unsloth, llama.cpp, and MLX, giving developers more flexibility and options.\nGoogle Cloud customers can find MedGemma 2 in Model Garden on Gemini platform, ready to evaluate, fine-tune and validate within their own VPC before deploying as production-grade online endpoints or scalable batch jobs.\nMedGemma 2 model and deployment selection guide.\nTo help developers explore common architectural patterns, we have created the HAI-DEF Cookbook, a set of coding examples that illustrate how MedGemma 2 can be effectively used for common development tasks.\nBeyond the cookbook, you can explore these additional resources to get started:\nWe can’t wait to see what you build!\nModels were trained and evaluated on a mix of public and private de-identified datasets. Google and its partners utilize datasets that have been rigorously anonymized or de-identified to help protect individual research participants and patient privacy.\nHAI-DEF models, including MedGemma, are intended to be used as a starting point that enables efficient development of downstream healthcare applications involving medical text, images, audio, video, and tool-calling workflows. HAI-DEF models are not intended to be used without appropriate validation, adaptation and/or making meaningful modification by developers for their specific use case. The outputs generated by these models are not intended to directly inform clinical diagnosis, patient management decisions, treatment recommendations, or any other direct clinical practice applications, including mental and behavioral health applications. Performance benchmarks reported here highlight baseline capabilities and are not intended to imply that MedGemma is safe to use in any given medical application. Inaccurate model outputs beyond those shown here are possible. All model outputs should be considered preliminary and require independent verification, clinical correlation, and further investigation through established research and development methodologies. Please refer to terms of use and prohibited use policy for more details.\nMedGemma 2 and the HAI-DEF Cookbook bring together contributions from teams across Google. We thank the many people who contributed to this work, including the engineering and cross-functional members of the Health AI, Google Cloud, Google AI Edge, Google DeepMind, and Google Research teams.",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": [
+        {
+          "key": "huggingface.co/google/medgemma-2-26B-A4B-it",
+          "source": "HF Trending Models",
+          "tags": [
+            "models"
+          ],
+          "title": "google/medgemma-2-26B-A4B-it (image-text-to-text)",
+          "url": "https://huggingface.co/google/medgemma-2-26B-A4B-it",
+          "discussion_url": null,
+          "published": null,
+          "summary": "Trending model. Task: image-text-to-text. Library: transformers. Created 2026-12-01. 353 likes, 3509 downloads.",
+          "content": "",
+          "score": 265.0,
+          "comments": null,
+          "also_in": []
+        }
+      ]
+    }
+  ],
+  "quick_hits": [
+    {
+      "line": "llama.cpp b13023 adds Qualcomm Hexagon optimizations, implementing chunked HMX Gated Delta Net prefill and HVX micro-kernels.",
+      "item": {
+        "key": "github.com/ggml-org/llama.cpp/releases/tag/b13023",
+        "source": "llama.cpp releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "b13023",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13023",
+        "discussion_url": null,
+        "published": "2026-12-05T22:54:47Z",
+        "summary": "hexagon: optimized Gated Delta Net and improved fusion ( #33831 )\n\nhexagon : optimize chunked HMX GATED_DELTA_NET prefill\n\nEliminate vscatter/vextract, add 2-group HMX/HVX ping-pong, odd-stride VTCM bank padding, Wave 4 HVX micro-kernels, deep HMX GEMMs, dual_hvx, and ddr_spad_base staging.\n\nAssisted-by: Gemini\n\nhexagon: cleanup gated-delta kparams and solver\n\nhexagon: fix missed ssm_conv fusion cases\n\nhexagon: another pass at fusion refactoring\n\nhexagon: optimize RMS_NORM F16\n\nhexagon: optimize RMS_NORM + MUL\n\nhexagon: support for fusing rms_norm_mul with GLU ops\n\nhexagon: further improve/generalize GLU fusion with common code between mat_mul and rms_norm_mul\n\nhexagon: remove remaining legacy 128byte checks for mdev splits\n\nhexagon: fix corner cases in mdev splits\n\nhexagon: add support for strided-src2 to unary ops\n\nhexagon: more fixes/cases for GLU fusions\n\nWebsite:\n\nhttps://llama.app\n\nAttestations:\n\nhttps://github.com/ggml-org/llama.cpp/attestations/76938721\n\nmacOS/iOS:\n\nmacOS Apple Silicon (arm64)\n\nmacOS Apple Silicon (arm64, KleidiAI enabled) DISABLED\n\nmacOS Intel (x64)\n\niOS XCFramework\n\nLinux:\n\nUbuntu x64 (CPU)\n\nUbuntu arm64 (CPU)\n\nUbuntu 24.04 s390x (CPU)\n\nUbuntu 26.04…",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "vLLM v0.35.0rc1 bumps its flashinfer-python dependency to 0.7.6.post1 to restore SM90 architecture support.",
+      "item": {
+        "key": "github.com/vllm-project/vllm/releases/tag/v0.35.0rc1",
+        "source": "vLLM releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "v0.35.0rc1",
+        "url": "https://github.com/vllm-project/vllm/releases/tag/v0.35.0rc1",
+        "discussion_url": null,
+        "published": "2026-12-04T17:25:36Z",
+        "summary": "[Dependency] Bump flashinfer-python to 0.7.6.post1 to restore SM90 AO…",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Ephyra introduces an agentic property-based testing framework designed to find software bugs using LLMs.",
+      "item": {
+        "key": "datadoghq.com/blog/ai/agentic-property-based-testing-with-ephyra",
+        "source": "Lobsters (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Ephyra: A new agentic property-based testing library to find the bugs you missed",
+        "url": "https://www.datadoghq.com/blog/ai/agentic-property-based-testing-with-ephyra/",
+        "discussion_url": "https://lobste.rs/s/qinm2c/ephyra_new_agentic_property_based",
+        "published": "2026-12-03T19:21:28Z",
+        "summary": "Comments",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "D20 Bench introduces a code-graded evaluation harness measuring LLM performance as tabletop roleplaying game masters.",
+      "item": {
+        "key": "d20bench.com/",
+        "source": "Hacker News front page",
+        "tags": [
+          "community"
+        ],
+        "title": "Show HN: D20 Bench – Code-Graded Benchmark for LLMs as 5E Game Masters",
+        "url": "https://d20bench.com",
+        "discussion_url": "https://news.ycombinator.com/item?id=50778122",
+        "published": "2026-12-05T21:38:56Z",
+        "summary": "Comments",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Google Research published commitment tuning, a method for training reasoning models without requiring annotated step-by-step rationales.",
+      "item": {
+        "key": "research.google/blog/commitment-tuning-training-reasoning-models-without-annotated-rationales",
+        "source": "Google Research",
+        "tags": [
+          "lab",
+          "research"
+        ],
+        "title": "Commitment tuning: Training reasoning models without annotated rationales",
+        "url": "https://research.google/blog/commitment-tuning-training-reasoning-models-without-annotated-rationales/",
+        "discussion_url": null,
+        "published": "2026-12-04T16:05:12Z",
+        "summary": "General Science",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    }
+  ],
+  "sign_off": "Keep your keys rotated and your agent sandboxes unprivileged.",
+  "slow_day_note": "",
+  "headlines": [
+    {
+      "kicker": "Cryptography alert",
+      "headline": "OpenAI and Anthropic Find Weaknesses in Internet Cryptography",
+      "blurb": "While testing unreleased models, both labs found weaknesses in internet cryptography and urged faster adoption of post-quantum standards.",
+      "item": {
+        "key": "openai.com/index/joint-statement-recent-advances-cryptography",
+        "source": "OpenAI News",
+        "tags": [
+          "lab"
+        ],
+        "title": "Joint statement from OpenAI and Anthropic on recent advances in cryptography",
+        "url": "https://openai.com/index/joint-statement-recent-advances-cryptography",
+        "discussion_url": null,
+        "published": "2026-12-05T09:00:00Z",
+        "summary": "OpenAI and Anthropic report weaknesses in some cryptography used online and support faster adoption of NIST’s post-quantum standards, which are unaffected.",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "kicker": "Model release",
+      "headline": "MiniMax Releases M4 Multimodal Mixture-of-Experts Model",
+      "blurb": "MiniMax-M4 is a new open-weight, natively multimodal Mixture-of-Experts model.",
+      "item": {
+        "key": "github.com/MiniMax-AI/MiniMax-M4",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "MiniMax-M4, an open-weight, natively multimodal Mixture-of-Experts model",
+        "url": "https://github.com/MiniMax-AI/MiniMax-M4",
+        "discussion_url": "https://news.ycombinator.com/item?id=50747624",
+        "published": "2026-12-03T15:52:34Z",
+        "summary": "",
+        "content": "",
+        "score": 567.0,
+        "comments": 204,
+        "also_in": []
+      }
+    },
+    {
+      "kicker": "Open model",
+      "headline": "Google Unveils MedGemma 2 for Clinical Workflows",
+      "blurb": "MedGemma 2 is Google's most capable open model for health AI developers, built for real-world clinical workflows.",
+      "item": {
+        "key": "research.google/blog/introducing-medgemma-2-our-most-capable-open-model-for-health-ai-developers",
+        "source": "Google Research",
+        "tags": [
+          "lab",
+          "research"
+        ],
+        "title": "Introducing MedGemma 2: Our most capable open model for health AI developers",
+        "url": "https://research.google/blog/introducing-medgemma-2-our-most-capable-open-model-for-health-ai-developers/",
+        "discussion_url": null,
+        "published": "2026-12-03T17:11:00Z",
+        "summary": "Generative AI",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    }
+  ],
+  "sources": [
+    {
+      "name": "Hacker News (AI)",
+      "ok": true,
+      "fetched": 50,
+      "kept": 22,
+      "error": ""
+    },
+    {
+      "name": "Hacker News front page",
+      "ok": true,
+      "fetched": 30,
+      "kept": 28,
+      "error": ""
+    },
+    {
+      "name": "Lobsters (AI)",
+      "ok": true,
+      "fetched": 25,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "HF Daily Papers",
+      "ok": true,
+      "fetched": 24,
+      "kept": 20,
+      "error": ""
+    },
+    {
+      "name": "HF Trending Models",
+      "ok": true,
+      "fetched": 20,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "Hugging Face Blog",
+      "ok": true,
+      "fetched": 928,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "OpenAI News",
+      "ok": true,
+      "fetched": 1447,
+      "kept": 5,
+      "error": ""
+    },
+    {
+      "name": "Google DeepMind",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google AI Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Google Gemini Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Google Research",
+      "ok": true,
+      "fetched": 100,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Anthropic News",
+      "ok": true,
+      "fetched": 292,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Anthropic Research",
+      "ok": true,
+      "fetched": 206,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Meta AI",
+      "ok": true,
+      "fetched": 88,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Mistral AI",
+      "ok": true,
+      "fetched": 100,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Microsoft Research",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "NVIDIA Developer",
+      "ok": true,
+      "fetched": 100,
+      "kept": 5,
+      "error": ""
+    },
+    {
+      "name": "AWS Machine Learning",
+      "ok": true,
+      "fetched": 20,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Cloudflare AI",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "PyTorch",
+      "ok": true,
+      "fetched": 10,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "vLLM releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "llama.cpp releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Ollama releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "Transformers releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Triton releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "LangChain releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "BAIR Blog",
+      "ok": true,
+      "fetched": 10,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "Simon Willison",
+      "ok": true,
+      "fetched": 30,
+      "kept": 9,
+      "error": ""
+    },
+    {
+      "name": "Lilian Weng",
+      "ok": true,
+      "fetched": 53,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Sebastian Raschka",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Eugene Yan",
+      "ok": true,
+      "fetched": 215,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Chip Huyen",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Ars Technica",
+      "ok": true,
+      "fetched": 20,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "The Verge (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 9,
+      "error": ""
+    },
+    {
+      "name": "MIT Technology Review (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    }
+  ],
+  "stats": {
+    "window_start": "2026-12-02T22:56:40.102076Z",
+    "candidates": 134,
+    "triaged": 134,
+    "enriched": 7,
+    "headline_candidates": 140,
+    "model": "gemini/gemini-3.8-flash",
+    "served_by": [
+      "gemini-3.8-flash (key 1)",
+      "gemini-3.8-flash (key 1)",
+      "gemini-3.8-flash (key 1)"
+    ],
+    "seconds": 93.0,
+    "usage": {
+      "calls": 3,
+      "input_tokens": 31898,
+      "output_tokens": 7724,
+      "cost_usd": 0.052889
+    }
+  }
+}
