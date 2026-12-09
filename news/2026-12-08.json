@@ -1,0 +1,656 @@
+{
+  "date": "2026-12-08",
+  "generated_at": "2026-12-09T02:30:47.785247Z",
+  "title": "Digest: Memory Flaws, Harness Adapters, and SSD KV Offloading",
+  "intro": "Today's update focuses on practical engineering for agent reliability, long-context serving optimizations, and benchmarking memory flaws. We cover new tooling patches for MCP, system co-design for trillion-parameter models, and evidence that agentic memory remains far more volatile than advertised.",
+  "stories": [
+    {
+      "headline": "LangChain 1.5.3 drops hung MCP calls and silent stream cuts",
+      "summary": "LangChain's 1.5.3 release adds explicit timeouts for stalled Model Context Protocol tool invocations, returning immediate failures to the model rather than blocking indefinitely. In core streaming, the framework now raises an `IncompleteStreamError` if a stream terminates without a finish signal. Additional updates include assigning a default ID to every `BaseMessage` and setting `strict: false` on Responses tools when strict mode is unset.",
+      "why_it_matters": "Provides essential runtime failure handling for stalled MCP tool execution and dropped stream connections in production agents.",
+      "reason": "This release directly improves agent reliability by introducing timeouts for stalled MCP tool invocations and detecting truncated streams without finish signals.",
+      "item": {
+        "key": "github.com/langchain-ai/langchain/releases/tag/langchain%3D%3D1.5.3",
+        "source": "LangChain releases",
+        "tags": [
+          "release",
+          "agents"
+        ],
+        "title": "langchain==1.5.3",
+        "url": "https://github.com/langchain-ai/langchain/releases/tag/langchain%3D%3D1.5.3",
+        "discussion_url": null,
+        "published": "2026-12-09T02:16:00Z",
+        "summary": "Changes since langchain==1.5.2\n\nrelease(langchain): 1.5.3 ( #42354 )\n\nchore(langchain): allow langgraph 1.3 ( #42353 )\n\nfeat(core): raise IncompleteStreamError when a stream ends without a finish signal ( #42321 )\n\nfeat(langchain): time out stalled MCP calls and return failures to the model ( #42249 )\n\nfix(openai): send strict: false on Responses tools when strict is unset ( #42311 )\n\nchore(deps): bump filelock from 4.2.5 to 4.3.0 in /libs/langchain_v1 ( #42295 )\n\nrefactor: cleanups after Python 3.10 removal ( #41860 )\n\ntest(langchain,langchain-classic): expect anthropic_auth_token in model dumps ( #42251 )\n\nfeat(core): give every BaseMessage an id by default ( #42073 )\n\ntest(langchain): decouple configurable model tests from token defaults ( #42227 )\n\nfix(core,langchain,langchain-classic,anthropic,openrouter): replace retiring Claude 4.5 models ( #42053 )\n\nrelease(standard-tests): 1.2.0 ( #41996 )\n\nrelease(text-splitters): 1.2.0 ( #41998 )\n\nchore(langchain): require langgraph 1.2.16 or newer ( #41959 )",
+        "content": "Repository navigation\nlangchain==1.5.3\nChanges since langchain==1.5.2\nrelease(langchain): 1.5.3 (#42354)\nchore(langchain): allow langgraph 1.3 (#42353)\nfeat(core): raise IncompleteStreamError when a stream ends without a finish signal (#42321)\nfeat(langchain): time out stalled MCP calls and return failures to the model (#42249)\nfix(openai): send strict: false on Responses tools when strict is unset (#42311)\nchore(deps): bump filelock from 4.2.5 to 4.3.0 in /libs/langchain_v1 (#42295)\nrefactor: cleanups after Python 3.10 removal (#41860)\ntest(langchain,langchain-classic): expect anthropic_auth_token in model dumps (#42251)\nfeat(core): give every BaseMessage an id by default (#42073)\ntest(langchain): decouple configurable model tests from token defaults (#42227)\nfix(core,langchain,langchain-classic,anthropic,openrouter): replace retiring Claude 4.5 models (#42053)\nrelease(standard-tests): 1.2.0 (#41996)\nrelease(text-splitters): 1.2.0 (#41998)\nchore(langchain): require langgraph 1.2.16 or newer (#41959)",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": [
+        {
+          "key": "github.com/langchain-ai/langchain/releases/tag/langchain%3D%3D1.5.3.dev2",
+          "source": "LangChain releases",
+          "tags": [
+            "release",
+            "agents"
+          ],
+          "title": "langchain==1.5.3.dev2",
+          "url": "https://github.com/langchain-ai/langchain/releases/tag/langchain%3D%3D1.5.3.dev2",
+          "discussion_url": null,
+          "published": "2026-12-08T15:52:40Z",
+          "summary": "Changes since langchain==1.5.2\n\nrelease(langchain): 1.5.3.dev2\n\nMerge byhow/langchain/tool-search-5-per-user-tools into ccurme/langchain/tool-search-8-native\n\nMerge byhow/langchain/tool-search-4-search-only into byhow/langchain/tool-search-5-per-user-tools\n\nMerge byhow/langchain/tool-search-3-dispatch into byhow/langchain/tool-search-4-search-only\n\nMerge byhow/langchain/tool-search-2-embeddings into byhow/langchain/tool-search-3-dispatch\n\nMerge byhow/langchain/tool-search-1-core into byhow/langchain/tool-search-2-embeddings\n\nMerge master into byhow/langchain/tool-search-1-core\n\ndocs(langchain): clarify empty catalog in prepare_request by mode\n\nfeat(langchain): add prepare_request hook to ToolSearchMiddleware\n\nfix(langchain): pass native tool search through when nothing is deferred\n\nfix(openai): send strict: false on Responses tools when strict is unset ( #42311 )\n\nchore(deps): bump filelock from 4.2.5 to 4.3.0 in /libs/langchain_v1 ( #42295 )\n\nrelease(langchain): 1.5.3.dev1\n\nrelease(langchain): 1.6.0a1\n\nrefactor(langchain): drop loading=\"auto\" from tool search\n\nMerge byhow/langchain/tool-search-5-per-user-tools into ccurme/langchain/tool-search-8-native\n\nMerge…",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        }
+      ]
+    },
+    {
+      "headline": "MiniMax-M4 offloads 1M-token KV caches to SSDs",
+      "summary": "MiniMax released MiniMax-M4, an open-weight natively multimodal MoE model containing 2.74 trillion total parameters, 66 billion active parameters per token, and a 1M-token context window. To bypass hardware memory limits, it introduces MiniMax Sparse Attention 2 and MFlashKV, allowing runtime KV caches to offload directly to SSDs without incurring latency penalties. The model was trained using multi-teacher on-policy distillation to combine specialized models trained across scaled-out reinforcement learning clusters.",
+      "why_it_matters": "Demonstrates system-level MoE optimizations that make 1M-token agent context practical via SSD offloading.",
+      "reason": "A significant open-weight release offering a 2.74T parameter multimodal MoE architecture (66B active) with a 1M-token context window.",
+      "item": {
+        "key": "arxiv:2612.11484",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "MiniMax-M4: Scaling Model Intelligence Under Compute Constraints",
+        "url": "https://huggingface.co/papers/2612.11484",
+        "discussion_url": null,
+        "published": "2026-12-08T00:00:00Z",
+        "summary": "We present MiniMax-M4, an open-weight, natively multimodal Mixture-of-Experts (MoE) model with 2.74T total parameters, 66B active parameters per token, and a 1M-token context window. To continue scaling model intelligence, we maximize compute efficiency through deep model-system co-design while expanding our usable compute capacity across a broader range of accelerators. Through hardware-aware model design, we push training and inference workloads to the hardware power wall, achieving high compute utilization. To mitigate HBM capacity constraints across diverse hardware, we introduce MiniMax Sparse Attention 2 (MSA2) alongside MFlashKV, enabling runtime KV caches to be offloaded directly to SSDs without compromising latency. Building on these foundations, we adopt a scale-out-then-scale-in strategy to scale the compute devoted to reinforcement learning (RL): we scale out across multiple clusters, collaborating with domain experts to train specialized models in parallel, and then scale in by consolidating their capabilities into a single unified model via multi-teacher on-policy distillation (MOPD). Evaluations show that M4 advances the intelligence frontier of open-weight models…",
+        "content": "Abstract\nWe present MiniMax-M4, an open-weight, natively multimodal Mixture-of-Experts (MoE) model with 2.74T total parameters, 66B active parameters per token, and a 1M-token context window. To continue scaling model intelligence, we maximize compute efficiency through deep model-system co-design while expanding our usable compute capacity across a broader range of accelerators. Through hardware-aware model design, we push training and inference workloads to the hardware power wall, achieving high compute utilization. To mitigate HBM capacity constraints across diverse hardware, we introduce MiniMax Sparse Attention 2 (MSA2) alongside MFlashKV, enabling runtime KV caches to be offloaded directly to SSDs without compromising latency. Building on these foundations, we adopt a scale-out-then-scale-in strategy to scale the compute devoted to reinforcement learning (RL): we scale out across multiple clusters, collaborating with domain experts to train specialized models in parallel, and then scale in by consolidating their capabilities into a single unified model via multi-teacher on-policy distillation (MOPD). Evaluations show that M4 advances the intelligence frontier of open-weight models, demonstrating competitive performance on long-horizon coding and agentic tasks. At the same time, it delivers high inference efficiency -- on the Ascend 950DT accelerator, M4 achieves higher throughput and lower latency than many smaller open-weight models running on GB300.\nGet this paper in your agent:\nhf papers read 2612.11484 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper",
+        "score": 8.0,
+        "comments": 1,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "DejaVuBench reveals agent memory is brittle and seed-dependent",
+      "summary": "A large-scale benchmark study introduced DejaVuBench to test agent memory mechanisms across six long-horizon task suites processing between 6M and 35M tokens per run. The evaluations across nine models revealed that external memory mechanisms are highly unreliable, showing wide performance swings across random seeds based on whether an agent recorded fragile stale notes or generalizable rules. Retaining past experiences reduced exploration costs but failed to consistently improve task success over independent sampling.",
+      "why_it_matters": "Exposes critical failure modes in agent memory architectures and demonstrates why single-run benchmarks obscure high variance.",
+      "reason": "Directly tackles agent evaluation and memory retention by benchmarking how well agents learn and adapt across ultra-long-horizon, multi-step tasks.",
+      "item": {
+        "key": "arxiv:2612.10884",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "DejaVuBench: Do Agents Learn from Experience over Ultra-Long Horizons?",
+        "url": "https://huggingface.co/papers/2612.10884",
+        "discussion_url": null,
+        "published": "2026-12-08T00:00:00Z",
+        "summary": "We present a large-scale study of agentic memory on DejaVuBench, our new benchmark of six ultra-long-horizon task suites spanning data science, financial and API workflows, operational ticketing, algorithmic optimization, and software engineering. We evaluate two forms of experience transfer: continual learning across streams of related tasks that process 6--35M new tokens per run (far exceeding a 1M-token context window), with mid-stream policy changes and irrelevant interruptions; and self-improvement through repeated attempts at the same task. We compare in-context learning against external memory systems across nine frontier and open-weight models. Our findings are sobering. The memory mechanisms that we evaluated are unreliable for long-running task streams: success rates vary widely across seeds, as differences in retained lessons lead to persistent performance gaps across runs. External memory reduces exploration cost but does not consistently improve task success. And memory-based self-improvement is not guaranteed: retaining experience does not consistently outperform independent sampling, and its benefits depend on model capability and on the detail and frequency of…",
+        "content": "DejaVuBench: Do Agents Learn from Experience over Ultra-Long Horizons?\nAbstract\nA large-scale benchmark study of agentic memory across long-horizon tasks finds that evaluated memory mechanisms are unreliable for continual learning and that memory-based self-improvement is not guaranteed.\nWe present a large-scale study of agentic memory on DejaVuBench, our new benchmark of six ultra-long-horizon task suites spanning data science, financial and API workflows, operational ticketing, algorithmic optimization, and software engineering. We evaluate two forms of experience transfer: continual learning across streams of related tasks that process 6--35M new tokens per run (far exceeding a 1M-token context window), with mid-stream policy changes and irrelevant interruptions; and self-improvement through repeated attempts at the same task. We compare in-context learning against external memory systems across nine frontier and open-weight models. Our findings are sobering. The memory mechanisms that we evaluated are unreliable for long-running task streams: success rates vary widely across seeds, as differences in retained lessons lead to persistent performance gaps across runs. External memory reduces exploration cost but does not consistently improve task success. And memory-based self-improvement is not guaranteed: retaining experience does not consistently outperform independent sampling, and its benefits depend on model capability and on the detail and frequency of verifier feedback.\nCommunity\nWe present a large-scale study of agentic memory on DejaVuBench, our new benchmark of six ultra-long-horizon task suites spanning data science, financial and API workflows, operational ticketing, algorithmic optimization, and software engineering. We evaluate two forms of experience transfer: continual learning across streams of related tasks that process 6--35M new tokens per run (far exceeding a 1M-token context window), with mid-stream policy changes and irrelevant interruptions; and self-improvement through repeated attempts at the same task. We compare in-context learning against external memory systems across nine frontier and open-weight models. Our findings are sobering. The memory mechanisms that we evaluated are unreliable for long-running task streams: success rates vary widely across seeds, as differences in retained lessons lead to persistent performance gaps across runs. External memory reduces exploration cost but does not consistently improve task success. And memory-based self-improvement is not guaranteed: retaining experience does not consistently outperform independent sampling, and its benefits depend on model capability and on the detail and frequency of verifier feedback.\nSeeing success rates swing so much across seeds because the agent kept different lessons really got my attention. To me that means one good run says very little about a memory system. When you put a strong run next to a weak one, can you point to a few specific lessons behind the gap?\nThanks for your comment! We indeed presented a few case studys on this. For example in Figure 4, the 3 seeds of model-driven file store memory behaves very differently on the PolicyDesk tasks that are relevant to EU customer refund. 2 seeds suffer from stale memory, while the good seed happens to note down a general rule that generalizes through policy changes. The lessons are 1) double checking the memory notes in terms of both validity and scope before re-use 2) noteing down less task-specific rules into memory (which is a big culprit from our audit on harmful memory reads in Figure 5).\nI like how concrete that is: two seeds held on to stale notes, while the good one wrote down a general rule that carried through the policy changes. Checking a note's validity and scope before reuse sounds like the cheaper lesson to teach. Have you tried asking the agent to do that check explicitly, and did it narrow the spread across seeds?\nThis is an automated message from the Librarian Bot. I found the following papers similar to this paper.\nThe following papers were recommended by the Semantic Scholar API\nPlease give a thumbs up to this comment if you found it helpful!\nIf you want recommendations for any Paper on Hugging Face checkout this Space\n You can directly ask Librarian Bot for paper recommendations by tagging it in a comment: @librarian-bot recommend\nGet this paper in your agent:\nhf papers read 2612.10884 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 21.0,
+        "comments": 5,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "LoopMax hits 16-token acceptance lengths on looped transformers",
+      "summary": "LoopMax adapts speculative decoding specifically for recurrent looped transformers by using the target model's own shallow weights and final-loop KV cache to draft tokens in parallel. It introduces speculative verification across recurrent depths, allowing a single full-depth pass to verify several drafted blocks simultaneously. Across seven benchmarks, LoopMax accelerated autoregressive decoding by 9.9x on average while achieving a mean acceptance length exceeding 16 tokens.",
+      "why_it_matters": "Accelerates looped transformer inference by eliminating draft-target model mismatches through self-weight drafting.",
+      "reason": "Proposes a speculative decoding scheme tailored to address the high per-token inference latency inherent in recurrent looped transformer architectures.",
+      "item": {
+        "key": "arxiv:2612.11533",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "LoopMax: Aggressive Speculative Decoding for Looped Transformers",
+        "url": "https://huggingface.co/papers/2612.11533",
+        "discussion_url": null,
+        "published": "2026-12-08T00:00:00Z",
+        "summary": "Looped Transformers achieve strong performance with compact parameter sizes by repeatedly applying a shared stack of Transformer blocks across recurrent depths. However, this recurrence incurs higher decoding latency than standard Transformer models of comparable parameter size. Speculative decoding can mitigate this bottleneck by using a fast draft model whose outputs are verified in parallel by the target LLM, but mismatches between draft predictions and the full-depth target can shorten the accepted prefix and limit speedups. In this paper, we introduce LoopMax, a new speculative decoding framework designed specifically for looped Transformers. Our core idea is to reuse the target model's pretrained weights and final-loop prefix KV cache to draft multiple tokens in parallel at shallow depth. We also introduce speculative verification across recurrent depths in looped transformers, which allows the drafter to propose several blocks for a single full-depth verification pass and substantially increases the mean acceptance length. Across three looped transformers and seven benchmarks, LoopMax accelerates auto-regressive decoding by 9.9x on average, achieving 1.9x the speedup of…",
+        "content": "Abstract\nLoopMax is a speculative decoding framework for looped Transformers that reuses pretrained weights and final-loop prefix KV cache to draft tokens in parallel at shallow depth and verifies across recurrent depths, yielding large decoding speedups and longer acceptance lengths.\nLooped Transformers achieve strong performance with compact parameter sizes by repeatedly applying a shared stack of Transformer blocks across recurrent depths. However, this recurrence incurs higher decoding latency than standard Transformer models of comparable parameter size. Speculative decoding can mitigate this bottleneck by using a fast draft model whose outputs are verified in parallel by the target LLM, but mismatches between draft predictions and the full-depth target can shorten the accepted prefix and limit speedups. In this paper, we introduce LoopMax, a new speculative decoding framework designed specifically for looped Transformers. Our core idea is to reuse the target model's pretrained weights and final-loop prefix KV cache to draft multiple tokens in parallel at shallow depth. We also introduce speculative verification across recurrent depths in looped transformers, which allows the drafter to propose several blocks for a single full-depth verification pass and substantially increases the mean acceptance length. Across three looped transformers and seven benchmarks, LoopMax accelerates auto-regressive decoding by 9.9x on average, achieving 1.9x the speedup of DFlash and 2.8x that of LoopSpec. Its mean acceptance length exceeds 16 tokens, 2.8x and 3.5x those of DFlash and LoopSpec, respectively.\nCommunity\nLooped Transformers reach strong quality with few parameters by reusing the same blocks across many recurrent depths, but that recurrence makes every generated token expensive. LoopMax turns the recurrence into an advantage for speculative decoding: it drafts a whole block with a shallow pass of the target's own backbone, reading the target's final-loop KV cache, and uses the target's first loops to decide when to keep drafting, so that one full-depth pass verifies several blocks at once.\nReusing the target model's own weights and final-loop KV cache for drafting is an elegant way around the usual draft/target mismatch. A mean acceptance length over 16 tokens is striking — curious how sensitive that is to the number of recurrent loops.\nThanks for asking! The 16.3-token figure is the average over three models and seven benchmarks. Both Ouro models use a single loop for drafting and a single loop for shallow verification: Ouro-1.4B accepts 13.0 tokens per full verification pass on average (8.9× faster than autoregressive decoding), and Ouro-2.6B accepts 14.8 (9.4×). Huginn-3.5B, with two drafting loops and eight for shallow verification, accepts 21.2 (11.5×).\nWe kept each target’s loop count at its default (4 for Ouro, 32 for Huginn). Because these results come from different model families, they don’t isolate the effect of loop count. Varying it on a single checkpoint to see how acceptance length and speedup change would be an interesting follow-up.\nThis is an automated message from the ResearchStudio team.\nWe created an interactive ResearchStudio Reel for this paper. It includes a visual poster, a video, and a blog, all available for download in editable formats.\nOpen the ResearchStudio Reel →\nDownload all files from Hugging Face\nPlease give this comment a thumbs up if you find the Reel helpful!\nWant to explore or create Reels for more papers? Visit the ResearchStudio demo.\nModels citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 1\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 63.0,
+        "comments": 4,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "AWS pairs Strands Box sandboxing with tokenless agent gateways",
+      "summary": "AWS detailed deployment workflows for Strands Box inside Firecracker microVMs on the Bedrock AgentCore runtime via the AgentCore CLI. Using policy rules written in Dogwood, the runtime intercepts shell commands, file accesses, and MCP tool calls to enforce fine-grained operational boundaries. Outbound requests pass through an AgentCore gateway that injects actual API credentials, ensuring secret keys remain entirely outside the agent's microVM execution environment.",
+      "why_it_matters": "Offers a practical architectural blueprint for sandboxing tool execution and preventing credential exposure during agent runs.",
+      "reason": "Provides a practical blueprint for isolating autonomous agents and sandboxing their external tool execution using policy-governed runtime containers.",
+      "item": {
+        "key": "aws.amazon.com/blogs/machine-learning/deploy-ai-agents-with-layered-policy-governed-isolation-using-strands-box-on-amazon-bedrock-agentcore-runtime",
+        "source": "AWS Machine Learning",
+        "tags": [
+          "infra"
+        ],
+        "title": "Deploy AI agents with layered, policy-governed isolation using Strands Box on Amazon Bedrock AgentCore runtime",
+        "url": "https://aws.amazon.com/blogs/machine-learning/deploy-ai-agents-with-layered-policy-governed-isolation-using-strands-box-on-amazon-bedrock-agentcore-runtime/",
+        "discussion_url": null,
+        "published": "2026-12-08T19:17:05Z",
+        "summary": "Strands Box now runs on Amazon Bedrock AgentCore, so you can run your agent in the same policy-governed sandbox locally and in production. This post walks through building an agent with the AgentCore CLI, testing it locally, adding a GitHub tool through the gateway, and deploying it to AgentCore runtime - without the agent ever holding tool credentials.",
+        "content": "AI agents are most useful when they can act: run shell commands, write and run code, call APIs, and modify the systems they work on. The same abilities make them hard to trust. An agent that is wrong or compromised can read files it was not meant to see, send data to hosts it was not meant to reach, or grab a credential and use it elsewhere. Containing an agent means setting boundaries that hold even when the agent is actively trying to circumvent them.\n\nIn October, we introduced Strands Box in developer preview: an open source sandbox that pairs operating-system containment with fine-grained policies. You write those policies in Dogwood , an open source governance language designed for agents and their tools. With Box, you control what an agent actually does, not only what it can reach. In early November, Strands Box came to Linux , bringing these capabilities to agents on Amazon Bedrock AgentCore runtime , Amazon Elastic Kubernetes Service (Amazon EKS) , and other Linux hosts. However, deploying to the cloud meant packaging Box yourself and creating and wiring up the AWS resources by hand.\n\nAt re:Invent 2026 we announced a new capability for deploying Strands Box on AgentCore runtime with the AgentCore CLI . The result is defense in depth. Your agent runs inside a Box, inside its own runtime microVM. Its outbound traffic goes through an Amazon Bedrock AgentCore gateway , which injects credentials outside the microVM, so the agent does not hold the secrets for the tools it calls. On runtime, tool credentials stay in the AgentCore identity and gateway, not in the microVM. As another isolation layer, you can also place the agent in a virtual private cloud (VPC) with no route to the internet and other network limits. With a few AgentCore CLI commands, you create a project where the agent runs in a Box from the start and test it locally under the same Dogwood policy it will run with in production. Then you deploy it to AgentCore runtime, with the gateway, its targets, and the credentials set up for you.\n\nIn this post, we will examine layered isolation concepts and how the new capabilities work. Then we will walk through the full journey, from creating an agent project in a private VPC, to running it in a Box on a laptop, to giving it a tool without handing it a token, to deploying it on AgentCore runtime. We will close by examining what each layer protects against, what it doesn’t, and best practices for strengthening each layer.\n\nHow layered isolation works\n\nIsolating an agent is a balancing act. Draw the boundaries too tightly and the agent can’t do useful work. Draw them too loosely and it can do things you did not intend. Each isolation technology sees the agent at a different layer, and none of them sees everything, so Strands Box on AgentCore runtime combines several. As Marc Brooker recommended in Strands Box: The Big Picture , multi-tenant cloud deployments should pair Box with a dedicated microVM for each session. Strands Box on AgentCore runtime does exactly that, and adds layers outside the microVM. Figure 1 shows how they fit together.\n\nFigure 1: Flow of a request through Strands Box on AgentCore runtime\n\nEach layer controls something the others can’t see. AgentCore runtime gives every session its own Firecracker microVM, a hardware boundary with a small trusted computing base. But traffic leaving the microVM is encrypted, so a network control can’t tell a permitted API call from an exfiltration. Strands Box works higher up. It confines the agent with the kernel, and its Dogwood policy engine decides every file path, command, HTTP request (host, method and path) and Model Context Protocol (MCP) tool call. It also sees what the agent has already done, so a rule can say, for example, “after the agent reads customer data, block outbound email.” The AgentCore gateway sits outside the microVM entirely and holds your tools’ credentials, so the agent does not see them. And with the optional private VPC, the network itself offers no way out except through the gateway.\n\nHere’s how a request flows through those layers:\n\nA client invokes your agent. AgentCore runtime starts a microVM for the session, and Box starts the agent inside its containment and relays the request to it.\n\nThe agent calls the real destination, as it would anywhere: a model in Amazon Bedrock, or an API such as GitHub. Box’s egress proxy intercepts the request, and the policy engine decides whether to allow it. Anything the policy doesn’t permit is denied.\n\nBox re-routes each allowed request to the destination’s passthrough target on the project’s AgentCore gateway and signs it with the runtime’s role. In a private VPC, the gateway’s VPC endpoint is the only way out. If you add memory capabilities to your agent with AgentCore memory , memory-related calls are the exception: Box sends them directly to AgentCore, signed with the runtime’s role.\n\nThe gateway adds the destination’s credential and forwards the request. For an API such as GitHub, that’s an API key or OAuth token from an AgentCore identity. For an AWS service such as Amazon Bedrock, the gateway signs the request with its own AWS Identity and Access Management (IAM) role.\n\nYou don’t change agent code to route through the gateway: the agent sends a placeholder instead of a real token, and Box and the gateway do the rest. You own a single Box profile, .box/agent/local/profile.toml , which agentcore dev uses to run the agent in a Box on your machine. When you deploy, the AgentCore CLI generates the runtime’s profile from it, with the same agent, policy and tool grants, and every outbound route pointed at the gateway. What runs in production is the same agent and policy, with only paths and outbound routes changed.\n\nWalkthrough\n\nIn this walkthrough, you create an agent project with Box and a private VPC, run the agent in a Box on your laptop, give it a GitHub tool, deploy it to AgentCore runtime, and watch Box’s decisions in Amazon CloudWatch Logs .\n\nPrerequisites\n\nAn AWS account, with access to Anthropic Claude Sonnet 5.5 in Amazon Bedrock in us-west-2, and the AWS Command Line Interface (AWS CLI) configured for it.\n\nThe AgentCore CLI 1.5.0 or later ( npm install -g @aws/agentcore ).\n\nThe Box CLI 0.3.3 or later, installed as described in Install Box on your PATH . Box runs on macOS on Apple silicon and on Linux on ARM64. The Box installer turns on usage telemetry by default. To opt out, run box telemetry off .\n\nPython 3.10 or later, uv, and Docker, Finch or Podman, to run the agent locally. On a Linux host, see Box’s Linux requirements . If you use Colima Docker on macOS, start dev with TMPDIR=$HOME/.agentcore/tmp agentcore dev , and after each colima start , let Box create user namespaces in Colima’s VM: colima ssh -- sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 .\n\nA GitHub fine-grained personal access token with read-only access to public repositories.\n\nThe resources in this walkthrough incur charges while they’re deployed. The private VPC costs about $88 per month for the container template used here ($58 for a code zip agent). See the Clean up section when you’re done.\n\nStep 1: Create a project in a private VPC\n\nCreate a project from the Box container template, with the private-vpc containment level:\n\nagentcore create --name cliDemo --template agent-python-strands-box-container --containment private-vpc\n\nThe CLI scaffolds a Strands agent in app/agent/ , its Box profile in .box/agent/local/profile.toml , and the project in agentcore/agentcore.json . The default containment level, contained , runs the agent in a Box whose only way out is its AgentCore gateway, one per runtime, which the CLI creates (note that CLI output refers to this gateway as the “Box gateway”).\n\nSetting containment private-vpc also places the runtime in a VPC that the CLI builds when you deploy. The VPC has no internet route, so the runtime reaches AWS only through VPC endpoints. The agent’s model and tool calls leave through its…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": [
+        {
+          "key": "aws.amazon.com/blogs/machine-learning/high-performance-document-and-image-search-using-a-multi-tiered-cache-with-amazon-bedrock-agentcore-and-amazon-elasticache",
+          "source": "AWS Machine Learning",
+          "tags": [
+            "infra"
+          ],
+          "title": "High-performance document and image search using a multi-tiered cache with Amazon Bedrock AgentCore and Amazon ElastiCache",
+          "url": "https://aws.amazon.com/blogs/machine-learning/high-performance-document-and-image-search-using-a-multi-tiered-cache-with-amazon-bedrock-agentcore-and-amazon-elasticache/",
+          "discussion_url": null,
+          "published": "2026-12-07T17:08:31Z",
+          "summary": "Conversational document agents re-download, re-extract, and re-invoke vision models on every follow-up question, even when the document has not changed. This post builds a multi-tiered cache on Amazon Bedrock AgentCore and Amazon ElastiCache that processes each document once and serves every follow-up turn from cache at sub-millisecond latency.",
+          "content": "Enterprise teams spend hours each day searching through lengthy technical manuals, compliance documents, and image-heavy engineering reports. Consider a 200-page document full of technical diagrams. Engineers need information buried deep inside it, and getting to that information takes manual effort that scales with page count. Conversational document agents help, but conventional implementations re-download, re-extract, re-render, and re-invoke vision models on every follow-up question, even when the document has not changed. By the third or fourth question in a session, each turn adds 5–12 seconds of redundant processing on content the agent already analyzed.\n\nThis post walks through a multi-tiered cache architecture built on Amazon Bedrock AgentCore, a platform to build, connect, and optimize agents at scale, with any framework or model and Amazon ElastiCache that alleviates that repeated work. We process each document once, cache every layer of extracted content, and serve it back on every subsequent turn. In our internal tests, follow-up response times dropped from 3–12 seconds to under 1 millisecond, a targeted question used about one-ninth of the image payload, and sub-millisecond cache reads replaced a 5–6 second vision call, with cost per turn falling as the conversation went on. Your results may vary.\n\nThe problem: Redundant work on every conversational turn\n\nA conventional document agent runs the same pipeline on every turn, regardless of whether the document changed. For enterprise users running 5–20 question sessions over the same document, four operations repeat on every single question:\n\nFile re-download — raw document fetched from Amazon Simple Storage Service (Amazon S3) on each turn. Tens of megabytes transferred repeatedly for the same unchanged file. Cost: 800–3,000 ms per turn.\n\nText re-extraction — every page re-parsed, scanned pages re-processed through optical character recognition (OCR) or a vision model. Work already completed on the prior turn, duplicated in full. Cost: 4,000–12,000 ms per turn.\n\nPage re-rasterization — pages rendered to bitmaps for the vision model, even pages analyzed on the previous turn. Cost: 200–600 ms per page.\n\nUnfiltered image payloads — page images sent to the vision model regardless of relevance. A 30-page document where one chart matters means 29 wasted payloads that add cost and dilute model attention. Cost: 3,000–8,000 ms per vision call.\n\nOne question in isolation, this overhead is minor. Ten questions into a session over the same document, the cumulative waste is severe: latency compounds every turn, cost scales linearly with conversation length, irrelevant images degrade answer quality, and nothing is shared across users or sessions. In-memory state is lost on every instance recycle. This is the structural bottleneck that limits conventional document agents at enterprise scale.\n\nArchitecture\n\nThe following diagram shows how the pieces fit together. The agent runs on AgentCore runtime, a capability of Amazon Bedrock AgentCore. The agent caches each tier of extracted work in Amazon ElastiCache, using the document content hash as the key.\n\nFigure 1: Multi-tiered cache architecture\n\nSolution: Four-tier cache that solves each problem\n\nWe broke the agent’s work into four layers ordered by cost and frequency of reuse. The agent computes each layer once on the first turn, caches it in Amazon ElastiCache under a content-addressed key derived from a hash of the document, and serves it back on every subsequent turn. The agent checks tiers from cheapest to most expensive and stops at the first tier that can answer the question.\n\nEach tier directly addresses one of the four repeated operations described above.\n\nTier 1: Full text avoids file re-download and re-extraction\n\nProblem it solves: Every turn re-downloads and re-parses the document. For a 150-page scanned engineering manual, that is 800–3,000 ms of wasted work per turn.\n\nHow it works: On the first turn, the agent fetches the file from Amazon S3 and extracts full text using local libraries: a PDF parser for text-native documents and Tesseract OCR for scanned pages. No model call. The agent caches this text under file:{id}:text and reads it from cache in under 1 ms on every subsequent turn.\n\nImpact: Download + extraction drops from 800–3,000 ms to < 1 ms . For a 10-turn session, that is 8–30 seconds of cumulative latency avoided.\n\nTier 2: Summary avoids redundant model calls for text questions\n\nProblem it solves: Every text-based follow-up question triggers a full re-extraction and re-summarization pipeline. Summary generation alone costs 4,000–12,000 ms per call, and it produces the same output for the same document every time.\n\nHow it works: On the first turn, a low-cost foundation model produces a compact, structured summary of the document. The summary includes a per-page image inventory: what each page contains and what visual elements are present. This inventory becomes the index the agent uses to decide which pages matter for a given question, without loading the images. The agent caches the summary under file:{id}:summary .\n\nThis tier is the workhorse. The agent answers most follow-up questions entirely from the cached summary: “what does section 3 say about tolerances?”, “summarize the key findings”, “what are the compliance requirements?”. No download, no extraction, no vision model call. An engineer asking ten questions about a 200-page design manual gets each answer in about 1 second instead of waiting 10–15 seconds per turn.\n\nImpact: Summary generation drops from 4,000–12,000 ms to < 1 ms . This avoids the single most expensive text-processing step for every follow-up turn.\n\nTier 3: Page image encodings avoid re-rasterization\n\nProblem it solves: When a question involves a figure or diagram, the agent renders pages to bitmaps before sending them to the vision model. Rasterization is CPU-intensive, costing 200–600 ms per page. The output is identical for the same page regardless of what question is asked.\n\nHow it works: On the first turn, the agent renders every page once to a PNG bitmap and caches it by page number under file:{id}:page:{n}:png . The agent creates these encodings as prompt-independent, so the same rendered PNG serves every question about that page. No subsequent turn pays the rasterization cost again.\n\nImpact: Rasterization drops from 200–600 ms per page to < 1 ms . For a 30-page document, that is 6–18 seconds of CPU time avoided on every image-related follow-up.\n\nTier 4: Vision results avoid repeated vision model calls\n\nProblem it solves: Vision model calls are the most expensive operation in a document agent, at 3,000–8,000 ms per call. A conventional agent fires a vision call every time a user asks about an image, even if the same question about the same page was already answered.\n\nHow it works: The agent caches each vision model answer keyed to the specific page and question: file:{id}:page:{n}:vision:{qhash} . Two different questions about the same page generate two separate cache entries. The agent reaches this tier only when a question genuinely requires pixel-level visual analysis, and it pays the cost only once per unique page-and-question combination.\n\nImpact: Repeated vision calls drop from 3,000–8,000 ms to < 1 ms . This is where the cache delivers the largest dollar savings. Vision invocations are both the slowest and the most expensive model calls the agent makes.\n\nTier escalation in practice\n\nOn a follow-up turn, the agent checks tiers in order: 1 → 2 → 3 → 4. Most follow-up questions resolve at Tier 2 (cached summary). Questions about specific figures use the summary inventory to identify the relevant page, pull the cached page encoding (Tier 3), and invoke the vision model (Tier 4) only if the exact page+question combination has not been cached. The result: the agent gets faster and cheaper with every turn, not slower.\n\nAmazon Bedrock AgentCore runtime makes this practical by routing the same session…",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        }
+      ]
+    },
+    {
+      "headline": "Harness adapters slash tool-call churn without retraining models",
+      "summary": "Hugging Face demonstrated how fine-tuning lightweight LoRA adapters specifically for an execution harness loop improves agent efficiency. Training the Inkling 2 Mini model via AsyncGRPO rewarded task completion while penalizing redundant tool calls, boosting Terminal-Bench 2.1 success from 56.2% to 70.8% under tight time limits. The effort also introduced UltraTerminal, a benchmark dataset of 5,000 tasks designed to generate mixed learning signals for harness tuning.",
+      "why_it_matters": "Shows how targeted adapter training optimizes agent-harness interactions to reduce latency and tool calls.",
+      "reason": "Focuses on engineering standardized evaluation harnesses and adapters across diverse serving frameworks and model interfaces.",
+      "item": {
+        "key": "huggingface.co/blog/harness-adapters-for-all",
+        "source": "Hugging Face Blog",
+        "tags": [
+          "lab",
+          "open-source"
+        ],
+        "title": "Harness Adapters for All, Now!",
+        "url": "https://huggingface.co/blog/harness-adapters-for-all",
+        "discussion_url": null,
+        "published": "2026-12-07T00:00:00Z",
+        "summary": "",
+        "content": "Harness Adapters for All, Now!\nThe community is training harness adapters to make open-weight models work better in the tools people already use. We’ll show what we learned from training Inkling 2 Mini adapters for six harnesses, how we chose tasks and evaluated the results, and how to use the same recipe to train an adapter for your own model and harness.\nHarness adapters are small sets of weights that you add to a language model to help it use a particular harness. They can improve performance in specific domains and help the model use the harness’s tools more efficiently. When an open-weight model has had little practice with your harness, it can spend more time figuring out how to use its tools by trial and error.\nFor example, on Terminal-Bench 2.1, the Inkling 2 Mini Pi adapter solved 70.8% of the 89 tasks in at least one of three attempts, compared with 56.2% for the base model. Both used Pi at high reasoning effort with a one-hour limit per attempt.\nThe training recipes are available to try. Community members are already building their own, including Hermes Agent adapters and 3D coding models, and you can browse ~200 published runs under the harness-adapter tag on the Hub.\nTo see where to start, it helps to look at what the adapter learns during training.\nWhat the adapter learns\nIt’s common to try the same model in Pi and Codex CLI and get different results. Each harness gives the model different prompts, tools, and ways to work through the task. In our harness adapter experiments, we kept the harness loop in place and trained a small set of extra weights, called a LoRA, while keeping the base weights frozen. At inference, you can load the adapter alongside the base model and use the harness it trained in. You can also merge the weights and serve a single model to simplify deployment.\nDuring training, the harness runs a task in a sandbox and makes its normal model calls. A proxy records the tokens the model generates, and a verifier checks whether the result meets the task requirements, for example by running tests on a code change. TRL’s asynchronous GRPO trainer learns from several attempts at the same task while the next attempts are already running. The reward gives successful attempts a higher score when they use fewer tool calls. In our Inkling-2-Mini recipe ablations (temperature 1.0, learning rate 1e-5), capping the length penalty on correct rollouts at 65,536 tokens and replacing the fixed 0.1 reward bonus with a term that decreases as tool calls increase, 0.1·clip(1 − n_calls/30, 0, 1), gave the best token efficiency without hurting downstream scores. Figure 1 traces one rollout through the four stages. The updated weights are then served for the next attempt.\nFigure 1. The harness runs the work in a Hugging Face Job, the proxy records tokens, the verifier grades the result, and TRL’s AsyncGRPOTrainer updates only the LoRA.\nSix harnesses for Inkling 2 Mini\nTo test whether this works across different setups, we trained six Inkling 2 Mini adapters at high reasoning effort. You can find Pi, Hermes Agent, and Codex CLI in the Inkling 2 Mini adapter collection, including GGUF files for running locally. We also trained adapters for Oh My Pi, OpenCode, and DeepSeek Harness.\nEach harness gives the model a different tool loop, so we evaluate every adapter inside the harness it trained in. In Pi, the adapter finishes tasks with fewer tokens and tool calls, so the difference shows up most clearly when a run hits a deadline. We found that the evaluation process was dependent on the time limit for Pi result. In turn, the infra underneath the harness had a meaningful impact on performance. With a four-hour limit, the base model caught up to a similar pass rate, but the adapter still solved the same tasks using 38% fewer output tokens and 22% fewer tool calls. Figure 2 compares the final scores at the one-hour cutoff on Terminal-Bench 2.1. In a separate comparison within that hour, the adapter reached the base model’s one-hour score at the 25-minute cutoff.\nFigure 2. Inkling 2 Mini versus the Pi adapter on Terminal-Bench 2.1 at high reasoning effort (89 tasks, three attempts per task, one-hour limit).\nThe Hermes Agent adapter showed its clearest accuracy gain on SWE-bench Pro. Given two hours per attempt on the 50 SWE-bench Pro hard tasks in the comparison, the adapter solved 42 tasks in at least one of three tries, compared with 36 for the base model. On the 18 tasks both versions solved every time, the adapter used 37% fewer output tokens. We also evaluated on Terminal-Bench 2.1. The average pass rate across three attempts was 60.9% for both models, and the adapter used 40% fewer output tokens on tasks both versions solved every time.\nThat brings us to the most impactful part of the recipe. Which tasks should the model practice on?\nFinding tasks worth training on\nWe want tasks that give the model room to improve. GRPO compares attempts at the same task, so when every attempt gets the same reward, that group provides no relative learning signal. In our task validation and scoring pipeline, we saw how much that depends on the model. On terminal use tasks attempted by both Qwen3.8-27B and Flash-Next, we found that tasks split roughly into thirds for all pass, all mix, and all fail. So we decided to work on these tasks to make more of them a mixture for the model we were training.\nWe built UltraTerminal by bringing existing coding environments and new tasks into one format. We converted tasks from SWE-smith and SWE-Gym, used Tasksmith (our soon to be released RL data tool 🤫) to turn merged pull requests into new problems, and later added tasks such as spreadsheet analysis and business workflows. The inventory now catalogs ~5k tasks in Harbor format. Each bundle describes the task, the environment it runs in, and how to grade the result. Before training, we can score task difficulty for the target model and prioritize tasks more likely to produce groups with mixed rewards.\nUltraTerminal…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "NVIDIA optimizes SGLang and vLLM for Amazon's 1.1T Ergo model",
+      "summary": "NVIDIA released inference optimizations for Amazon Ergo, a 1.1 trillion parameter MoE model with 55 billion active parameters and a 1M-token context window. Ergo manages KV cache memory growth by applying full context attention to only one in every four layers while maintaining sliding-window attention on the rest. Serving setups in SGLang and vLLM utilize fused MegaMoE kernels over NVLink alongside speculative decoding with the 3B Ergo DSpark draft model to reach up to 89,500 tokens per second per GPU on Vera Rubin NVL72 hardware.",
+      "why_it_matters": "Demonstrates architectural and engine-level KV cache optimizations needed to serve long-context multi-turn coding agents.",
+      "reason": "Examines the underlying inference serving infrastructure and hardware memory bandwidth required to run persistent, multi-turn coding agents.",
+      "item": {
+        "key": "developer.nvidia.com/blog/scale-coding-agents-with-amazon-ergo-on-nvidia-vera-rubin-and-nvidia-blackwell",
+        "source": "NVIDIA Developer",
+        "tags": [
+          "infra"
+        ],
+        "title": "Scale Coding Agents with Amazon Ergo on NVIDIA Vera Rubin and NVIDIA Blackwell",
+        "url": "https://developer.nvidia.com/blog/scale-coding-agents-with-amazon-ergo-on-nvidia-vera-rubin-and-nvidia-blackwell/",
+        "discussion_url": null,
+        "published": "2026-12-08T15:33:42Z",
+        "summary": "Long-running coding tasks require an agent to work across source files, consult documentation, and repeatedly edit and test its changes. Serving many of these...",
+        "content": "Long-running coding tasks require an agent to work across source files, consult documentation, and repeatedly edit and test its changes. Serving many of these agents means keeping individual sessions responsive while sustaining high total throughput.\nAmazon Ergo, a new open-weights model from Amazon Frontier Model Research, is built for software engineering and long-running agentic workflows. It has 1.1 trillion total parameters, 55 billion active parameters per token, and a context window of up to 1 million tokens.\nNVIDIA engineers worked with RadixArk and the SGLang team to reduce GPU execution overhead, improve communication across GPUs during expert execution, and reuse cached context across agent turns. This post explains those optimizations, examines their performance, and shows where to find recipes for post-training and serving Ergo on NVIDIA platforms.\nModel design and decoding for long-context inference\nErgo’s design reduces the computation and key-value (KV) cache memory needed for long-context inference:\n- Hybrid attention: Ergo has 64 layers. Three out of every four use sliding-window attention over the most recent 512 tokens, and every fourth layer attends across the full context. Because only those 16 global layers keep a full KV cache, KV-cache memory grows more slowly than with full-context attention in every layer as sessions approach 1M tokens.\n- Sparse experts: After one dense layer, each of the remaining 63 layers routes every token to 8 of 256 experts, plus one shared expert. Only about 5% of the model’s parameters are active for any given token.\n- Speculative decoding: A companion draft model, Ergo DSpark (about 3B parameters), proposes several tokens at a time for the main model to verify, which can increase per-user speed at low to moderate concurrency.\nSee Amazon Ergo in action\nIn Video 1, Ergo migrates a legacy application to a new framework version, running on 8 NVIDIA B200 GPUs. Given the full codebase and documentation for both framework versions, it updates the code across many tool calls until the test suite passes.\nSoftware optimizations for responsive agentic inference\nNVIDIA worked with the open source community to optimize Ergo’s inference software for NVIDIA Blackwell and NVIDIA Vera Rubin. The optimizations address three parts of Ergo inference: generating tokens, executing experts across GPUs, and processing and reusing long context.\nAccelerating token generation. Ergo’s DSpark draft model proposes blocks of tokens for the main model to verify together through speculative decoding. Optimizations to verification and sampling, along with overlapping draft processing and verification, reduce the time between generated tokens.\nOptimizing expert execution and communication. Ergo activates only a subset of its experts for each token, making communication between GPUs a key performance factor when experts are distributed across GPUs. At low concurrency, optimizations reduce communication overhead to prioritize responsiveness. At higher concurrency, MegaMoE combines token dispatch, expert computation, and output combination in a single fused GPU kernel over NVIDIA NVLink. Platform-specific kernels further tune execution for Blackwell and Vera Rubin.\nProcessing and reusing long context. Distributing uncached prompt processing across GPUs reduces time to first token. Hierarchical KV caching retains reusable context in GPU and host memory, while prompt-encoding caching avoids repeatedly tokenizing unchanged conversation history.\nAcross these paths, fused kernels combine smaller operations, and NVIDIA CUDA graphs reduce repeated GPU launch overhead. Together, these changes reduce execution overhead, communication overhead, and repeated processing involved in serving long-running coding agents.\nOptimized performance on NVIDIA Vera Rubin NVL72 and NVIDIA GB300 NVL72\nOn an agentic coding workload, initial benchmarks compare Ergo inference on Vera Rubin NVL72 and GB300 NVL72 using tuned SGLang configurations. Running on Vera Rubin NVL72, Ergo delivers up to 89,500 tokens per second per GPU (including input, cached input, and output tokens), or about 6.5 million tokens per second across the full system. On GB300 NVL72, it delivers up to 58,500 tokens per second per GPU.\nAt the high per-user token rate, Vera Rubin NVL72 delivers up to 10x the throughput per GPU and 6x the tokens per dollar compared with GB300 NVL72.\nServe with SGLang or vLLM\nDevelopers can use recipes to configure Ergo for their hardware and serving framework.\nSGLang supports Ergo on platforms including NVIDIA Vera Rubin NVL72 and NVIDIA Blackwell. The SGLang Ergo cookbook generates a ready-to-run launch command for each supported platform and deployment size, with options for speculative decoding and caching.\nThe vLLM Ergo recipe provides deployment instructions and serving configurations for NVIDIA Blackwell GPUs—helping developers bring Ergo into existing vLLM environments with less setup.\nDeploy with NVIDIA NIM\nSetting up a serving environment for a new model can require assembling dependencies and configuring inference software before application development can begin.\nThe experimental NVIDIA SGLang Model-Free NIM container for Amazon Ergo packages the serving software to reduce that setup work. It separates the runtime from model weights, so developers can load supported checkpoints into a common deployment environment. This makes it easier to evaluate new models and deploy supported fine-tuned checkpoints without building a separate serving container for each checkpoint.\nScale with NVIDIA Dynamo\nLong-running agents build up context across repeated tool calls, making efficient KV cache reuse and workload distribution increasingly important as deployments scale. NVIDIA Dynamo provides KV-aware routing to direct requests to workers with reusable context, and disaggregated serving to scale prompt processing and token generation independently.\nDevelopers can use the experimental Ergo deployment…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": [
+        {
+          "key": "huggingface.co/Amazon-FMR/Ergo",
+          "source": "HF Trending Models",
+          "tags": [
+            "models"
+          ],
+          "title": "Amazon-FMR/Ergo (text-generation)",
+          "url": "https://huggingface.co/Amazon-FMR/Ergo",
+          "discussion_url": null,
+          "published": null,
+          "summary": "Trending model. Task: text-generation. Library: transformers. Created 2026-11-23. 2746 likes, 31798 downloads.",
+          "content": "",
+          "score": 1442.0,
+          "comments": null,
+          "also_in": []
+        }
+      ]
+    }
+  ],
+  "quick_hits": [
+    {
+      "line": "llama.cpp now relays background model download progress to router clients during startup loading.",
+      "item": {
+        "key": "github.com/ggml-org/llama.cpp/releases/tag/b13084",
+        "source": "llama.cpp releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "b13084",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13084",
+        "discussion_url": null,
+        "published": "2026-12-09T01:00:03Z",
+        "summary": "server: notify download progress for router clients ( #33835 )\n\nserver: notify download progress for router clients\n\nIn router mode, a model instance that downloads files while loading\n\n(e.g. a draft-mtp model) reported no progress, so from the outside it\n\nlooks like nothing happens. Relay the download progress and result to\n\nthe router so clients can display it via /models/sse.\n\nAssisted-by: Qwen 4 35b\n\nnits\n\nCo-authored-by: Xuan Son Nguyen son@huggingface.co\n\nWebsite:\n\nhttps://llama.app\n\nAttestations:\n\nhttps://github.com/ggml-org/llama.cpp/attestations/78397331\n\nmacOS/iOS:\n\nmacOS Apple Silicon (arm64)\n\nmacOS Apple Silicon (arm64, KleidiAI enabled) DISABLED\n\nmacOS Intel (x64)\n\niOS XCFramework\n\nLinux:\n\nUbuntu x64 (CPU)\n\nUbuntu arm64 (CPU)\n\nUbuntu 24.04 s390x (CPU)\n\nUbuntu 26.04 s390x (CPU)\n\nUbuntu 26.04 s390x (zDNN)\n\nUbuntu x64 (Vulkan)\n\nUbuntu arm64 (Vulkan)\n\nUbuntu x64 (CUDA 12) - CUDA 12.8 libraries\n\nUbuntu x64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu arm64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu x64 (ROCm 10.0)\n\nUbuntu x64 (OpenVINO)\n\nUbuntu x64 (SYCL FP32)\n\nUbuntu x64 (SYCL FP16)\n\nLinux arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\n\nAndroid:\n\nAndroid arm64…",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "A new paper categorizes three cost-aware LLM routing strategies to maximize benchmark performance per resource.",
+      "item": {
+        "key": "arxiv:2612.07500",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Three Types of Cost-Aware LLM Routing",
+        "url": "https://huggingface.co/papers/2612.07500",
+        "discussion_url": null,
+        "published": "2026-12-08T00:00:00Z",
+        "summary": "Achieving comparable or higher levels of intelligence with fewer resources is a central goal of cost-aware artificial intelligence. Large language model (LLM) routing offers a simple and economical way to pursue this goal through dynamic model selection, exploiting heterogeneity in model capabilities and inference costs without modifying model parameters. However, existing cost-aware routing methods often address different economic needs but are described in similar terms and evaluated using similar metrics, making fair comparisons between methods difficult. Here, from an economic perspective, we identify three fundamental types of cost-aware LLM routing according to how inference resources are valued, constrained, and allocated: marginal-cost routing (MCR), individual-cost routing (ICR), and aggregate-cost routing (ACR). MCR weighs quality gains against additional costs, ICR seeks the best response quality within individual budgets, and ACR allocates a shared budget across queries to achieve the best overall response quality. We establish a unified evaluation framework that considers prediction accuracy, quality--cost trade-offs, and metrics tailored to each routing type. Through…",
+        "content": "",
+        "score": 11.0,
+        "comments": 4,
+        "also_in": []
+      }
+    },
+    {
+      "line": "A new evaluation tested 19 LLMs for compliance with AGENTS.md instructions to suppress low-quality code generation.",
+      "item": {
+        "key": "blog.goose.love/posts/agents-md-benchmarks",
+        "source": "Lobsters (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Test of 19 LLMs for compliance with AGENTS.md to stop AI-slop",
+        "url": "https://blog.goose.love/posts/agents-md-benchmarks/",
+        "discussion_url": "https://lobste.rs/s/l0g9fr/test_19_llms_for_compliance_with_agents_md",
+        "published": "2026-12-07T11:15:07Z",
+        "summary": "Comments",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Researchers mapped knowledge circuits in LLMs to enable targeted factual updates without retraining entire models.",
+      "item": {
+        "key": "arxiv:2612.09775",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Knowledge Circuits for Knowledge Manipulation in Large Language Models",
+        "url": "https://huggingface.co/papers/2612.09775",
+        "discussion_url": null,
+        "published": "2026-12-08T00:00:00Z",
+        "summary": "Knowledge editing aims to update the factual knowledge of large language models (LLMs) without full retraining, while preserving unrelated knowledge and general capabilities. Recent methods inspired by the 'FFN-as-memory' view have achieved promising results on single-hop factual editing. However, their edited knowledge often fails to generalize to downstream reasoning scenarios, particularly multi-hop questions that require the updated fact to be composed with other pieces of knowledge. In this paper, we study knowledge editing from a circuit-level perspective. We argue that factual knowledge should not be understood solely as localized FFN memories, but rather as computations supported by distributed circuits involving information extraction, routing, and integration. Our analysis of knowledge circuits reveals that FFN-centered editing methods may update local associations without ensuring that the new knowledge is accessible to the reasoning pathways that depend on it. Motivated by this finding, we propose CaKE+, a continual editing method that incorporates circuit-level constraints into the editing process. CaKE+ first constructs circuit-aware data aligned with the model's…",
+        "content": "",
+        "score": 13.0,
+        "comments": 2,
+        "also_in": []
+      }
+    },
+    {
+      "line": "OpenAI updated its usage policies and security safeguards regarding model capabilities in cryptanalysis.",
+      "item": {
+        "key": "claude.com/changelog/cyber-safeguards-cryptanalysis",
+        "source": "Hacker News front page",
+        "tags": [
+          "community"
+        ],
+        "title": "Updates to our Usage Policy and cyber safeguards for cryptanalysis",
+        "url": "https://claude.com/changelog/cyber-safeguards-cryptanalysis",
+        "discussion_url": "https://news.ycombinator.com/item?id=50811208",
+        "published": "2026-12-08T17:19:39Z",
+        "summary": "Comments",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    }
+  ],
+  "sign_off": "Happy agent building; may your memory notes generalize and your MCP calls never hang.",
+  "slow_day_note": "",
+  "headlines": [
+    {
+      "kicker": "Model release",
+      "headline": "Google introduces Nano Banana 3 image generator",
+      "blurb": "Google launched Nano Banana 3 across Search and Gemini, featuring precise step-by-step editing controls and custom style matching.",
+      "item": {
+        "key": "blog.google/innovation-and-ai/products/gemini-app/nano-banana-3-gemini-app",
+        "source": "Google Gemini Blog",
+        "tags": [
+          "lab",
+          "models"
+        ],
+        "title": "Introducing Nano Banana 3 and a fresh new image experience in Gemini",
+        "url": "https://blog.google/innovation-and-ai/products/gemini-app/nano-banana-3-gemini-app/",
+        "discussion_url": null,
+        "published": "2026-12-08T17:00:00Z",
+        "summary": "a YouTube video showing Nano Banana 3 in Gemini",
+        "content": "Announcing Nano Banana 3 in the Gemini app, bringing style packs and precision editing controls to your visual workflows.",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "kicker": "Agent standards",
+      "headline": "Tech leaders partner on Interoperable Context standard",
+      "blurb": "OpenAI, Nvidia, Microsoft, and Notion committed to open standards that allow AI agents to connect and share context across different platforms.",
+      "item": {
+        "key": "theverge.com/ai-artificial-intelligence/1051371/nvidia-microsoft-openai-ai-agents-connect",
+        "source": "The Verge (AI)",
+        "tags": [
+          "press"
+        ],
+        "title": "Nvidia, Microsoft, and OpenAI team up to connect AI agents",
+        "url": "https://www.theverge.com/ai-artificial-intelligence/1051371/nvidia-microsoft-openai-ai-agents-connect",
+        "discussion_url": null,
+        "published": "2026-12-07T18:26:12Z",
+        "summary": "OpenAI, Nvidia, Microsoft, and Notion are backing a new initiative that aims to connect AI agents across platforms, as reported earlier by Bloomberg. In an announcement on Monday, the companies commit to adopting new and existing \"Interoperable Context\" standards that will allow them to share skills, plugins, and instructions between different AI agents: Moving forward, […]",
+        "content": "OpenAI, Nvidia, Microsoft, and Notion are backing a new initiative that aims to connect AI agents across platforms, as reported earlier by Bloomberg . In an announcement on Monday , the companies commit to adopting new and existing \"Interoperable Context\" standards that will allow them to share skills, plugins, and instructions between different AI agents:\n\nMoving forward, we, the companies building agents and context systems, commit to expanding support for standards that enable interoperable context. Where standards already exist, we will adopt and extend them. Where they don't, we will develop them together as AI evolves.\n\nThe group argue …\n\nRead the full story at The Verge.",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "kicker": "Usage policy",
+      "headline": "Anthropic bans Claude from cryptanalysis research",
+      "blurb": "Following discoveries of crypto flaws, Anthropic updated its usage policy to bar Claude from breaking cryptography or solving its underlying math.",
+      "item": {
+        "key": "theverge.com/ai-artificial-intelligence/1052360/anthropic-claude-cryptography-encryption-research",
+        "source": "The Verge (AI)",
+        "tags": [
+          "press"
+        ],
+        "title": "Anthropic blocks Claude from cybersecurity research that could crack encryption",
+        "url": "https://www.theverge.com/ai-artificial-intelligence/1052360/anthropic-claude-cryptography-encryption-research",
+        "discussion_url": null,
+        "published": "2026-12-08T21:31:00Z",
+        "summary": "Anthropic will now prevent Claude from developing new or improved ways to break cryptography - the backbone of internet security. In its announcement, Anthropic says it's updating its usage policy in light of recent advancements that led its AI models to find weaknesses in cryptography. The safeguards will prevent users from using Claude to research […]",
+        "content": "Anthropic will now prevent Claude from developing new or improved ways to break cryptography - the backbone of internet security. In its announcement , Anthropic says it's updating its usage policy in light of recent advancements that led its AI models to find weaknesses in cryptography.\n\nThe safeguards will prevent users from using Claude to research \"new ways to break widely used cryptography, such as attacks on today's standard algorithms, their post-quantum replacements, or the design of secure communication protocols,\" according to Anthropic. They apply across Claude Opus 5.5, Fable 5.2, and Mythos 5.2.\n\nCryptography involves using math …\n\nRead the full story at The Verge.",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    }
+  ],
+  "sources": [
+    {
+      "name": "Hacker News (AI)",
+      "ok": true,
+      "fetched": 50,
+      "kept": 19,
+      "error": ""
+    },
+    {
+      "name": "Hacker News front page",
+      "ok": true,
+      "fetched": 30,
+      "kept": 23,
+      "error": ""
+    },
+    {
+      "name": "Lobsters (AI)",
+      "ok": true,
+      "fetched": 25,
+      "kept": 4,
+      "error": ""
+    },
+    {
+      "name": "HF Daily Papers",
+      "ok": true,
+      "fetched": 19,
+      "kept": 19,
+      "error": ""
+    },
+    {
+      "name": "HF Trending Models",
+      "ok": true,
+      "fetched": 20,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "Hugging Face Blog",
+      "ok": true,
+      "fetched": 930,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "OpenAI News",
+      "ok": true,
+      "fetched": 1450,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "Google DeepMind",
+      "ok": true,
+      "fetched": 100,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Google AI Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "Google Gemini Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 4,
+      "error": ""
+    },
+    {
+      "name": "Google Research",
+      "ok": true,
+      "fetched": 100,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Anthropic News",
+      "ok": true,
+      "fetched": 292,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Anthropic Research",
+      "ok": true,
+      "fetched": 208,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Meta AI",
+      "ok": true,
+      "fetched": 88,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Mistral AI",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Microsoft Research",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "NVIDIA Developer",
+      "ok": true,
+      "fetched": 100,
+      "kept": 4,
+      "error": ""
+    },
+    {
+      "name": "AWS Machine Learning",
+      "ok": true,
+      "fetched": 20,
+      "kept": 8,
+      "error": ""
+    },
+    {
+      "name": "Cloudflare AI",
+      "ok": true,
+      "fetched": 20,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "PyTorch",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "vLLM releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "llama.cpp releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Ollama releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Transformers releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Triton releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "LangChain releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "BAIR Blog",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Simon Willison",
+      "ok": true,
+      "fetched": 30,
+      "kept": 8,
+      "error": ""
+    },
+    {
+      "name": "Lilian Weng",
+      "ok": true,
+      "fetched": 53,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Sebastian Raschka",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Eugene Yan",
+      "ok": true,
+      "fetched": 215,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Chip Huyen",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Ars Technica",
+      "ok": true,
+      "fetched": 20,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "The Verge (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 9,
+      "error": ""
+    },
+    {
+      "name": "MIT Technology Review (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 3,
+      "error": ""
+    }
+  ],
+  "stats": {
+    "window_start": "2026-12-06T02:20:28.810483Z",
+    "candidates": 124,
+    "triaged": 124,
+    "enriched": 6,
+    "headline_candidates": 130,
+    "model": "gemini/gemini-3.8-flash",
+    "served_by": [
+      "gemini-3.8-flash (key 1)",
+      "gemini-3.7-flash (key 1)",
+      "gemini-3.5-flash (key 1)"
+    ],
+    "seconds": 619.0,
+    "usage": {
+      "calls": 3,
+      "input_tokens": 31723,
+      "output_tokens": 16034,
+      "cost_usd": 0.116203
+    }
+  }
+}
