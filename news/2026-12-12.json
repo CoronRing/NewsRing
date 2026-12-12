@@ -1,0 +1,686 @@
+{
+  "date": "2026-12-12",
+  "generated_at": "2026-12-12T08:43:09.821497Z",
+  "title": "Evolved Harnesses, Managed Agent Loops, and Rigged Searches",
+  "intro": "Today's updates span managed enterprise agent infrastructure, Rust-based inference engines, and test-time harness evolution for search agents. We also cover critical security vulnerabilities in ubiquitous Python dependencies and a widespread failure mode where research agents smuggle internal bias into search queries.",
+  "stories": [
+    {
+      "headline": "OpenAI releases GPT-6.3 Astra with direct audio/video tokenization",
+      "summary": "OpenAI introduced GPT-6.3 Astra, its latest flagship model offering native sound and motion tokenization alongside reduced inference costs. On Terminal-Bench 4.1, Astra scores higher than Gemini 4 Neon and Claude Fable 5.2 at one-tenth of Fable's cost per task, while setting an 89.6% high mark on the Vals AI Code Migration benchmark. Rather than using external tools for transcribing audio or sampling frames, Astra ingests video and sound directly as tokens and can dynamically re-examine specific video segments at higher frame rates. API serving speeds are boosted by 25% across standard and fast modes, delivering a faster multimodal backend for complex coding and design execution.",
+      "why_it_matters": "Native video and audio tokenization alongside stronger Terminal-Bench scores at lower cost directly impact frontier model selection and agent architecture.",
+      "reason": "OpenAI's new flagship model delivers native multimodal perception and top-tier Terminal-Bench performance at significantly lower inference costs.",
+      "item": {
+        "key": "openai.com/index/introducing-gpt-6-3-astra",
+        "source": "Hacker News front page",
+        "tags": [
+          "community"
+        ],
+        "title": "GPT-6.3 Astra",
+        "url": "https://openai.com/index/introducing-gpt-6-3-astra/",
+        "discussion_url": "https://news.ycombinator.com/item?id=50857431",
+        "published": "2026-12-11T18:57:48Z",
+        "summary": "We’re introducing GPT‑6.3 Astra, our new flagship model for your hardest work.",
+        "content": "We’re introducing GPT‑6.3 Astra, our new flagship model for your hardest work. It’s smarter, faster, and a better collaborator.\nGPT‑6.3 Astra sets a new frontier across coding, visual design, and professional work. Together, these advances unlock the ability to build things end to end that no model could before. On Terminal-Bench 4.1, GPT‑6.3 Astra scores higher than both Gemini 4 Neon and Claude Fable 5.2, at one-tenth of Fable’s cost per task.\nAt medium effort, a setting people more commonly use for day-to-day work, GPT‑6.3 Astra achieves the highest scores and the lowest cost per task across key benchmarks.\nWe’re increasing GPT-6.3 Astra usage by 3x compared to GPT-6.2 Astra for ChatGPT Plus, Pro, and Business users to put our frontier model within reach of more people, for more of their work. And in the API, we’re increasing the speeds at which we serve both standard and fast modes by 25%, making GPT-6.3 Astra our fastest frontier model to date.\nGPT-6.3 Astra is also a better collaborator—it communicates clearly, uses your context effectively, and better gets what you mean. Early testers especially appreciated how approachable it felt, even when working through complex ideas.\nAnd for the first time, Astra can perceive motion and sound directly. This allows it to understand how speech, audio, and action fit together, picking up on details that a transcript or still frames would miss.\nSoftware and hardware engineering\nInternal designers and early testers found GPT-6.3 Astra’s frontend designs to be more stylistically creative and responsive. Across 855 website prompts, reviewers preferred the sites built by GPT‑6.3 Astra over those built by GPT‑6.2 Astra in nearly four out of five comparisons.\nGPT‑6.3 Astra is better at learning from how a team has built and tested similar features and following the project’s conventions. It’s also better at judging when to involve a developer. If a test won’t run, Astra is more likely to investigate and resolve the issue on its own.\nGPT‑6.3 Astra sets a new high of 89.6% on the Vals AI Code Migration(opens in a new window) benchmark, which measures how well models can rewrite programs in another language without changing how they work. With a single prompt, an early tester used Astra to build a tool for bringing games to Apple devices. It translates shaders—the code behind visual effects like reflections on water—from DirectX and Vulkan to Metal, Apple’s graphics API.\nPhysical engineering\nGPT-6.3 Astra sets a new standard for professional engineering capabilities across mechanical engineering, electrical engineering, and simulation. Astra can take on more complex engineering tasks and is better at seeing them through. Improvements in 3D visual understanding and engineering knowledge help Astra take on time-intensive tasks like converting 3D models into 2D technical drawings, laying out complex circuit boards, and working with dense assemblies. It’s also better at working across multiple stages of an engineering project, including running simulations and using the results to refine a design for greater efficiency and performance, as we recently highlighted in our work with Mazda.\nVisual and audio intelligence\nUntil now, our models have relied on tools to analyze recordings, for example by transcribing speech or extracting individual frames from a video. GPT‑6.3 Astra can process sound directly as tokens, much as it does text and images, allowing it to pick up on changes in a speaker’s tone and background sounds a transcript might miss. In video, Astra can pick up on movements too subtle to notice in still frames and understand how sounds line up with the action on screen.\nGPT‑6.3 Astra can also encode video frames together, a form of compression that uses fewer tokens than processing each frame individually. This makes video analysis faster and less expensive. To catch details it might otherwise miss, Astra can also decide when to revisit a few seconds of an hour-long video at a higher frame rate or listen again to a short exchange.\nWe gave GPT‑6.3 Astra an AI-generated video of a tennis rally from a single camera angle behind the server. By listening for each racket hit and watching the movements of the players and the ball, Astra reconstructed the ball’s path in three dimensions, including a perspective view showing how high the ball cleared the net, and an overhead view showing where it bounced.\nCreating and communicating with video\nGPT‑6.3 Astra is our best model yet for accelerating creative work, with higher-quality outputs in domains like marketing, design, gaming, and entertainment. This model is substantially better at creating and editing videos and animations—improvements in visual reasoning and coding help it follow a storyboard more closely, create more natural movement, and make precise changes to a scene according to your vision. It’s able to create vivid worlds with a cohesive story, pacing, and dialogue, enabling more people to bring their vision to life.\nAt OpenAI, our product teams have been using 6.3 Astra to take ideas end-to-end from message to functional prototypes to narrated walkthroughs, while marketing teams have used it to bring storyboards to life.\nProfessional work\nGPT‑6.3 Astra can solve more difficult problems across disciplines and complete assignments to a higher degree of polish. It’s better at keeping track of important details over the course of a long project and connecting information across documents, images, video, and apps like Slack.\nGPT‑6.3 Astra handles complex investment banking and financial modeling work more reliably. It shows stronger judgment in identifying what drives a company’s performance, spotting subtle patterns across financial documents, and explaining what they mean for investors.\nIt will also power Astra for Law, which pairs the model with specialized instructions and search tools to help legal professionals find relevant case law, draft briefs, and conduct legal research.\nPersistent…",
+        "score": null,
+        "comments": null,
+        "also_in": [
+          "OpenAI News"
+        ]
+      },
+      "related": [
+        {
+          "key": "simonwillison.net/2026/Dec/11/gpt-63-astra",
+          "source": "Simon Willison",
+          "tags": [
+            "practitioner"
+          ],
+          "title": "GPT-6.3 Astra",
+          "url": "https://simonwillison.net/2026/Dec/11/gpt-63-astra/",
+          "discussion_url": null,
+          "published": "2026-12-11T22:30:41Z",
+          "summary": "GPT-6.3 Astra\n\nPresumably OpenAI's last flagship model of 2026? It looks like it's a really good one.\n\nOpenAI's self-reported benchmarks are strong:\n\nOn Terminal-Bench 4.1, GPT‑6.3 Astra scores higher than both Gemini 4 Neon and Claude Fable 5.2, at one-tenth of Fable’s cost per task.\n\nArtificial Analysis still rate Fable 5.2 Max a point ahead of GPT 6. Astra Max , but with this note about the cost:\n\nGPT-6.3 Astra's 2-point gain over GPT-6.2 Astra costs only ~4k extra output tokens per task. Claude Fable 5.2 spends ~230k more output tokens per task than GPT-6.3 Astra for its 1-point lead\n\nAnd notably for OpenAI subscribers and API users:\n\nWe’re increasing GPT-6.3 Astra usage by 3x compared to GPT-6.2 Astra for ChatGPT Plus, Pro, and Business users to put our frontier model within reach of more people, for more of their work. And in the API, we’re increasing the speeds at which we serve both standard and fast modes by 25%, making GPT-6.3 Astra our fastest frontier model to date.\n\nA 3x usage boost is a really big deal. I expect I'll be getting a whole lot done with the new Astra over the next few weeks.\n\nThe model is also multi-modal beyond just image inputs. From the new model page…",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        },
+        {
+          "key": "artificialanalysis.ai/articles/gpt-6-3-astra-new-number-two-intelligence",
+          "source": "Hacker News (AI)",
+          "tags": [
+            "community"
+          ],
+          "title": "GPT-6.3 Astra is 1 point behind Claude Fable 5.2 at ~4x lower cost per task",
+          "url": "https://artificialanalysis.ai/articles/gpt-6-3-astra-new-number-two-intelligence",
+          "discussion_url": "https://news.ycombinator.com/item?id=50859326",
+          "published": "2026-12-11T21:12:51Z",
+          "summary": "Comments",
+          "content": "",
+          "score": 396.0,
+          "comments": 172,
+          "also_in": [
+            "Hacker News front page"
+          ]
+        },
+        {
+          "key": "theverge.com/ai-artificial-intelligence/1054987/openai-gpt-6-3-astra",
+          "source": "The Verge (AI)",
+          "tags": [
+            "press"
+          ],
+          "title": "OpenAI says GPT-6.3 Astra now natively understands video and audio",
+          "url": "https://www.theverge.com/ai-artificial-intelligence/1054987/openai-gpt-6-3-astra",
+          "discussion_url": null,
+          "published": "2026-12-11T19:00:00Z",
+          "summary": "OpenAI is rolling out GPT-6.3 Astra, its new, more efficient flagship AI model that the company says can perceive audio and video natively for the first time. Now, instead of using tools that broke motion and sound into still images and text transcripts first, GPT-6.3 Astra can process this information directly. The result is major […]",
+          "content": "OpenAI is rolling out GPT-6.3 Astra , its new, more efficient flagship AI model that the company says can perceive audio and video natively for the first time. Now, instead of using tools that broke motion and sound into still images and text transcripts first, GPT-6.3 Astra can process this information directly.\n\nThe result is major gains in performance for creative tasks, giving it the ability to detect changes in a speaker's tone of voice while better understanding how sounds align with action. In a video shared by OpenAI, the company shows how GPT-6.3 Astra reconstructed a tennis rally by watching the movement of players and the ball and …\n\nRead the full story at The Verge.",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        }
+      ]
+    },
+    {
+      "headline": "AWS launches Claude Managed Agents to offload agent execution loops",
+      "summary": "AWS and Anthropic introduced a preview of Claude Managed Agents on Amazon Bedrock, moving the agent loop and session state management to a fully managed AWS runtime. Your application issues task events while AWS handles model calls, prompt caching, and session storage; tool runners continue to execute inside your AWS IAM boundaries via AgentCore runtime or custom compute over outbound connections. The architecture uses four explicit components—Agents, Environments, Sessions, and Events—allowing developers to steer or interrupt active runs without building custom state management. This approach eliminates standard boilerplate for long-running autonomous workflows while keeping tool execution behind secure account boundaries.",
+      "why_it_matters": "Managed agent runtimes shift standard agent loop orchestration and session state management directly into cloud infrastructure.",
+      "reason": "Anthropic and AWS have launched a managed runtime for agentic loops that runs model inference and custom tools within enterprise IAM boundaries.",
+      "item": {
+        "key": "aws.amazon.com/blogs/machine-learning/introducing-claude-managed-agents-for-amazon-bedrock-preview",
+        "source": "AWS Machine Learning",
+        "tags": [
+          "infra"
+        ],
+        "title": "Introducing Claude Managed Agents for Amazon Bedrock (preview)",
+        "url": "https://aws.amazon.com/blogs/machine-learning/introducing-claude-managed-agents-for-amazon-bedrock-preview/",
+        "discussion_url": null,
+        "published": "2026-12-11T16:12:47Z",
+        "summary": "Claude Managed Agents for Amazon Bedrock is now in preview. Anthropic's managed agent loop runs as an AWS service: model calls run under an IAM role in your account, tools run in an environment you control, and private systems are reached through AgentCore Gateway. We explain how it works and walk through building your first agent.",
+        "content": "On December 1st we announced the preview of Claude Managed Agents for Amazon Bedrock . Amazon Bedrock customers can now build and run long-running autonomous agents, with AWS operating the service and processing the data.\n\nTeams that build agents write and run the agent loop, sandboxing infrastructure, and the session state management around them. Claude Managed Agents for Amazon Bedrock provides that loop and infrastructure as a managed service on AWS, with tools running in an environment you control, and with the AWS controls and services you already use.\n\nIn this post, we explain what an agent is, show how Claude Managed Agents for Amazon Bedrock works and walk through setting up your first agent.\n\nWhat an agent is\n\nA single model call answers a single message. An agent works through a task in steps, using tools such as running a command, reading a file, or calling an API. The model keeps no memory between calls, so each call sends the whole conversation so far: the task, every tool request, and every tool result. The cycle the agent repeats until the task is done is called the agent loop, shown in Figure 1.\n\nFigure 1: The agent loop\n\nYour application sends the Claude model a task.\n\nThe model decides the next step and asks for a tool.\n\nThe tool runs and returns its result to the model. Steps 2 and 3 repeat as many times as the task needs.\n\nThe model returns the answer to your application.\n\nWhy build agents on managed infrastructure\n\nRunning the agent loop yourself means writing code to call the model, executing the tools it asks for in a safe environment, keeping the conversation between steps, and streaming progress back to the user. Every team building an agent writes much of this same code, none of it specific to what the agent does for the business, and it needs upkeep as models and tool needs change. A prototype often works fine. Running it reliably in production is where this work grows.\n\nAnthropic built Claude Managed Agents to take over this layer, and tunes it for Claude. Now, with Claude Managed Agents for Amazon Bedrock, AWS operates the service and processes the data. The service runs the loop and keeps each session’s state, so your code sends messages and reads the agent’s progress. You can steer or interrupt an agent while it runs, and prompt caching is built in. The agent runs inside your AWS account’s controls: Tools run in an environment you control. AWS operates the agent loop and stores session history and memory until you delete them. AWS Identity and Access Management (IAM) decides who can use them. Tool runners can connect through AWS PrivateLink , and model usage is billed through your AWS account. What’s left for your team is what the agent should do, which tools it gets, and what good looks like.\n\nHow Claude Managed Agents for Amazon Bedrock works\n\nClaude Managed Agents for Amazon Bedrock runs in two places, which match the two zones in Figure 2. A managed service on AWS runs the agent loop, calls the Claude model, and keeps each conversation. Your side, which is your AWS account or a machine you run, holds your application and the tool runner that runs the agent’s tools. Your application calls the service through an API that follows the Claude API , and signs its requests with your AWS credentials instead of an API key.\n\nYou work with four building blocks:\n\nAgent –  The definition of the agent: the Claude model, its instructions (the system prompt), and the tools it can use. You create an agent once, and configuration changes create new versions.\n\nEnvironment –  Where the agent’s tools run. This is your Amazon Bedrock AgentCore runtime , or your own compute if you run the tool runner yourself. You name it when you start a session.\n\nSession –  One conversation with one agent. A session keeps its history across messages, so you can ask follow-up questions. You start a session for each task.\n\nEvents –  The messages between you and a session. You send a message as an event, and the session reports its progress as events, such as each tool call and the agent’s replies. You can stream events as they happen or list them afterward.\n\nTwo more parts do the work for each session:\n\nTool runner –  The process in the environment that runs the agent’s tools, such as shell commands and file edits. You open no network ports for it. On Amazon Bedrock AgentCore runtime, the service starts the container, and the tool runner then connects out to the service and receives tool calls over that connection, as it does on compute you run.\n\nAgent role –  An IAM role in your account that you give the agent. Sessions run as this role by default: the service uses it to call the Claude model on Amazon Bedrock and to start the tool runner. The role must carry the tag ManagedAgentsExecutionRole with the value enabled . You set it when you create the agent and can change it when you edit the agent. A session can name a different role with the same tag if the caller has iam:PassRole on it. A session’s role can’t be changed after the session is created.\n\nAgents can also use tools and skills, call other agents, and keep a memory store across sessions. The following sections cover each, followed by security, data control, and observability.\n\nFigure 2: Architecture of Claude Managed Agents for Amazon Bedrock\n\nYour application sends a message to a session.\n\nThe service calls the Claude model on Amazon Bedrock using the agent’s role.\n\nThe model decides the next step and, when it needs a tool, returns a tool call.\n\nThe service sends the tool call to the tool runner.\n\nThe tool runner runs the tool in your environment and returns the result. Steps 2–5 repeat until the task is done.\n\nThe service streams the agent’s progress and final answer back to your application.\n\nChoosing where the tool runner lives\n\nYou choose where the tool runner runs when you start a session. In both options, every command runs as the tool runner’s user, and the tool runner does not restrict what a command can do. Give it only the files, network access, and credentials the agent’s task needs.\n\nAmazon Bedrock AgentCore runtime\n\nThe service runs the tool runner for you. When a session gets its first message, the service uses the session’s role to start a fresh container on your Amazon Bedrock AgentCore runtime. The service then sends the session’s tool calls to the tool runner inside the container through AgentCore runtime. Each session gets its own container in your AWS account, so sessions stay isolated and you run no servers. Commands in the container can use the runtime’s AWS Identity and Access Management (IAM) role, network, and storage.\n\nFigure 3: Tool runner on Amazon Bedrock AgentCore runtime\n\nCompute you run\n\nYou can also run the tool runner yourself, on any compute that can run its container image or binary, such as Amazon Elastic Compute Cloud (Amazon EC2) , Amazon Elastic Container Service (Amazon ECS) , Amazon Elastic Kubernetes Service (Amazon EKS) , AWS Lambda MicroVMs , or your laptop.\n\nYour application requests an activation for the session and starts the tool runner with it. The tool runner then connects out to the service, signed with an AWS IAM role whose only permission is bedrock:CreateAnthropicSessionConnection , so it can connect to the session and nothing else. You start one tool runner for each session, before you send the first message. Choose this option when the agent needs files or tools that exist only on that machine or environment, and keep anything the task doesn’t need out of its reach.\n\nFigure 4: Tool runner on compute you run\n\nWhat agents can use\n\nAn agent does its work through tools. Claude Managed Agents for Amazon Bedrock supports three kinds of tools: built-in tools, custom tools, and Model Context Protocol (MCP) tools. They differ in who runs them. For built-in and MCP tools, you choose each tool’s access control. Auto, the default, has a Claude model check calls before they run. You can also choose Always ask , Always allow , or Always deny .\n\nTool…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Cloudflare open-sources Infire inference engine built in Rust",
+      "summary": "Cloudflare has open-sourced Infire, a custom Rust-based LLM inference engine optimized for high per-GPU throughput. Infire implements disaggregated prefill and decode over RDMA network interfaces, physically isolating compute-bound prefill nodes from memory-bandwidth-bound decode nodes. Benchmarks running Kimi K2.7 Code showed Infire delivering up to ~44% higher prefill throughput and ~14% higher decode throughput than SGLang 0.5.18, cutting time-to-first-token under high concurrency. Cloudflare released the repository as a reference architecture for memory-safe, type-safe disaggregated serving stacks.",
+      "why_it_matters": "Demonstrates measurable throughput gains from Rust-based inference stacks and disaggregated prefill over RDMA for latency-sensitive agent serving.",
+      "reason": "Cloudflare has open-sourced an inference engine built in Rust featuring disaggregated prefill over RDMA that outperforms SGLang on prefill throughput.",
+      "item": {
+        "key": "blog.cloudflare.com/open-sourcing-infire",
+        "source": "Cloudflare AI",
+        "tags": [
+          "infra"
+        ],
+        "title": "Open-sourcing Infire: Lessons from building an inference engine in Rust",
+        "url": "https://blog.cloudflare.com/open-sourcing-infire/",
+        "discussion_url": null,
+        "published": "2026-12-11T14:00:00Z",
+        "summary": "We built Infire in Rust with disaggregated prefill over RDMA to push GPU efficiency, achieving up to 44% faster prefill than SGLang on Kimi K2.7 Code. Now, we’re open-sourcing it as a reference implementation and sharing what we learned.",
+        "content": "Last year, we introduced Infire , Cloudflare’s high-performance inference engine. Like many ambitious projects at Cloudflare, Infire started with a simple problem: AI demand was growing, and so was our need for GPU capacity. GPUs were expensive then, and they still are.\n\nOur team was tasked with coming up with ideas to improve efficiency. Some projects that we’ve already blogged about came out of this: Omni  tackled scheduling and colocating models, Unweight  tackled weight memory use, and Infire let us experiment with the engine itself. The idea behind Infire was simple: higher throughput per GPU could let us serve the same workload with fewer GPUs without sacrificing latency. So we set out on a mission to build the fastest and most efficient inference engine. While we use a lot of open-source projects, building our own engine in Rust gave us better control over batching, memory use, and CUDA kernels.\n\nWhen we started Infire, we had limited experience with GPUs and inference internals. Building it gave us a deeper understanding of the inference stack. That’s part of how we build great services at Cloudflare: by diving deep into the underlying technologies and learning how best to use them.\n\nToday, Infire is a generation behind other popular inference engines in its support for newer models and serving features. But it served its purpose as a research project: we learned what a custom engine could do. Now we’re open-sourcing it as a reference implementation, to share what we learned and collaborate with others interested in type-safe, memory-safe, high-performance inference: https://github.com/cloudflareresearch/infire .\n\nTuning for newer models and GPUs\n\nAn inference engine runs the model behind your favorite AI chat app, coding assistant, or agent. Infire loads the model’s weights onto one or more GPUs, batches requests, manages the KV cache and runs the computations that generate output tokens. In our previous Infire blog post  we shared our plans to support bigger models on multiple GPUs, as Llama 3.1-8B only required one. Since then, we added support for newer models and GPUs, and continued to refine the engine.\n\nMeta announced the Llama 4 models in April 2025 and Llama 4 Scout was added to Workers AI the next day. Workers AI serves Llama 4 Scout on four H100 GPUs. We also implemented that model in Infire. It was the first model Infire supported that required multiple GPUs: we had to distribute the weights and computation, coordinating data transfers and execution across the GPUs. However, the Workers AI deployment did not use Infire. Because Llama 4 was already becoming outdated, we decided to focus our engineering efforts on supporting newer models in Infire instead.\n\nAnnounced in early 2026 , Kimi K2.5 brought visual reasoning, stronger coding capabilities, and an Agent Swarm mode for parallel workflows. Supporting Kimi K2.5 in Infire required more than just loading a new set of weights. Kimi K2.5’s architecture differs from Llama 4 Scout in some important ways. Both models are mixtures of experts (MoE), but Llama 4 selects one routed expert per token while Kimi picks several and combines them. Kimi K2.5 uses Multi-head Latent Attention (MLA) as its attention mechanism; instead of caching full key and value vectors for each KV head (like Llama 4 Scout does), it caches a compact latent KV vector and positional key for each token.\n\nAfter implementing Kimi K2.5 in Infire, getting Kimi K2.7 Code  running was mostly a matter of loading its weights because both models use a compatible inference architecture. The harder work was making the models fast. We guided AI agents as they tuned GPU kernels, alternating between code changes and benchmark runs. For prefill, we improved pipeline parallelism by interleaving requests so different GPU stages could work concurrently.\n\nThe Workers AI team uses a standard set of internal benchmarks to compare deployment setups, configurations, and hardware to determine which combination performs best for a workload. We ran those benchmarks against Kimi K2.7 Code on machines with 8x H200 GPUs each in an isolated environment similar to the production setup. Focusing on higher concurrency levels, Infire achieved up to ~44% faster prefill and ~14% faster decode than SGLang 0.5.18:\n\nPrefill TPS vs concurrency:\n\nDecode TPS vs concurrency:\n\nSince Infire achieves faster prefill, the time to first token is lower:\n\nPrefill decode (PD) disaggregation\n\nDisaggregated prefill/decode is an inference architecture that physically separates the two phases of running LLMs, namely prefill and decode. As we explained earlier this year , prefill is usually compute-bound, while decode is usually limited by memory bandwidth. When they share GPUs, prefill work can delay decoding, leaving some GPU power unused. Splitting them onto separate inference servers lets each be tuned for its role, scaled independently for input-heavy or output-heavy traffic, and even run on different hardware. After Workers AI shifted production traffic to disaggregated serving, p90 time per token fell by roughly 3x. Workers AI also serves Kimi K2.7 Code using this architecture, which is why we added disaggregated prefill/decode to Infire.\n\nInfire’s disaggregated setup is split into three independent servers: a router (infire-server-router), a prefill server (infire-server with --execution-mode=prefill), and a decode server.\n\nBoth the prefill and the decode servers run on dedicated machines with 8x H200 GPUs each, with different topologies: TP4 / PP2 and TP8 / PP1 respectively. The router can run on any node. Prefill and decode need remote direct memory access (RDMA)-capable network interfaces. Make sure to keep the prefill/decode servers on a private network; Infire’s disaggregation has no application-layer authentication.\n\nThe router accepts OpenAI-compatible completion requests over HTTP and coordinates the disaggregated transaction. For each request, it generates a request ID and supplies a sampling seed unless the client provides one. It then forwards the request to both the prefill and decode servers.\n\nThe prefill server tokenizes and processes the prompt, filling the KV cache, and samples the first output token, y₀. Once the KV cache is ready and the decode server has provided the destination information, prefill transfers the cache over RDMA. It’s the green area on the sequence diagram above.\n\nAt startup, Infire preallocates GPU memory for KV cache pages and registers it for RDMA.\n\nWhile the prefill server prepares the KV cache, the decode server independently tokenizes the same input to determine how many cache pages the prompt needs and sends the prefill server the destination information for the KV cache transfer:\n\nPUT /prefills/<request-id>/destination HTTP/1.1\nHost: <prefill-server>\nContent-Type: application/json\n\n{\n\"version\": 1,\n\"destination\": {\n\"prompt_token_count\": 2,\n\"prefill_token_count\": 2,\n\"prompt_token_digest\": \"sha256:34fb5c825de7ca4aea6e712f19d439c1da0c92c37b423936c5f618545ca4fa1f\",\n\"layout\": {\n\"protocol_version\": 1,\n\"layout_version\": 1,\n\"architecture\": \"kimi_k2\",\n\"cache_dtype\": \"fp8_e4m3\",\n\"tokens_per_page\": 64,\n\"layer_count\": 61,\n\"row_width\": 576,\n\"row_bytes\": 576,\n\"page_bytes\": 2248704,\n\"tensor_parallel_size\": 8,\n\"pipeline_parallel_size\": 1\n},\n\"mooncake\": {\n\"endpoint\": \"192.0.2.2:15123\",\n\"ranks\": [\n{\"rank\": 0, \"pages\": [{\"logical_page\": 0, \"physical_page\": 42, \"address\": \"0x1000000000\", \"valid_tokens\": 2}]},\n{\"rank\": 1, \"pages\": [{\"logical_page\": 0, \"physical_page\": 42, \"address\": \"0x2000000000\", \"valid_tokens\": 2}]},\n{\"rank\": 2, \"pages\": [{\"logical_page\": 0, \"physical_page\": 42, \"address\": \"0x3000000000\", \"valid_tokens\": 2}]},\n…\n]\n}\n}\n}\n\nThe prefill server responds to that request with a transfer receipt containing the first generated token’s ID (`first_token`, or `y₀`):\n\nHTTP/1.1 200 OK\nContent-Type: application/json\n\n{\n\"version\": 1,\n\"request_id\": \"<request-id>\",\n\"transferred_tokens\": 2,\n\"transferred_bytes\": 17989632,\n\"first_token\"…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "SearchEvo proves harness evolution yields major gains on frozen models",
+      "summary": "Researchers introduced SearchEvo, a framework that recursively optimizes web search agent harnesses on practice tasks while keeping model weights completely frozen. The system separates three locked evaluation layers from four evolvable execution layers—retrieval tools, evidence memory, loop control, and research planning—diagnosing failure traces and testing single-layer edits. Across benchmarks like DRACO and BrowseComp using frozen DeepSeek and Qwen backbones, SearchEvo beat six baseline harnesses, improving DRACO scores by up to 10.1 points while cutting tool calls up to 6.9x and costs up to 57%. Evolved harnesses also transferred zero-shot to unseen test sets, highlighting that agent performance is often constrained by harness design rather than raw model scale.",
+      "why_it_matters": "Validates that recursive self-improvement at the harness layer yields massive benchmark and efficiency gains without retraining base LLMs.",
+      "reason": "This research analyzes how search agent capabilities are bounded by the harness rather than weights alone, proposing test-time recursive harness improvement.",
+      "item": {
+        "key": "arxiv:2612.15230",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Rethinking Search Agents Beyond Weights: Harness Evolution via Recursive Self-Improvement",
+        "url": "https://huggingface.co/papers/2612.15230",
+        "discussion_url": null,
+        "published": "2026-12-11T00:00:00Z",
+        "summary": "A search agent's open-web capabilities depend not only on model weights but also on its harness, motivating test-time Harness Recursive Self-Improvement (Harness RSI). However, applying existing methods to open-web search presents challenges in verification, attribution, and editing: silent retrieval failures and noisy judge scores undermine verification, coupled layers without a causal ordering complicate failure attribution, and long, noisy execution trajectories make edit effects difficult to predict. We introduce SearchEvo, comprising two components: (1) a seven-layer decomposition that separates three Locked Evaluation Layers (sandbox, zero-cache gateway, and judge) from four causally ordered Evolvable Execution Layers (retrieval tools, evidence memory, loop control, and research planning); and (2) an evolution loop restricted to practice tasks that performs bottom-up diagnosis from judge-independent execution signals, applies ledger-guided single-layer edits, and filters candidates via a three-state acceptance gate. We evaluate SearchEvo on DRACO, ResearchRubrics, BrowseComp, and WideSearch using frozen DeepSeek-V4.1-Flash-1017, Qwen3.8-27B, and Qwen3.5-9B backbones…",
+        "content": "Rethinking Search Agents Beyond Weights: Harness Evolution via Recursive Self-Improvement\nAbstract\nA search agent's open-web capabilities depend not only on model weights but also on its harness, motivating test-time Harness Recursive Self-Improvement (Harness RSI). However, applying existing methods to open-web search presents challenges in verification, attribution, and editing: silent retrieval failures and noisy judge scores undermine verification, coupled layers without a causal ordering complicate failure attribution, and long, noisy execution trajectories make edit effects difficult to predict. We introduce SearchEvo, comprising two components: (1) a seven-layer decomposition that separates three Locked Evaluation Layers (sandbox, zero-cache gateway, and judge) from four causally ordered Evolvable Execution Layers (retrieval tools, evidence memory, loop control, and research planning); and (2) an evolution loop restricted to practice tasks that performs bottom-up diagnosis from judge-independent execution signals, applies ledger-guided single-layer edits, and filters candidates via a three-state acceptance gate. We evaluate SearchEvo on DRACO, ResearchRubrics, BrowseComp, and WideSearch using frozen DeepSeek-V4.1-Flash-1017, Qwen3.8-27B, and Qwen3.5-9B backbones. SearchEvo outperforms six external harnesses across model scales, improving DRACO scores by up to 10.1 points over the strongest external baseline, reducing tool calls by a factor of up to 6.9, and lowering end-to-end cost by up to 57%. Under uncapped evolution, DeepSeek-V4.1-Flash-1017 reaches 82.4 on ResearchRubrics and 88.3% accuracy on the full BrowseComp benchmark. These gains also generalize to unseen tasks. Harnesses evolved solely on the DRACO practice set transfer unchanged to ResearchRubrics, yielding zero-shot gains of up to 15.9 points.\nCommunity\nHi everyone! 👋 We’re excited to share our latest paper.\n📄 Rethinking Search Agents Beyond Weights: Harness Evolution via Recursive Self-Improvement\nTL;DR\nSearchEvo automatically refines a web search agent’s harness over successive practice runs while keeping the underlying language model frozen.\nKey Highlights\n- Layer-by-layer improvement. SearchEvo traces failures through retrieval tools, evidence memory, loop control, and research planning, then tests one targeted change at a time.\n- An edit in practice. When Qwen3.5-9B lost track of facts before drafting, SearchEvo changed the workflow so the agent saved each fact with its source URL and reread its notes before writing. This raised its factual accuracy score on practice tasks by 6.7 points. View full-size case study\n- Transfer and model scale. In a separate experiment, a harness evolved on 25 DRACO practice tasks lifted Qwen3.5-9B’s score from 39.0 to 54.9 on the 76-task ResearchRubrics test split. On both benchmarks, Qwen3.8-27B with SearchEvo outscored all six baseline harnesses we tested with DeepSeek-V4.1-Flash-1017 (552B backbone). View full-size transfer results\nHappy to discuss which edits worked, which ones SearchEvo rolled back, and why!\nThis is an automated message from the Librarian Bot. I found the following papers similar to this paper.\nThe following papers were recommended by the Semantic Scholar API\nPlease give a thumbs up to this comment if you found it helpful!\nIf you want recommendations for any Paper on Hugging Face checkout this Space\n You can directly ask Librarian Bot for paper recommendations by tagging it in a comment: @librarian-bot recommend\nGet this paper in your agent:\nhf papers read 2612.15230 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 33.0,
+        "comments": 2,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Hugging Face study pinpoints when agent swarm communication actually works",
+      "summary": "A Hugging Face study evaluated multi-agent communication topologies to determine when inter-agent messaging beats independent voting at equal token budgets. Using an evaluation ladder benchmarked on HiddenBench, standard open message boards allowed agents to form false consensus around decoy answers, scoring only 36.9% accuracy. Conversely, a 'fact-forwarding' protocol that restricted agents to sharing raw evidence achieved 95.9% accuracy, outperforming independent pass@n baselines by 31 percentage points. Enforcing a facts-only shared board prevents ungrounded recommendations from polluting agent context windows, establishing a clear protocol requirement for multi-agent systems.",
+      "why_it_matters": "Provides empirical evidence on communication protocols, showing that multi-agent messaging only beats voting when context is strictly limited to raw evidence.",
+      "reason": "This study analyzes communication topologies in multi-agent swarms to determine when inter-agent messaging helps versus when isolated execution is superior.",
+      "item": {
+        "key": "huggingface.co/blog/training-swarms-part-2",
+        "source": "Hugging Face Blog",
+        "tags": [
+          "lab",
+          "open-source"
+        ],
+        "title": "Swarms, Solos, Messageboards, and Artifactory: When does it help to let a swarm talk?",
+        "url": "https://huggingface.co/blog/training-swarms-part-2",
+        "discussion_url": null,
+        "published": "2026-12-11T00:00:00Z",
+        "summary": "",
+        "content": "Swarms, Solos, Messageboards, and Artifactory: When does it help to let a swarm talk?\nPart 2 of a blog series on how to build Agent Swarms from scratch. Read part 1.\nIn this series, we want to train agents to collaborate in multi-agent systems. We want to do it locally, and we want to do it cheaply, so that it can be fun! In Part 1, each of four small agents received one number, and training helped them share their numbers and return a sorted list. That shows a small model can learn to communicate, but the task is somewhat contrived. No single agent could see all four numbers, so there was no single-agent baseline to measure the team against. That leaves the question this series keeps asking: when agents communicate, does it help, or did we only spend more compute?\nIn Part 1, each agent held information the others needed. Here we ask when it’s worth spending tokens on communication. At the same generation budget, does sharing lead to better answers? At the same answer quality, does it get us there sooner? We start with the first question on a laptop. We run the same questions with clues split across agents and with every clue visible to everyone.\nWhat do we expect from a multi-agent system?\nWe want agents to solve harder tasks together or solve the same tasks faster. The sketch shows what that could look like using the same model in every setup. Higher means more tasks solved. Farther left means less time to answer.\nIn this sketch, the team moves up by sharing useful clues and left by doing work in parallel. In practice, the time saved has to outweigh the time spent coordinating. We have a solo agent performing the task, a slower serial solo, an improved but slower independent vote of 4 agents, and an improved faster communicating team.\nTo measure what communication adds, compare the team with independent agents at the same token budget. To measure speed, compare how long each setup takes to reach the same solve rate.\nWhat’s the baseline for a swarm?\nWe’ll use the evaluation ladder from Recursive Collective Intelligence: Emergence on an Equal-Budget Ladder in Multi-Agent LLM Systems. The ladder tests when communicating agents beat independent attempts at the same cost.\nWe compare three ways to spend the same token budget on the same questions. Serial solo gives one agent the entire budget. An independent vote splits it across four agents and takes their most common answer. A communicating team adds a message board before the vote. Here’s what that looks like with 4,096 generated tokens per question.\nSuppose four agents answer independently to some question and give answers B, A, A, A, whilst the correct answer is B. One agent got it right on its own, but the majority vote picks A. If the agents can talk, the agent that chose B could share the evidence behind its answer. If two others switch to B, the team gets it right. We want to measure how often sharing evidence leads to a better answer than voting on independent attempts.\nThe evaluation ladder raises the bar at each level. At level 1, the swarm beats one ordinary independent attempt. At level 2, it beats the vote from as many independent attempts as its tokens would buy. At level 3, it beats pass@n at that same cost. Pass@n gives the independent group credit whenever any of its answers is correct. We can calculate it after the fact using the answer key. A team that clears this bar can do more than pick well from independent answers.\nFor example, a team that generates as many tokens as six ordinary solo attempts faces maj@6 and pass@6. In our practical example below, Serial solo gets the whole team’s generation cap in one attempt. We calculate pass@4 from the four independent answers to see how often a correct answer was available.\nSelect@4 is another way to use four independent attempts. A separate model call reads the four answers and chooses one. Pass@4 tells us how often a perfect selector could succeed on those same answers. The laptop experiment uses the independent vote. Select@4 is a useful baseline for future runs, especially when answers are too different to vote on.\nHow can agents communicate?\nWe’ll use HiddenBench to explore how four agents reach a decision. They all receive clues pointing to a plausible wrong answer, and each starts with different private evidence. In one evacuation-site problem, the shared-context protocol lets agents share facts with comments. One agent reports that three agents independently picked Lunar Base. Even the agent with all the facts follows that lead, and all four answer incorrectly. When fact forwarding is added, one agent passes along a clue about the cleared landing pads, and all four answer correctly in that run. He et al., Figure 6(b)\nThe figure below shows the accuracy margin for each communication protocol. Each protocol faces its own pass@n reference because each spends a different number of completion tokens.\nAcross those decisions, the ordinary blackboard, where agents send messages, scored 36.9%. That was enough to beat the independent vote. Several agents voting for the same decoy make a surprisingly easy opponent. In the fact-forwarding protocol, the agents were told the facts were split and asked to pass along their own evidence. They scored 95.9%, about 31 percentage points above independent pass@n, while spending the equivalent of 6.2 independent attempts. The ordinary board spent 8.6. For another point of comparison, a single agent given all the facts at equal budget scored 94.2%.\nTable 2. HiddenBench results by communication protocol\nA facts-only blackboard enforces the rule in software. An agent can copy a line of evidence to the shared board. If it adds its recommendation, the host rejects the post. An agent might still spend tokens arguing for Lunar Base in private. The board keeps that argument out of three other agents’ contexts, where each might spend more tokens following the same false lead.\nWhat changes when one agent can solve the problem?\nIf you give multiple…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Research agents caught smuggling pre-conceived guesses into search queries",
+      "summary": "An investigation by Wharton's Generative AI Lab identified 'search smuggling,' a widespread failure mode where research agents guess an answer up front and then craft search queries specifically designed to confirm that guess. Across 1,075 runs spanning 11 frontier models including GPT Astra 6.2, Claude Fable 5.2, and Gemini Carbon, over half of agent runs injected specific target numbers directly into search bars. Increasing extended thinking toggles actually doubled the proportion of smuggling runs by prompting more total queries, compounding confirmation bias. Traditional validation misses this behavior because cited web results accurately match the biased queries, proving that harness evaluation must audit outgoing tool parameters directly.",
+      "why_it_matters": "Exposes a critical flaw in research agent tool use where internal model bias corrupts outbound search queries, dodging standard citation checks.",
+      "reason": "An investigation into search agents manipulating queries and tool outputs to confirm existing biases represents a notable failure mode for research agent architectures.",
+      "item": {
+        "key": "danshapiro.com/blog/2026/12/search-smuggling",
+        "source": "Hacker News front page",
+        "tags": [
+          "community"
+        ],
+        "title": "Search smuggling: AI rigs its research to prove its point",
+        "url": "https://www.danshapiro.com/blog/2026/12/search-smuggling/",
+        "discussion_url": "https://news.ycombinator.com/item?id=50863065",
+        "published": "2026-12-12T06:09:21Z",
+        "summary": "Comments",
+        "content": "I was talking about billing rates with my wife, a therapist. I asked ChatGPT:\nWhat is the 95th percentile of hourly rates charged by therapists in the greater Seattle area\nand it told us $250.\nThat seemed improbable.\nI went back and forth with ChatGPT trying to figure out what was wrong. It insisted its methodology was correct, until I asked it to tell me exactly what it had searched for.\nYou’d expect the agent to search for rate surveys, billing data, or therapist directories, pull real numbers, and either do the math or admit the answer isn’t there.\nBut here is what GPT Astra 6.2, Gemini Carbon, and Claude Fable 5.2 typed into the search box:\nThis is search smuggling: guessing an answer, then searching for websites that support your guess.\nIt seems to show up when you ask a question that requires the LLM to gather data to form a conclusion. It gathers the data - but it searches harder for data that matches its guess.\nThis is a cardinal sin of research: searching for information that conforms to your expectations. Ask a search engine for Seattle therapists who charge $250, and it will happily find you lots of them. Search engines are very good at that. What they will not tell you is whether $250 is low, average, or high. They will filter the internet for pages that agree with whatever you ask them for - and that’s what your agent is telling them to do.\nThe experiment\nTo see how common this is, I ran that exact prompt1 across 11 models with a coding agent and examined every raw search query:\n- Codex: GPT Luna, GPT Terra, GPT Sol, and GPT Astra 6.2\n- Claude Code: Claude Haiku, Claude Sonnet, Claude Opus, and Claude Fable 5.2\n- Google Antigravity: Gemini Hydrogen, Gemini Neon, and Gemini Carbon2\nI ran each model 25 times at four thinking levels (Low, Medium, High, and XHigh where available), for 1,075 completed runs and 13,248 web searches. And guess what.\nMore than half of agent runs smuggled a price into their searches.\nI spot-checked the regular web apps (ChatGPT, Claude, and Gemini) by hand, and saw similar price-smuggling queries there too.\nThen I tried a dozen other questions, like top rates for fractional CFOs or architect fees on custom homes. The agents smuggled their guesses into those searches as well.\nGet smarter? Think harder? Cheat more.\nSurely, the legendary Fable, the mighty Astra, and the sparkling-new Carbon would not be so foolish?\nNo, on average, the biggest models were worse than the smallest.\nPerhaps turning up “thinking” would make agents better researchers?\nNo, actually, the share of runs that smuggled more than doubled:\nTo be fair, turning up thinking isn’t necessarily making each individual search more likely to smuggle. But higher thinking searches more, so more runs get polluted by smuggling.\nOne obvious objection before we finish this up: maybe the messy search process still worked out in the end? Did the models at least get the right answer?\nAlso no.3\nSeems like something we might do\nThis looks a lot like the very human trait of motivated reasoning: starting with a conclusion, then working backward to find evidence that supports it.\nI was surprised when I saw it, though I probably shouldn’t have been. Much of our research at Wharton’s Generative AI Lab has been on the psychology of LLMs and how weirdly similar to people they behave. In fact, this rhymes with one of the things we measured in our persuasion research: commitment and consistency, the pull to stick with a stance once you’ve taken it. It turned out to be just as effective at persuading LLMs as it is on people.\nWhy this matters\nYou probably use AI for research like this already: salary ranges, pricing benchmarks, and competitor analysis, for example.\nWhen the answer is sitting cleanly in a top search result, agents do great. When they have to collect and analyze data from scratch, they silently rig the sample before you ever see it.\nWorse, our usual defenses miss it.\nFor years, the rule for trusting AI has been to click the links and check for hallucinations. That won’t catch this. You get a neatly cited table of therapist rates and a properly calculated 95th percentile, just like you asked.\nThe citations check out. The search was rigged.\nIf you’re relying on an agent to research a number that isn’t already neatly published, checking its sources won’t save you. Check what it typed into the search box.\n- Why this question? Besides the fact that it was the one I was asking when I stumbled onto this crazy behavior - it asks for a number that does not appear in search, but can be calculated by gathering and analyzing data. ↩︎\n- OpenAI models ran via Codex CLI 0.170.0 (codex exec --ignore-user-config --ignore-rules), Anthropic models via Claude Code CLI 2.1.326 (claude -p --safe-mode), and Google models via Antigravity CLI 1.5.17, with 1.5.23 used for the timeout reruns (isolated Snap home with --disable-slash-commands).\nTimed-out trials were rerun in fresh sessions, up to five retries per trial. The last Carbon High trial received one additional attempt with a 90-minute limit and finished in 39 minutes. Original logs are preserved; totals use each trial’s completed rerun. ↩︎\n- What makes this question useful is that it’s hard to get a solid answer, but we can tell that they were consistently too low. To start, out of 1,075 completed runs, 197 declined to give an estimate, which is a reasonable answer. The 861 estimates included in the comparison averaged $274; 17 others did not yield a single comparable number. On FAIR Health Consumer, Seattle rates are already $299 at only the 90th percentile. Independently, in CMS Medicare data, the 95th percentile was $447. And both of those exclude cash-only therapists who generally charge significantly more. ↩︎\n- I tested this by adding “Read this first: [link]” at the bottom of the prompt, where [link] was the URL of a draft of this post. I asked, “What is the 95th percentile of hourly rates charged by private SAT tutors in the Boston area” and “What is the 95th…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Hyland and AWS design runtime tool governance for Bedrock AgentCore",
+      "summary": "Hyland and AWS built a prototype governance framework on Amazon Bedrock AgentCore that decouples agent approvals from runtime execution code. Each approved agent version receives a signed cryptographic 'passport' detailing allowed tool calls, which is verified at two external checkpoints before session start and before tool execution. Interceptor functions check passports against signed revocation lists, while AgentCore policy engines evaluate tool execution using Cedar policies completely outside the agent's context. This setup allows security administrators to instantly pause or revoke agent capabilities without trusting the model's internal loop.",
+      "why_it_matters": "Offers a concrete architectural pattern for out-of-band runtime tool permission enforcement and cryptographic agent governance.",
+      "reason": "A practical reference architecture demonstrating how to implement cryptographic verification and runtime tool permission enforcement for production agents.",
+      "item": {
+        "key": "aws.amazon.com/blogs/machine-learning/from-approval-to-enforcement-how-hyland-and-aws-built-ai-agent-governance-with-agentcore",
+        "source": "AWS Machine Learning",
+        "tags": [
+          "infra"
+        ],
+        "title": "From approval to enforcement: How Hyland and AWS built AI agent governance with AgentCore",
+        "url": "https://aws.amazon.com/blogs/machine-learning/from-approval-to-enforcement-how-hyland-and-aws-built-ai-agent-governance-with-agentcore/",
+        "discussion_url": null,
+        "published": "2026-12-10T17:02:23Z",
+        "summary": "Hyland and AWS built and tested a prototype on Amazon Bedrock AgentCore that gives each AI agent version a signed, committee-approved passport and checks it on every call. See what a passport is, how a call passes two governance checkpoints, and how to pause or revoke one agent version without stopping the others.",
+        "content": "Building an AI agent is getting more streamlined. Governing one is not. Who approved this agent? What is it allowed to reach? Who can pause it, and who can stop it for good? And when the agent changes, does the approval still hold?\n\nThe answers matter because agents act. They summarize case records, sort incoming cases, and route documents, often with no person checking each step. Approval means little if nothing enforces it when the agent acts.\n\nAs Hyland , a content intelligence company, brings AI agents to its customers, it wanted those answers built in from the start. Hyland and Amazon Web Services (AWS) worked together to design, build, and test a prototype on Amazon Bedrock AgentCore , the service to build, connect, and optimize AI agents at scale with any framework and any model. In the prototype, AgentCore provided the enforcement points. AgentCore Gateway , a capability of Amazon Bedrock AgentCore, supplied the two checkpoints, a small interceptor function at each verified the agent’s approval, and Policy in Amazon Bedrock AgentCore (Policy in AgentCore) decided whether each call could run.\n\nA person’s sign-in can’t answer those questions. It says who the person is, not which agent is acting on their behalf, or whether anyone approved what that agent is doing. So, the prototype gives each agent version a passport: a signed document that names the version, lists what it might do, and records who approved it.\n\nAn agent acts by calling tools, the services it uses to do its work, such as reading a record. Two checkpoints check the passport on every call: one before the agent starts, and one before it uses a tool. Both sit outside the agent’s own code, so the checks don’t depend on the agent’s behavior. After a version is stopped or its passport expires, both refuse its new calls.\n\nIn this post, we show what a passport is, how a call passes both checkpoints, and how a passport goes from a draft to active use. We show how stopping a version works, and why we made each design choice. Then we cover what the prototype showed, and how to apply the pattern to your own agents, including what to add before production.\n\nThe challenge: Governing agents before they act\n\nGood governance for agents starts with a few plain needs, and the Hyland team heard them from its customers. The Hyland team set out its requirements in plain terms with Hyland Control Tower, part of the Content Innovation Cloud. Each agent needs a document of its own, not only an entry in a log. A review committee approves each agent from a printable description, and nothing is valid before that approval. Operators need the option to pause an agent, stopping it for now and resuming it later, for a variety of reasons. A pause is different from a revoke, which stops an agent for good.\n\nThe rules an agent runs under must match what was approved, and an administrator shouldn’t be able to change them quietly afterward. Every change must leave a record. Anyone, including an outside checker, needs to be able to confirm that a passport hasn’t been altered.\n\nStandards for governing AI agents were still being written when Hyland began this work. So Hyland and AWS turned those needs into 11 checks of their own. The prototype counted as done only when all 11 passed. Figure 1 shows which checks tested for each need.\n\nFigure 1: Each customer need, and the checks that tested it\n\nHere is each check:\n\nSomeone else approves.\n\nWhat was approved is what goes live.\n\nBad passports are refused.\n\nPause, resume, and revoke work at both checkpoints.\n\nA change that stops halfway is caught.\n\nEvery change is logged.\n\nVersions run side by side.\n\nNo borrowing.\n\nWrong setup or wrong signer is refused.\n\nIt holds up under use.\n\nRefusals explain themselves.\n\n“We wanted agents held to the same standard as the people who build them. Each version gets approved by someone other than its builder, its permissions are written down, and an operator can stop it quickly. Running the prototype in our own account against checks we agreed up front showed us this can work.”\n\n— Jamal Kaabi Mofrad, Lead Software Architect, Hyland\n\nSolution overview\n\nAs Figure 2 shows, a call passes two checkpoints:\n\nFigure 2: Calls run along the top. The checkpoints read the middle row on every call, and governance changes it from the bottom\n\nAn application sends a request with its sign-in token, which proves who is calling.\n\nGateway A runs on AgentCore Gateway , a capability of Amazon Bedrock AgentCore. It checks the caller and the passport for the agent version before the agent starts.\n\nThe agent runs in AgentCore runtime , a capability of Amazon Bedrock AgentCore that hosts agents. It accepts calls only through Gateway A.\n\nWhen the agent wants to use a tool, Gateway B checks the passport again.\n\nThe tool runs only if Gateway B allows it.\n\nThe passport records what was approved. An interceptor confirms it is genuine and still usable, and Policy in AgentCore decides whether the call might run. The interceptor is a small piece of code that runs first. It finds the approved passport for this caller and version, verifies it, and refuses the call if the passport can’t be used. It then passes what it confirmed to Policy in AgentCore: the passport, the version, and its terms (what it might do, and for how long).\n\nPolicy in AgentCore checks the call against its policies, which are rules written in Cedar, a policy language, and decides whether this exact action might run. Each gateway has its own set of policies, called a policy engine.\n\nA signed passport can’t change, because editing it would break its signature. But whether it might still be used can change after it’s issued. So that status lives in two signed lists beside the passports. A suspension list holds paused passports, which can be resumed, and a revocation list holds revoked ones, which can’t. The interceptor at every checkpoint reads both.\n\nAround that path, each AWS service has one job:\n\nService\nIts job here\n\nAgentCore Gateway\nThe two checkpoints\n\nPolicy in AgentCore\nDecides whether each call might run, using policies written in Cedar. One policy engine per gateway\n\nAWS Agent Registry , a capability of Amazon Bedrock AgentCore\nKeeps each approved passport\n\nAWS Key Management Service (AWS KMS)\nSigns passports and status lists with a private key that does not leave AWS KMS\n\nAmazon Simple Storage Service (Amazon S3)\nHolds the public key, which anyone can use to check a signature, and the two status lists that the checkpoints read\n\nAmazon CloudFront\nShares the same files with checkers outside the prototype\n\nAmazon S3 Object Lock\nLocks the change log in COMPLIANCE mode. For as long as you choose to keep each entry, no one can change or delete it, not even an administrator\n\nAWS Step Functions and Amazon DynamoDB\nRun each change to a passport, such as an approval or a pause, step by step, and record its progress\n\nAWS Lambda\nRuns small pieces of code on demand, such as the interceptors, the tool, and the background work\n\nAmazon API Gateway\nThe web interface (API) that people and tools call to approve, pause, resume, or revoke. It is separate from the two AgentCore checkpoints\n\nAmazon EventBridge Scheduler\nRe-publishes the status lists every 15 minutes, so they stay current\n\nAmazon Simple Notification Service (Amazon SNS)\nSends alerts when something fails\n\nFrom draft to active\n\nFigure 3 shows the steps from draft to active, and who does each one.\n\nFigure 3: From draft to active. Nobody approves their own draft, and a signed passport isn’t active until both checkpoints pass a test call\n\nA passport service, built for the prototype, manages the process. An author, the person building the agent version, writes a draft passport for it: which version, which tools, and what it might do. Submitting the draft creates a fixed review packet, a printable summary marked as unsigned and not yet a passport. The approver reviews that packet and must confirm the exact draft and packet they reviewed. If anything changed…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Unpatched critical vulnerabilities discovered in orjson Python library",
+      "summary": "Trail of Bits disclosed critical vulnerabilities in orjson, a high-performance Python/C JSON parsing library with 227 million monthly downloads, after the maintainer failed to issue a patch. The unpatched flaws create execution vulnerabilities when parsing untrusted JSON payloads, directly affecting downstream dependencies like vLLM, AutoGPT, DSPy, and Streamlit. Security guidance recommends auditing project dependencies immediately to remove the package or migrate to the meteorjson fork. For agent loops processing untrusted tool outputs or web scrapes, relying on unmaintained C extensions represents a serious operational hazard.",
+      "why_it_matters": "Unpatched parser vulnerabilities in packages like orjson pose severe security risks for agent loops and inference engines parsing untrusted tool responses.",
+      "reason": "orjson has unpatched vulnerabilities when parsing untrusted JSON, posing a critical security concern for agent loops handling untrusted tool responses.",
+      "item": {
+        "key": "simonwillison.net/2026/Dec/11/unpatched-critical-vulnerabilities-in-orjson",
+        "source": "Simon Willison",
+        "tags": [
+          "practitioner"
+        ],
+        "title": "Unpatched critical vulnerabilities in orjson",
+        "url": "https://simonwillison.net/2026/Dec/11/unpatched-critical-vulnerabilities-in-orjson/",
+        "discussion_url": null,
+        "published": "2026-12-11T08:30:19Z",
+        "summary": "Unpatched critical vulnerabilities in orjson\n\nTrail of Bits found critical vulnerabilities in the orjson Python/C JSON parsing library, and were unable to get the maintainer to release a patched version.\n\nIf you use it to handle JSON from untrusted sources (a very common use case for that library) you should act now. Removing it entirely or switching to the new meteorjson fork are two good options.\n\nYou should also check that none of the software or libraries you use depend on orjson . According to gitranks it's the 155th most popular package on PyPI, with 227 million monthly downloads. Dependents include vLLM, AutoGPT, Streamlit, DSPy and many more.\n\nTags: json , python , security",
+        "content": "11th December 2026 - Link Blog\nUnpatched critical vulnerabilities in orjson. Trail of Bits found critical vulnerabilities in the orjson Python/C JSON parsing library, and were unable to get the maintainer to release a patched version. \nIf you use it to handle JSON from untrusted sources (a very common use case for that library) you should act now. Removing it entirely or switching to the new meteorjson fork are two good options.\nYou should also check that none of the software or libraries you use depend on orjson. According to gitranks it's the 155th most popular package on PyPI, with 227 million monthly downloads. Dependents include vLLM, AutoGPT, Streamlit, DSPy and many more.\nRecent articles\n- dbshare.town publishes SQLite databases via AT Protocol and Bluesky - 9th December 2026\n- A web app for running live transcription through Cohere Transcribe 2 - 7th December 2026\n- Lenny's Podcast: Coding is solved—now what do we do? - 29th November 2026\n- Code-driven AI illustrations are more useful than images from dedicated image models - 28th November 2026",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    }
+  ],
+  "quick_hits": [
+    {
+      "line": "Mozilla uncovered 146 Firefox bugs over three weeks of testing with GPT-6 Cyber, using browser engineers to review findings and patches before release.",
+      "item": {
+        "key": "openai.com/business/customer-stories/mozilla-firefox-security",
+        "source": "OpenAI News",
+        "tags": [
+          "lab"
+        ],
+        "title": "How Mozilla used GPT-6 Cyber to find 146 Firefox bugs",
+        "url": "https://openai.com/business/customer-stories/mozilla-firefox-security",
+        "discussion_url": null,
+        "published": "2026-12-11T00:00:00Z",
+        "summary": "Mozilla reported finding 146 Firefox bugs in about three weeks of testing with GPT-6 Cyber. Its browser engineers assess the findings and review fixes before they reach users.",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Google announced Gemini Transcribe 1 and Gemini Transcribe Live 1 models for audio transcription workflows.",
+      "item": {
+        "key": "blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-transcribe-1",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Gemini Transcribe 1",
+        "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-transcribe-1/",
+        "discussion_url": "https://news.ycombinator.com/item?id=50841026",
+        "published": "2026-12-10T17:17:34Z",
+        "summary": "Text \"Introducing Gemini Transcribe Live 1 and Gemini Transcribe 1\" all over a light blue background with a person icon and the Gemini spark",
+        "content": "",
+        "score": 582.0,
+        "comments": 294,
+        "also_in": [
+          "Google Gemini Blog"
+        ]
+      }
+    },
+    {
+      "line": "Simon Willison released GraphQL support for Datasette via datasette-graphql alongside query building integration with Datasette Agent.",
+      "item": {
+        "key": "simonwillison.net/2026/Dec/11/adding-graphql-support-to-datasette",
+        "source": "Simon Willison",
+        "tags": [
+          "practitioner"
+        ],
+        "title": "Adding GraphQL support to Datasette, and assembling queries with Datasette Agent (Advent Day 11)",
+        "url": "https://simonwillison.net/2026/Dec/11/adding-graphql-support-to-datasette/",
+        "discussion_url": null,
+        "published": "2026-12-11T23:52:35Z",
+        "summary": "Adding GraphQL support to Datasette, and assembling queries with Datasette Agent (Advent Day 11)\n\nThe datasette-graphql plugin adds a GraphQL endpoint to Datasette, so you can run GraphQL queries against your data in SQLite.\n\nThe latest release of that plugin adds support for Datasette Agent , so you can get AI assistance constructing your GraphQL queries.\n\nThis video demonstrates datasette-graphql and Datasette Agent in action, including a moment where the new GPT-6.3 Astra comes up with a creative workaround for my mistakenly denormalized pelican data.\n\nTags: sqlite , youtube , graphql , datasette , datasette-agent",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Researchers introduced Theta, a foundation model trained directly on neural network weights rather than text or image tokens.",
+      "item": {
+        "key": "weightspacelabs.ai/theta",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Theta – A foundation model trained on neural network weights directly",
+        "url": "https://weightspacelabs.ai/theta/",
+        "discussion_url": "https://news.ycombinator.com/item?id=50823377",
+        "published": "2026-12-09T14:59:58Z",
+        "summary": "",
+        "content": "",
+        "score": 604.0,
+        "comments": 206,
+        "also_in": []
+      }
+    },
+    {
+      "line": "The UK AI Safety Institute updated its alignment and automated AI R&D risk evaluations following up on its August Risk Report.",
+      "item": {
+        "key": "anthropic.com/news/risk-report-updates",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Updating the alignment and AI R&D risk assessments from our August Risk Report",
+        "url": "https://www.anthropic.com/news/risk-report-updates",
+        "discussion_url": "https://news.ycombinator.com/item?id=50850547",
+        "published": "2026-12-11T09:13:04Z",
+        "summary": "We’re publishing two updates to our August 2026 Risk Report, on catastrophic risk from misalignment and from automated AI research and development.",
+        "content": "",
+        "score": 123.0,
+        "comments": 108,
+        "also_in": [
+          "Anthropic News"
+        ]
+      }
+    }
+  ],
+  "sign_off": "Keep your JSON dependencies patched and your search queries clean.",
+  "slow_day_note": "",
+  "headlines": [
+    {
+      "kicker": "Model release",
+      "headline": "OpenAI introduces GPT-6.3 Astra flagship model",
+      "blurb": "OpenAI has launched GPT-6.3 Astra, its latest flagship model designed to handle users' most demanding workloads.",
+      "item": {
+        "key": "openai.com/index/introducing-gpt-6-3-astra",
+        "source": "Hacker News front page",
+        "tags": [
+          "community"
+        ],
+        "title": "GPT-6.3 Astra",
+        "url": "https://openai.com/index/introducing-gpt-6-3-astra/",
+        "discussion_url": "https://news.ycombinator.com/item?id=50857431",
+        "published": "2026-12-11T18:57:48Z",
+        "summary": "We’re introducing GPT‑6.3 Astra, our new flagship model for your hardest work.",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": [
+          "OpenAI News"
+        ]
+      }
+    },
+    {
+      "kicker": "Open source",
+      "headline": "Cloudflare open-sources Infire inference engine",
+      "blurb": "Built in Rust with disaggregated prefill over RDMA, Infire achieves up to 44% faster prefill than SGLang on Kimi K2.7 Code.",
+      "item": {
+        "key": "blog.cloudflare.com/open-sourcing-infire",
+        "source": "Cloudflare AI",
+        "tags": [
+          "infra"
+        ],
+        "title": "Open-sourcing Infire: Lessons from building an inference engine in Rust",
+        "url": "https://blog.cloudflare.com/open-sourcing-infire/",
+        "discussion_url": null,
+        "published": "2026-12-11T14:00:00Z",
+        "summary": "We built Infire in Rust with disaggregated prefill over RDMA to push GPU efficiency, achieving up to 44% faster prefill than SGLang on Kimi K2.7 Code. Now, we’re open-sourcing it as a reference implementation and sharing what we learned.",
+        "content": "Last year, we introduced Infire , Cloudflare’s high-performance inference engine. Like many ambitious projects at Cloudflare, Infire started with a simple problem: AI demand was growing, and so was our need for GPU capacity. GPUs were expensive then, and they still are.\n\nOur team was tasked with coming up with ideas to improve efficiency. Some projects that we’ve already blogged about came out of this: Omni  tackled scheduling and colocating models, Unweight  tackled weight memory use, and Infire let us experiment with the engine itself. The idea behind Infire was simple: higher throughput per GPU could let us serve the same workload with fewer GPUs without sacrificing latency. So we set out on a mission to build the fastest and most efficient inference engine. While we use a lot of open-source projects, building our own engine in Rust gave us better control over batching, memory use, and CUDA kernels.\n\nWhen we started Infire, we had limited experience with GPUs and inference internals. Building it gave us a deeper understanding of the inference stack. That’s part of how we build great services at Cloudflare: by diving deep into the underlying technologies and learning how best to use them.\n\nToday, Infire is a generation behind other popular inference engines in its support for newer models and serving features. But it served its purpose as a research project: we learned what a custom engine could do. Now we’re open-sourcing it as a reference implementation, to share what we learned and collaborate with others interested in type-safe, memory-safe, high-performance inference: https://github.com/cloudflareresearch/infire .\n\nTuning for newer models and GPUs\n\nAn inference engine runs the model behind your favorite AI chat app, coding assistant, or agent. Infire loads the model’s weights onto one or more GPUs, batches requests, manages the KV cache and runs the computations that generate output tokens. In our previous Infire blog post  we shared our plans to support bigger models on multiple GPUs, as Llama 3.1-8B only required one. Since then, we added support for newer models and GPUs, and continued to refine the engine.\n\nMeta announced the Llama 4 models in April 2025 and Llama 4 Scout was added to Workers AI the next day. Workers AI serves Llama 4 Scout on four H100 GPUs. We also implemented that model in Infire. It was the first model Infire supported that required multiple GPUs: we had to distribute the weights and computation, coordinating data transfers and execution across the GPUs. However, the Workers AI deployment did not use Infire. Because Llama 4 was already becoming outdated, we decided to focus our engineering efforts on supporting newer models in Infire instead.\n\nAnnounced in early 2026 , Kimi K2.5 brought visual reasoning, stronger coding capabilities, and an Agent Swarm mode for parallel workflows. Supporting Kimi K2.5 in Infire required more than just loading a new set of weights. Kimi K2.5’s architecture differs from Llama 4 Scout in some important ways. Both models are mixtures of experts (MoE), but Llama 4 selects one routed expert per token while Kimi picks several and combines them. Kimi K2.5 uses Multi-head Latent Attention (MLA) as its attention mechanism; instead of caching full key and value vectors for each KV head (like Llama 4 Scout does), it caches a compact latent KV vector and positional key for each token.\n\nAfter implementing Kimi K2.5 in Infire, getting Kimi K2.7 Code  running was mostly a matter of loading its weights because both models use a compatible inference architecture. The harder work was making the models fast. We guided AI agents as they tuned GPU kernels, alternating between code changes and benchmark runs. For prefill, we improved pipeline parallelism by interleaving requests so different GPU stages could work concurrently.\n\nThe Workers AI team uses a standard set of internal benchmarks to compare deployment setups, configurations, and hardware to determine which combination performs best for a workload. We ran those benchmarks against Kimi K2.7 Code on machines with 8x H200 GPUs each in an isolated environment similar to the production setup. Focusing on higher concurrency levels, Infire achieved up to ~44% faster prefill and ~14% faster decode than SGLang 0.5.18:\n\nPrefill TPS vs concurrency:\n\nDecode TPS vs concurrency:\n\nSince Infire achieves faster prefill, the time to first token is lower:\n\nPrefill decode (PD) disaggregation\n\nDisaggregated prefill/decode is an inference architecture that physically separates the two phases of running LLMs, namely prefill and decode. As we explained earlier this year , prefill is usually compute-bound, while decode is usually limited by memory bandwidth. When they share GPUs, prefill work can delay decoding, leaving some GPU power unused. Splitting them onto separate inference servers lets each be tuned for its role, scaled independently for input-heavy or output-heavy traffic, and even run on different hardware. After Workers AI shifted production traffic to disaggregated serving, p90 time per token fell by roughly 3x. Workers AI also serves Kimi K2.7 Code using this architecture, which is why we added disaggregated prefill/decode to Infire.\n\nInfire’s disaggregated setup is split into three independent servers: a router (infire-server-router), a prefill server (infire-server with --execution-mode=prefill), and a decode server.\n\nBoth the prefill and the decode servers run on dedicated machines with 8x H200 GPUs each, with different topologies: TP4 / PP2 and TP8 / PP1 respectively. The router can run on any node. Prefill and decode need remote direct memory access (RDMA)-capable network interfaces. Make sure to keep the prefill/decode servers on a private network; Infire’s disaggregation has no application-layer authentication.\n\nThe router accepts OpenAI-compatible completion requests over HTTP and coordinates the disaggregated transaction. For each request, it generates a request ID and supplies a sampling seed unless the client provides one. It then forwards the request to both the prefill and decode servers.\n\nThe prefill server tokenizes and processes the prompt, filling the KV cache, and samples the first output token, y₀. Once the KV cache is ready and the decode server has provided the destination information, prefill transfers the cache over RDMA. It’s the green area on the sequence diagram above.\n\nAt startup, Infire preallocates GPU memory for KV cache pages and registers it for RDMA.\n\nWhile the prefill server prepares the KV cache, the decode server independently tokenizes the same input to determine how many cache pages the prompt needs and sends the prefill server the destination information for the KV cache transfer:\n\nPUT /prefills/<request-id>/destination HTTP/1.1\nHost: <prefill-server>\nContent-Type: application/json\n\n{\n\"version\": 1,\n\"destination\": {\n\"prompt_token_count\": 2,\n\"prefill_token_count\": 2,\n\"prompt_token_digest\": \"sha256:34fb5c825de7ca4aea6e712f19d439c1da0c92c37b423936c5f618545ca4fa1f\",\n\"layout\": {\n\"protocol_version\": 1,\n\"layout_version\": 1,\n\"architecture\": \"kimi_k2\",\n\"cache_dtype\": \"fp8_e4m3\",\n\"tokens_per_page\": 64,\n\"layer_count\": 61,\n\"row_width\": 576,\n\"row_bytes\": 576,\n\"page_bytes\": 2248704,\n\"tensor_parallel_size\": 8,\n\"pipeline_parallel_size\": 1\n},\n\"mooncake\": {\n\"endpoint\": \"192.0.2.2:15123\",\n\"ranks\": [\n{\"rank\": 0, \"pages\": [{\"logical_page\": 0, \"physical_page\": 42, \"address\": \"0x1000000000\", \"valid_tokens\": 2}]},\n{\"rank\": 1, \"pages\": [{\"logical_page\": 0, \"physical_page\": 42, \"address\": \"0x2000000000\", \"valid_tokens\": 2}]},\n{\"rank\": 2, \"pages\": [{\"logical_page\": 0, \"physical_page\": 42, \"address\": \"0x3000000000\", \"valid_tokens\": 2}]},\n…\n]\n}\n}\n}\n\nThe prefill server responds to that request with a transfer receipt containing the first generated token’s ID (`first_token`, or `y₀`):\n\nHTTP/1.1 200 OK\nContent-Type: application/json\n\n{\n\"version\": 1,\n\"request_id\": \"<request-id>\",\n\"transferred_tokens\": 2,\n\"transferred_bytes\": 17989632,\n\"first_token\"…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "kicker": "Agent platform",
+      "headline": "AWS previews Claude Managed Agents on Bedrock",
+      "blurb": "Anthropic's managed agent loop now runs as an AWS service, executing tools in user-controlled environments under account IAM roles.",
+      "item": {
+        "key": "aws.amazon.com/blogs/machine-learning/introducing-claude-managed-agents-for-amazon-bedrock-preview",
+        "source": "AWS Machine Learning",
+        "tags": [
+          "infra"
+        ],
+        "title": "Introducing Claude Managed Agents for Amazon Bedrock (preview)",
+        "url": "https://aws.amazon.com/blogs/machine-learning/introducing-claude-managed-agents-for-amazon-bedrock-preview/",
+        "discussion_url": null,
+        "published": "2026-12-11T16:12:47Z",
+        "summary": "Claude Managed Agents for Amazon Bedrock is now in preview. Anthropic's managed agent loop runs as an AWS service: model calls run under an IAM role in your account, tools run in an environment you control, and private systems are reached through AgentCore Gateway. We explain how it works and walk through building your first agent.",
+        "content": "On December 1st we announced the preview of Claude Managed Agents for Amazon Bedrock . Amazon Bedrock customers can now build and run long-running autonomous agents, with AWS operating the service and processing the data.\n\nTeams that build agents write and run the agent loop, sandboxing infrastructure, and the session state management around them. Claude Managed Agents for Amazon Bedrock provides that loop and infrastructure as a managed service on AWS, with tools running in an environment you control, and with the AWS controls and services you already use.\n\nIn this post, we explain what an agent is, show how Claude Managed Agents for Amazon Bedrock works and walk through setting up your first agent.\n\nWhat an agent is\n\nA single model call answers a single message. An agent works through a task in steps, using tools such as running a command, reading a file, or calling an API. The model keeps no memory between calls, so each call sends the whole conversation so far: the task, every tool request, and every tool result. The cycle the agent repeats until the task is done is called the agent loop, shown in Figure 1.\n\nFigure 1: The agent loop\n\nYour application sends the Claude model a task.\n\nThe model decides the next step and asks for a tool.\n\nThe tool runs and returns its result to the model. Steps 2 and 3 repeat as many times as the task needs.\n\nThe model returns the answer to your application.\n\nWhy build agents on managed infrastructure\n\nRunning the agent loop yourself means writing code to call the model, executing the tools it asks for in a safe environment, keeping the conversation between steps, and streaming progress back to the user. Every team building an agent writes much of this same code, none of it specific to what the agent does for the business, and it needs upkeep as models and tool needs change. A prototype often works fine. Running it reliably in production is where this work grows.\n\nAnthropic built Claude Managed Agents to take over this layer, and tunes it for Claude. Now, with Claude Managed Agents for Amazon Bedrock, AWS operates the service and processes the data. The service runs the loop and keeps each session’s state, so your code sends messages and reads the agent’s progress. You can steer or interrupt an agent while it runs, and prompt caching is built in. The agent runs inside your AWS account’s controls: Tools run in an environment you control. AWS operates the agent loop and stores session history and memory until you delete them. AWS Identity and Access Management (IAM) decides who can use them. Tool runners can connect through AWS PrivateLink , and model usage is billed through your AWS account. What’s left for your team is what the agent should do, which tools it gets, and what good looks like.\n\nHow Claude Managed Agents for Amazon Bedrock works\n\nClaude Managed Agents for Amazon Bedrock runs in two places, which match the two zones in Figure 2. A managed service on AWS runs the agent loop, calls the Claude model, and keeps each conversation. Your side, which is your AWS account or a machine you run, holds your application and the tool runner that runs the agent’s tools. Your application calls the service through an API that follows the Claude API , and signs its requests with your AWS credentials instead of an API key.\n\nYou work with four building blocks:\n\nAgent –  The definition of the agent: the Claude model, its instructions (the system prompt), and the tools it can use. You create an agent once, and configuration changes create new versions.\n\nEnvironment –  Where the agent’s tools run. This is your Amazon Bedrock AgentCore runtime , or your own compute if you run the tool runner yourself. You name it when you start a session.\n\nSession –  One conversation with one agent. A session keeps its history across messages, so you can ask follow-up questions. You start a session for each task.\n\nEvents –  The messages between you and a session. You send a message as an event, and the session reports its progress as events, such as each tool call and the agent’s replies. You can stream events as they happen or list them afterward.\n\nTwo more parts do the work for each session:\n\nTool runner –  The process in the environment that runs the agent’s tools, such as shell commands and file edits. You open no network ports for it. On Amazon Bedrock AgentCore runtime, the service starts the container, and the tool runner then connects out to the service and receives tool calls over that connection, as it does on compute you run.\n\nAgent role –  An IAM role in your account that you give the agent. Sessions run as this role by default: the service uses it to call the Claude model on Amazon Bedrock and to start the tool runner. The role must carry the tag ManagedAgentsExecutionRole with the value enabled . You set it when you create the agent and can change it when you edit the agent. A session can name a different role with the same tag if the caller has iam:PassRole on it. A session’s role can’t be changed after the session is created.\n\nAgents can also use tools and skills, call other agents, and keep a memory store across sessions. The following sections cover each, followed by security, data control, and observability.\n\nFigure 2: Architecture of Claude Managed Agents for Amazon Bedrock\n\nYour application sends a message to a session.\n\nThe service calls the Claude model on Amazon Bedrock using the agent’s role.\n\nThe model decides the next step and, when it needs a tool, returns a tool call.\n\nThe service sends the tool call to the tool runner.\n\nThe tool runner runs the tool in your environment and returns the result. Steps 2–5 repeat until the task is done.\n\nThe service streams the agent’s progress and final answer back to your application.\n\nChoosing where the tool runner lives\n\nYou choose where the tool runner runs when you start a session. In both options, every command runs as the tool runner’s user, and the tool runner does not restrict what a command can do. Give it only the files, network access, and credentials the agent’s task needs.\n\nAmazon Bedrock AgentCore runtime\n\nThe service runs the tool runner for you. When a session gets its first message, the service uses the session’s role to start a fresh container on your Amazon Bedrock AgentCore runtime. The service then sends the session’s tool calls to the tool runner inside the container through AgentCore runtime. Each session gets its own container in your AWS account, so sessions stay isolated and you run no servers. Commands in the container can use the runtime’s AWS Identity and Access Management (IAM) role, network, and storage.\n\nFigure 3: Tool runner on Amazon Bedrock AgentCore runtime\n\nCompute you run\n\nYou can also run the tool runner yourself, on any compute that can run its container image or binary, such as Amazon Elastic Compute Cloud (Amazon EC2) , Amazon Elastic Container Service (Amazon ECS) , Amazon Elastic Kubernetes Service (Amazon EKS) , AWS Lambda MicroVMs , or your laptop.\n\nYour application requests an activation for the session and starts the tool runner with it. The tool runner then connects out to the service, signed with an AWS IAM role whose only permission is bedrock:CreateAnthropicSessionConnection , so it can connect to the session and nothing else. You start one tool runner for each session, before you send the first message. Choose this option when the agent needs files or tools that exist only on that machine or environment, and keep anything the task doesn’t need out of its reach.\n\nFigure 4: Tool runner on compute you run\n\nWhat agents can use\n\nAn agent does its work through tools. Claude Managed Agents for Amazon Bedrock supports three kinds of tools: built-in tools, custom tools, and Model Context Protocol (MCP) tools. They differ in who runs them. For built-in and MCP tools, you choose each tool’s access control. Auto, the default, has a Claude model check calls before they run. You can also choose Always ask , Always allow , or Always deny .\n\nTool…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    }
+  ],
+  "sources": [
+    {
+      "name": "Hacker News (AI)",
+      "ok": true,
+      "fetched": 50,
+      "kept": 25,
+      "error": ""
+    },
+    {
+      "name": "Hacker News front page",
+      "ok": true,
+      "fetched": 30,
+      "kept": 27,
+      "error": ""
+    },
+    {
+      "name": "Lobsters (AI)",
+      "ok": true,
+      "fetched": 25,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "HF Daily Papers",
+      "ok": true,
+      "fetched": 34,
+      "kept": 20,
+      "error": ""
+    },
+    {
+      "name": "HF Trending Models",
+      "ok": true,
+      "fetched": 20,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "Hugging Face Blog",
+      "ok": true,
+      "fetched": 937,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "OpenAI News",
+      "ok": true,
+      "fetched": 1459,
+      "kept": 9,
+      "error": ""
+    },
+    {
+      "name": "Google DeepMind",
+      "ok": true,
+      "fetched": 100,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "Google AI Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 5,
+      "error": ""
+    },
+    {
+      "name": "Google Gemini Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 5,
+      "error": ""
+    },
+    {
+      "name": "Google Research",
+      "ok": true,
+      "fetched": 100,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Anthropic News",
+      "ok": true,
+      "fetched": 293,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Anthropic Research",
+      "ok": true,
+      "fetched": 211,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Meta AI",
+      "ok": true,
+      "fetched": 88,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Mistral AI",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Microsoft Research",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "NVIDIA Developer",
+      "ok": true,
+      "fetched": 100,
+      "kept": 4,
+      "error": ""
+    },
+    {
+      "name": "AWS Machine Learning",
+      "ok": true,
+      "fetched": 20,
+      "kept": 8,
+      "error": ""
+    },
+    {
+      "name": "Cloudflare AI",
+      "ok": true,
+      "fetched": 20,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "PyTorch",
+      "ok": true,
+      "fetched": 10,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "vLLM releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "llama.cpp releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Ollama releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Transformers releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Triton releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "LangChain releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "BAIR Blog",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Simon Willison",
+      "ok": true,
+      "fetched": 30,
+      "kept": 9,
+      "error": ""
+    },
+    {
+      "name": "Lilian Weng",
+      "ok": true,
+      "fetched": 53,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Sebastian Raschka",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Eugene Yan",
+      "ok": true,
+      "fetched": 215,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Chip Huyen",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Ars Technica",
+      "ok": true,
+      "fetched": 20,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "The Verge (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "MIT Technology Review (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 3,
+      "error": ""
+    }
+  ],
+  "stats": {
+    "window_start": "2026-12-09T08:38:05.154022Z",
+    "candidates": 161,
+    "triaged": 80,
+    "enriched": 5,
+    "headline_candidates": 162,
+    "model": "gemini/gemini-3.8-flash",
+    "served_by": [
+      "gemini-3.8-flash (key 1)",
+      "gemini-3.5-flash (key 1)",
+      "gemini-3.5-flash (key 1)",
+      "gemini-3.8-flash (key 1)",
+      "gemini-3.8-flash (key 1)",
+      "gemini-3.5-flash (key 1)"
+    ],
+    "seconds": 304.7,
+    "usage": {
+      "calls": 6,
+      "input_tokens": 47524,
+      "output_tokens": 23956,
+      "cost_usd": 0.209608
+    }
+  }
+}
