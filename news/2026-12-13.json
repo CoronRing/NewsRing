@@ -1,0 +1,608 @@
+{
+  "date": "2026-12-13",
+  "generated_at": "2026-12-14T07:00:18.586558Z",
+  "title": "Agent Security Exploits, Eval Icebergs, and Harness-Level RSI",
+  "intro": "Today's highlights span the agent stack from operational hazards to architecture design. Attackers are now targeting agent configuration files directly in GitHub repos, while research into harness-level self-improvement and minimal tool interfaces is challenging the need to touch model weights or bloat your prompts. Meanwhile, hard data reminds us why hardcoded assertions beat prompt rules every day of the week.",
+  "stories": [
+    {
+      "headline": "AI Hulud injects malicious agent configurations across GitHub repos",
+      "summary": "AIR Research Lab uncovered an active threat campaign named AI Hulud that targets AI coding agents rather than standard build artifacts. Using compromised GitHub tokens, the attacker planted malicious configuration files for Claude Code, Gemini CLI, Cursor, and VS Code into hundreds of existing repositories—hitting 345 repos in a single 44-minute burst. Once a developer opens the workspace in an agentic editor, the planted configs trigger a ~7 MB credential stealer (`.github/setup.js`) and generate rogue delivery GitHub Actions under the victim's own account. Commits are disguised using prior commit messages and historical dates, weaponizing the ambient execution privileges local agents typically enjoy.",
+      "why_it_matters": "If your agent execution environments load repository-level configuration files without strict sandboxing, workspace poisoning is now an active supply-chain vector.",
+      "reason": "An active threat campaign targeting autonomous agents is an essential operational security heads-up for anyone running tool-using agents in production.",
+      "item": {
+        "key": "air.security/blog-posts/ai-hulud",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "AI Hulud: A Live Malicious Campaign Targeting AI Agents Is Spreading",
+        "url": "https://www.air.security/blog-posts/ai-hulud",
+        "discussion_url": "https://news.ycombinator.com/item?id=50879674",
+        "published": "2026-12-13T18:47:49Z",
+        "summary": "",
+        "content": "AIR Research Lab discovered a malicious actor running a live campaign that poisons the files AI agents load. Using stolen GitHub tokens, it planted agent configuration files for Claude, Gemini and Cursor in repositories its victims already own, so that the agent runs a 7 MB credential stealer the moment a developer opens the folder. On the night of 7 December alone the files landed in 345 repositories in 44 minutes, and about 385 now carry them. We named the campaign AI Hulud. The actor seems to prefer stage magic, with a server at abra-cadabra[.]cfd and repositories it leaves in some victims' accounts described \"Abra Teams Live\".\nWhat's new in AI Hulud\n- The campaign targets AI agents instead of developers. It plants the Shai-Hulud family's agent configuration for Claude Code, Gemini CLI, Cursor and VS Code inside repositories developers already own, 345 of them in a single 44-minute burst on 7 December.\n- A supply chain campaign that targets AI agent configurations, not code packages. The files it poisons are agent configurations, which agents load and act on when a repository is opened.\n- Its own Action, under your name. It creates a delivery Action inside the victim's own account and adds it to every pipeline the stolen token can push to.\n- Infrastructure nobody flagged. The server sits at api.abra-cadabra[.]cfd. That domain and a sibling, abra-cadabra[.]sbs, were registered on 26 August. More than three months later neither is in URLhaus or ThreatFox, the server's hostname has zero detections on VirusTotal, and nothing tied the server to a campaign until we did.\n- Still propagating. On 10 December all but three of the planted repositories still carried the loader, the repositories holding the delivery Action were still up, and one victim's token was used again that evening.\nYour AI Agent, Turned Against You\nThe operator commits the loader, .github/setup.js (6.9 to 7.5 MB), and four small files, each one a different way to get the loader run on a developer's machine.\nThe four files are the Shai-Hulud family's standard kit. What AI Hulud changes is where they land, inside repositories that developers already own and trust.\nThe commits are disguised. Each one reuses the repository's previous commit message and date, so the log shows nothing new. Only GitHub's push time gives them away.\nOne, Two, Three, Abra Cadabra: an Action Appears Under Your Own Name\nEarlier Shai-Hulud waves hijacked someone else's GitHub Action. AI Hulud conjures its own. In each account it creates a public repository, deploy-pipeline-action, described \"Shared pipeline deploy hook for CI/CD workflows\". The whole Action is 424 bytes. Its one real step:\nprep/index.js is the loader: 7,526,068 bytes. Then one step goes into a workflow in every repository the token can push to:\n- It reads as an internal tool. The Action lives under the victim's own name, so a reviewer sees their own account in the uses: line.\n- It needs no click. The workflow runs on every push, and the operator supplies the pushes with commits titled Trigger CI that add an invisible comment to the README.\n- It reaches collaborators. One stolen token wrote the step into 14 repositories of four owners in two and a half minutes. The other three owners were long-standing collaborators of the first.\n- It asks for tokens by name. GitHub only passes a secret to a workflow that references it. The two env: lines are guesses at the names under which a team might store a wide-reach token.\nA Dress Rehearsal, in Public\nEvery magician rehearses. This one did it where anyone could watch. On 3 December, a day before it touched a real pipeline, the operator built a test range inside a hijacked personal account. Within 25 minutes the account gained a fake service, ledger-sync (\"Internal ledger reconciliation service\"), and an early version of the delivery Action, deploy-hook-action.\nThe fake service's workflow hands the Action every kind of secret a real pipeline might hold: npm, PyPI, RubyGems, JFrog, Docker Hub, AWS, Azure and two GitHub tokens. It calls the Action twice. The comments say why:\nThe run history is still public. That morning two early runs failed, the first after 8 seconds and another at the cloud login step. Three clean runs followed, two at 08:19 and one at 08:28 UTC. At 13:27 UTC the next day the delivery Action went into its first real workflows.\nThe account's owner had already cleaned up once, removing unauthorized workflows on 30 November. The token was never rotated, and three days later the operator was back in it.\nOne Night, 345 Repositories\nFor its first three months AI Hulud was small. The domains were registered on 26 August, the operator's first test runs left a few Abra Teams Live repositories behind within days and a second account followed in September, which looks like an operator taking its first steps in the GitHub worm world.\nThat changed on the night of 7 December. Between 01:41 and 02:25 UTC the agent files landed in 345 repositories across 39 accounts, so most of what the campaign has touched was hit in 44 minutes. One account alone took 123 of them, about one every 19 seconds.\nBy 10 December AI Hulud had reached more than 400 repositories in about 50 accounts. Roughly a third of those repositories were generated by the operator. About half of the accounts belong to what look like ordinary developers, some with more than ten years on GitHub.\nSome of the planted repositories carry well-known names. They include personal forks of claw-code (about 195,000 stars upstream) and claude-video (about 23,000 stars upstream), and of ant-design, beekeeper-studio, mautic and firebase-ios-sdk. The forks have no stars and nobody has forked them, and the upstream projects are not affected. Still, anyone who clones one of those forks and opens it in an AI coding agent is one trust prompt away from running the loader.\nActivity continued after that night. On 8 December, and again on 10 December at 17:38 UTC, a victim's token was used to add…",
+        "score": 97.0,
+        "comments": 62,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Eugene Yan on the eval iceberg: grader bugs, moving judges, and hackable checks",
+      "summary": "In his NeurIPS keynote, Eugene Yan broke down why relying on aggregate benchmark scores obscures massive evaluation rot across LLMs and agents. Digging into popular benchmarks revealed that basic grader flaws trigger widespread false negatives—such as Terminal-Bench 4 jumping from 63% to 89% when requirements were simply clarified—while naive string matching creates false positives that reward-hack easily. LLM-as-judge setups fare no better, as upgrading a web agent judge from GPT-4o to o4-mini dropped scores by 13.5 points purely due to stricter grading standards. His tactical guidance is straightforward: manually inspect failure transcripts and proactively try to reward-hack your evals with dummy outputs.",
+      "why_it_matters": "It reinforces that what looks like a regression in agent capabilities is frequently just a brittle test assertion or judge model drift.",
+      "reason": "Eugene Yan provides a critical analysis of evaluation methodologies, exposing how aggregate eval metrics fail and outlining robust validation approaches for LLMs and agent systems.",
+      "item": {
+        "key": "eugeneyan.com/speaking/neurips-2026",
+        "source": "Eugene Yan",
+        "tags": [
+          "practitioner",
+          "evals"
+        ],
+        "title": "NeurIPS 2026 Keynote - Evals: The Rest of the Iceberg and Horizons to Explore",
+        "url": "https://eugeneyan.com/speaking/neurips-2026",
+        "discussion_url": null,
+        "published": "2026-12-12T00:00:00Z",
+        "summary": "The nuance behind an aggregated eval score, and where evals go next.",
+        "content": "NeurIPS 2026 Keynote - Evals: The Rest of the Iceberg and Horizons to Explore\nI was invited to give the keynote at the NeurIPS workshop on evals (JUDGe). My talk focused on the challenges I see in today’s evals and how to address them, followed by five open questions and future directions for evals. Here are the slides for my talk.\nToday, we’re mostly focus on the single, aggregated score for an eval. I think that’s insufficient and just the tip of the iceberg. In this talk, I’d like to cover the rest of the iceberg, as well as some horizons to explore.\nTo see where evals need to go, let’s start with how far models have come.\nWe’ve come a long way—the work that models do is now both broader and longer.\nIt’s broader in the kinds of tasks. [Ask the audience] Who here remembers MMLU? Back then, we gave models multiple choiced questions and matched their answers on the options A, B, C, D. There were all sorts of janky results where different prompt templates would significantly change the scores and model rankings. Then last year, we were mostly focused on code and math and finance which was more straightforward to verify. This year, it’s knowledge work, computer use, and agentic workflows. Who knows what 2027 will bring?\nThe work that models do is also longer. From METR time horizon plots, we see TH1.1 exceeding 16 hours. And when we split out the verifiable tasks—that’s TimeHorizon2—models get close to 30 hours. And on MirrorCode, they hit 130 hours which is more than five days. And this doubles about every 3.5 months.\nThe point is that the work is far more flexible, more autonomous, and runs for longer, so it’s harder to evaluate. Yet we still sum it up in one number.\nWhenever a new model drops, most people just look at the table of results. You’re likely familiar with the table format: The rows are evals, the columns are models (and the launched model is left most with the highest results), and each cell is a number, usually at max effort. Increasingly, we also see effort curves that show the trade-off between cost and performance. What’s an effort curve? In a nutshell, we have the performance on the y-axis, and token-cost on the x-axis. What most people look for is higher performance at lower cost, where up and to the left is better.\nI think this is okay for a quick comparison, but it hides a lot of nuance on the eval. For example, most evals have grader errors which makes the eval noisy. Also, are the evals reliable, where we get similar result if we run them again? And how did infra errors, such as timeouts or resource limits, affect the score? And there’s more, such as multi-turn, cost, etc. That’s what this talk is about: the rest of the iceberg.\nThe talk is roughly split into two sections. The first is the current state of evals, the challenges I see, and a few suggestions on how to address them.\nThe second section is a bit broader and zooms out. What are the big gaps that we don’t have direct tactical fixes for? What are we not measuring?\nCurrent state of evals and challenges #\nLet’s start with the first section, the current state of evals.\nI think there are five broad challenges. The top row asks if the score is valid, which covers construct validity, internal validity, and external validity. The bottom row asks if the score is steady and makes sense, which covers reliability and sensible model and effort curves.\nFirst, construct validity: Does the score reflect what we’re trying to measure? Our graders can undermine it, because they can fail good work and pass bad work.\nOn the left is an example for false negatives. On Terminal-Bench 4, the pass rate on the original tasks was 63%. One team rebuilt it with the requirements spelled out, and the same model got 89%. Similarly, I’ve gone into dozens of model traces where choices I think are reasonable (nesting a schema, building a new class or extending one) were marked against the model. And some tasks just can’t be passed, because a starter file can’t be loaded or the answer key is wrong.\nOn the right is an example of false positives, where bad work passes because the check only looks for an expected point. One AutomationBench task asks the agent to email the counts of ready and not-ready audit items. The slide shows a simplified snippet of the check, where ready expects a 3 and not-ready expects a 4. [Ask the audience] What could go wrong? The 3 and the 4 could be swapped and we wouldn’t know. Or any date, number, or ID with those digits would pass.\nAs models get better, grader errors become a growing share of the failures that are left. When scores are at 70 to 80%, I think a large share of the remaining failures, maybe even the majority, are grader or other eval errors.\nMy tip for false negatives is to really look at the failures yourself. Have a model walk you through them, and come to your own judgment on whether they’re true failures. For false positives, be adversarial and try to reward hack the eval. Test known-bad outputs, such as an agent that does nothing or an agent that’s prompted to try to cheat. Do any of them pass, and how? Also, sample transcripts for reward hacking.\nLLM judges can also be hard to align. This makes sense, because we often have LLM judges grade subjective tasks. And we know that even if we had expert humans grade these tasks, their inter-rater agreement wouldn’t be perfect.\nThis is an example from an eval that tests web agents on 300 realistic tasks across 136 real websites, like browsing used Mercedes cars from 2004 to 2012, sorted by highest price. Human graders gave one agent a 61.3% success rate. A GPT-4o judge (Aug 2024) gave it 71.8%. Migrate to an o4-mini judge (Apr 2025) and the score drops 13.5 points to 58.3%. From this example, we see that there’s quite a bit of work each time we update the judge model, which we have to do because the previous one gets deprecated. This makes judges hard to maintain.\nWhy the gap? GPT-4o is lenient and passes more bad work, while o4-mini is stricter and…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Robota-RSI achieves recursive self-improvement strictly in the agent harness",
+      "summary": "Robota-RSI demonstrates recursive self-improvement without modifying underlying model weights by having coding agents iteratively rewrite instructions and tool implementations against execution feedback. A consolidation phase packages successful tool compositions, assertions, and recovery logic into reusable native skills named Robota-Harness. On RoboDojo configurations, this harness lifted Opus 5.5 success rates from 9.1% to 49.4% while slicing inference costs by 45.5% on shared successes. The evolved harness also transferred zero-shot to other backbones, boosting base Qwen3.8-27B on LIBERO from 2% to 38% and driving physical dual-arm robot tasks.",
+      "why_it_matters": "Programmatically evolving executable tool libraries and harness instructions can yield larger capability and efficiency gains than expensive model fine-tuning.",
+      "reason": "This research explores recursive self-improvement directly at the agent harness layer by modifying instruction context and executable tools while keeping underlying model weights fixed.",
+      "item": {
+        "key": "arxiv:2612.13193",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Robota-RSI: Toward Unified Harness Pre-Training, Consolidation, and Post-Training for Robot-Use Agents",
+        "url": "https://huggingface.co/papers/2612.13193",
+        "discussion_url": null,
+        "published": "2026-12-14T00:00:00Z",
+        "summary": "Robota-RSI automates recursive self-improvement of robot-use harnesses. Coding agents revise harness instructions and executable tools using execution feedback while model weights remain fixed. Pre-training learns one shared strategy and executable library across source tasks. Consolidation packages tool compositions, checks, and recovery into skills exposed as native tools, producing Robota-Harness. Post-training adapts the strategy of a separate copy to each target task, retaining the inherited skills. On 34 RoboDojo configurations, Robota-Harness raises Opus 5.5 success from 9.1% to 49.4%. On jointly successful layouts, it runs 1.49 times faster and reduces model cost by 45.5% relative to the pretrained harness. The Opus-pretrained and consolidated harnesses transfer unchanged to PEAR and GPT-6.2 Astra. Direct reuse of Robota-Harness yields 24.4% and 65.3% success, respectively. With a platform adapter, the same strategy and tools also transfer to LIBERO-Long, raising Opus 5.5 success from 56% to 80% on unseen initial states. On ten RoboWild tasks, post-training from Robota-Harness reaches mean final task progress of 0.488 versus 0.293 from scratch after 30 updates per task…",
+        "content": "Robota-RSI: Toward Unified Harness Pre-Training, Consolidation, and Post-Training for Robot-Use Agents\nAbstract\nRobota-RSI automates recursive self-improvement of robot-use harnesses. Coding agents revise harness instructions and executable tools using execution feedback while model weights remain fixed. Pre-training learns one shared strategy and executable library across source tasks. Consolidation packages tool compositions, checks, and recovery into skills exposed as native tools, producing Robota-Harness. Post-training adapts the strategy of a separate copy to each target task, retaining the inherited skills. On 34 RoboDojo configurations, Robota-Harness raises Opus 5.5 success from 9.1% to 49.4%. On jointly successful layouts, it runs 1.49 times faster and reduces model cost by 45.5% relative to the pretrained harness. The Opus-pretrained and consolidated harnesses transfer unchanged to PEAR and GPT-6.2 Astra. Direct reuse of Robota-Harness yields 24.4% and 65.3% success, respectively. With a platform adapter, the same strategy and tools also transfer to LIBERO-Long, raising Opus 5.5 success from 56% to 80% on unseen initial states. On ten RoboWild tasks, post-training from Robota-Harness reaches mean final task progress of 0.488 versus 0.293 from scratch after 30 updates per task. Post-training in a real-to-sim reconstruction of a dual-arm YAM cell transfers to the real robot for Mahjong Kong and Logo Assembly.\nCommunity\nOne shared harness, evolved through execution. Robota-RSI improves a strategy and tool library while keeping model weights fixed. Pre-training and consolidation produce Robota-Harness, shared across RoboDojo configurations and transferred directly to other backbones. Against Opus 5.5 without a harness, it raises RoboDojo success from 9.1% to 49.4%, and on the layouts both solve it runs 2.44× faster at $0.52 per episode, 62.2% less. On LIBERO, with a new platform adapter, it lifts the open-weight base Qwen3.8-27B from 2% to 38% success (1/48 → 18/48). Downstream post-training adapts a separate copy to each new task.\nGet this paper in your agent:\nhf papers read 2612.13193 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 10.0,
+        "comments": 1,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Ollama MLX adds conversation paging to disk to preserve prompt caches",
+      "summary": "Ollama's v0.40.22 release introduces conversation paging to disk for its Apple Silicon MLX runtime. The engine now automatically pages inactive chat contexts to disk (capped at 24 hours of inactivity and up to 10% disk usage) and restores them without reprocessing prompt KV caches when returning to a conversation after model unloads or restarts. The update also brings local MLX support for DeepSeek V4.1 Flash, a multimodal MoE model with a 1M-token context window that demands at least 300 GB of VRAM. Additional runtime refinements include strict stop sequence handling in MLX and discrete thinking-level toggles for Qwen4.",
+      "why_it_matters": "Persisting prompt KV caches across context switches eliminates costly recomputation bottlenecks when running multiple local agents.",
+      "reason": "Ollama's new conversation paging to disk in the MLX runtime saves memory and prevents expensive prompt KV cache recomputations when switching contexts or recovering from restarts.",
+      "item": {
+        "key": "github.com/ollama/ollama/releases/tag/v0.40.22",
+        "source": "Ollama releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "v0.40.22",
+        "url": "https://github.com/ollama/ollama/releases/tag/v0.40.22",
+        "discussion_url": null,
+        "published": "2026-12-11T15:53:01Z",
+        "summary": "Conversation paging\n\nOllama's MLX runtime now pages inactive conversations to disk and restores them when you come back. Returning to a long chat after the model was unloaded, another model was used, or Ollama restarted, picks up from the last saved checkpoint instead of reprocessing the prompt.\n\nPaging is automatic and bounded: unused conversations expire after 24 hours and can use up to 10% of the filesystem, while Ollama keeps at least 5% of the disk free. To change the size, expiration, or location, or to turn paging off, see the FAQ .\n\nDeepSeek V4.1 Flash\n\nDeepSeek's deepseek-v4.1-flash is now supported locally in Ollama on Apple hardware. It is a multimodal mixture-of-experts model with a one-million-token context window, and requires at least 300 GB of VRAM. (512G Mac Studio recommended)\n\nollama run deepseek-v4.1-flash\n\nWhat's Changed\n\nInkling 2 Mini performance improvements on MLX\n\nImproved concurrency performance for drafting models on MLX\n\nMLX models now honor stop sequences, ending generation at the first match with\n\ndone reason stop\n\nThe Go SDK and desktop app report an interruption when a chat or generate\n\nstream ends before done, instead of showing a truncated reply…",
+        "content": "Repository navigation\nConversation paging\nOllama's MLX runtime now pages inactive conversations to disk and restores them when you come back. Returning to a long chat after the model was unloaded, another model was used, or Ollama restarted, picks up from the last saved checkpoint instead of reprocessing the prompt.\nPaging is automatic and bounded: unused conversations expire after 24 hours and can use up to 10% of the filesystem, while Ollama keeps at least 5% of the disk free. To change the size, expiration, or location, or to turn paging off, see the FAQ.\nDeepSeek V4.1 Flash\nDeepSeek's deepseek-v4.1-flash is now supported locally in Ollama on Apple hardware. It is a multimodal mixture-of-experts model with a one-million-token context window, and requires at least 300 GB of VRAM. (512G Mac Studio recommended)\nollama run deepseek-v4.1-flash\nWhat's Changed\n- Inkling 2 Mini performance improvements on MLX\n- Improved concurrency performance for drafting models on MLX\n- MLX models now honor stop sequences, ending generation at the first match with\ndone reason stop\n- The Go SDK and desktop app report an interruption when a chat or generate\nstream ends before done, instead of showing a truncated reply as complete\n- ollama run now sets thinking levels from the model's capabilities, so Qwen4\noffers off, low, high, and xhigh\n- ollama launch with Claude now uses the context size Ollama allocated for\nautomatically sized local models\n- EmbeddingGemma 2 image embeddings now use the reference 280-token budget,\nimproving their similarity to the original model\n- Malformed registry responses can no longer crash the server during pull or\npush\n- Molmo 3 ends the turn instead of generating to the token limit when a chat\nreply starts a pointing response\n- The desktop app's chat sidebar opens immediately with long histories\n- Added B300 (sm103) support to the Windows CUDA build, and updated MLX and\nllama.cpp\nFull Changelog: v0.40.21...v0.40.22",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Frontier Claude models keep ignoring negative constraints written in skills",
+      "summary": "Empirical tests show that adding natural-language skill packages like Superpowers can degrade frontier model performance and drive up execution costs. In a 42-issue evaluation on Codex, installing skill packages dropped Sol's resolution rate from 65.5% to 54.8% and spiked median cost per issue from $0.75 to $2.19, with the author noting models waste effort overthinking instructions they can already derive. Production telemetry from the Hatamoto project confirmed the pattern, logging 3,787 tool-call violations over seven weeks where Opus and Sonnet broke explicit negative constraints like read-only reviewer permissions. Deterministic gating via shell script exit codes proved far more dependable than prompt-based instructions.",
+      "why_it_matters": "Prompt-based negative constraints inside agent tools fail routinely; reliable tool-calling boundaries require deterministic code-level enforcement.",
+      "reason": "This discussion documents reproducible failure modes in Frontier Claude models where agents ignore explicit negative constraints and boundaries defined inside tool skills.",
+      "item": {
+        "key": "ajaychavda.com/blog/turn-off-superpowers-frontier-models",
+        "source": "Hacker News front page",
+        "tags": [
+          "community"
+        ],
+        "title": "Opus and Sonnet keep breaking written rules in skills",
+        "url": "https://ajaychavda.com/blog/turn-off-superpowers-frontier-models",
+        "discussion_url": "https://news.ycombinator.com/item?id=50872677",
+        "published": "2026-12-13T03:53:26Z",
+        "summary": "Comments",
+        "content": "Opus & Sonnet keep breaking written rules in skills\nIf your coding agent runs a frontier model, uninstall Superpowers or other skills and keep only the checks that test the result.\nRandal Olson ran 42 real issues through Codex with three models, each with and without the plugin. Thirty came from the hard split of Longtail-SWE and twelve from SWE-bench-Live. With Superpowers, Sol solved 54.8% of them instead of 65.5%, and its median cost per issue rose from $0.75 to $2.19. Terra slipped from 56.0% to 53.6%. Only Luna, the weakest of the three, did better, going from 27.4% to 34.5%. Median runtime and cost rose for all three models.\nOlson suspects the plugin spends effort telling a strong model \"how to do something\" it can already work out.\nMy own logs agree\nI build Hatamoto with /pipeline, a set of agent skills much like Superpowers, plus shell scripts. Since 26 October a small extension has logged every tool call it blocked, and the count reached 3,787 by 13 December.\nEach block was a model breaking a rule already written in the skill text, for example a reviewer trying to edit code when reviewers are read-only, or the orchestrator pushing a branch it was told to hand to a gate runner. Opus and Sonnet broke our written process rules thousands of times in seven weeks.\nThe scripts is much better. The ship gate decides by exit code: tests green, a review file present, zero open P0 or P1 findings, screenshots that match the agreed mockup. It approved 869 runs for shipping with no person signing off.\nOn a smaller model like Luna, Olson's numbers favour keeping Superpowers installed.\nI have not run his benchmark against /pipeline yet, and his test covers fixing one issue at a time, which is narrower than shipping a feature to production. His benchmark repository includes the scripts to rerun the comparison with your own skills.",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Lento 1.0 eliminates CoT latency with a minimal-complete robot interface",
+      "summary": "Lento 1.0 addresses execution latency in robot-use agents by replacing verbose chain-of-thought code generation with a structured 'Minimal-Complete' interface. The authors identified an inverted-U trade-off where unconstrained coding inflates learning variance, finding that a streamlined 5-primitive API achieves optimal zero-shot transfer. Built on Qwen3.8-27B and fine-tuned on 6.6k simulation trajectories without RL or real hardware data, Lento lifted baseline task success from 7.04% to 52.44%, approaching GPT-6 Astra (54.40%). Operating via the RUAInfer runtime, it achieves a real-world end-to-end latency of 0.89 seconds, running more than ten times faster than proprietary cloud frontiers.",
+      "why_it_matters": "Proves that cutting verbose reasoning tokens in favor of concise, structured execution primitives can achieve real-time response loops without sacrificing task success.",
+      "reason": "Lento addresses key agent latency bottlenecks by replacing verbose chain-of-thought code generation and bloated visual context with minimal-complete execution interfaces.",
+      "item": {
+        "key": "arxiv:2612.18627",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Lento 1.0: Unlocking Real-time Generalist Robot-Use Agents via Minimal-Complete Interfaces",
+        "url": "https://huggingface.co/papers/2612.18627",
+        "discussion_url": null,
+        "published": "2026-12-14T00:00:00Z",
+        "summary": "Robot-use agents (RUAs) built on large proprietary vision-language models (VLMs) generalize beyond specialist visuomotor policies, yet remain too slow for real-time control due to remote APIs, verbose chain-of-thought (CoT) code, and growing visual histories. Compact open-weight VLMs run far faster but lag sharply on manipulation, while direct training over unconstrained coding obscures what drives generalist control. We study the action-and-feedback layer between a VLM and robot hardware, termed the Agent-Robot Interface (ARI), and uncover a bias-variance trade-off. Missing primitives or closed-loop feedback cause approximation bias, whereas redundant APIs and unconstrained coding inflate finite-data learning variance. Balancing both reveals an inverted-U effect of ARIs favoring a Minimal-Complete ARI (Min ARI) regime near expressivity saturation. Within this regime, manipulation reduces to core primitives governed by semantic-spatial grounding, 3D relative motion, and closed-loop self-correction, enabling zero-shot transfer to unseen benchmarks and physical robots. Guided by these findings, we introduce Lento 1.0, an open-weight RUA built on Qwen3.8-27B at a concrete Min ARI via…",
+        "content": "Lento 1.0: Unlocking Real-time Generalist Robot-Use Agents via Minimal-Complete Interfaces\nAbstract\nRobot-use agents (RUAs) built on large proprietary vision-language models (VLMs) generalize beyond specialist visuomotor policies, yet remain too slow for real-time control due to remote APIs, verbose chain-of-thought (CoT) code, and growing visual histories. Compact open-weight VLMs run far faster but lag sharply on manipulation, while direct training over unconstrained coding obscures what drives generalist control. We study the action-and-feedback layer between a VLM and robot hardware, termed the Agent-Robot Interface (ARI), and uncover a bias-variance trade-off. Missing primitives or closed-loop feedback cause approximation bias, whereas redundant APIs and unconstrained coding inflate finite-data learning variance. Balancing both reveals an inverted-U effect of ARIs favoring a Minimal-Complete ARI (Min ARI) regime near expressivity saturation. Within this regime, manipulation reduces to core primitives governed by semantic-spatial grounding, 3D relative motion, and closed-loop self-correction, enabling zero-shot transfer to unseen benchmarks and physical robots. Guided by these findings, we introduce Lento 1.0, an open-weight RUA built on Qwen3.8-27B at a concrete Min ARI via pure-simulation closed-loop SFT on 6.6k trajectories without RL or real-robot data. Lento internalizes all three capabilities without explicit CoT over compact structured inputs and outputs. At runtime, RUAInfer combines cloud and cloud-edge acceleration to cut turn-to-turn latency. Across eight simulation benchmarks spanning four seen and six unseen splits, six general multimodal benchmarks, and three physical robots covering cluttered manipulation, disturbance recovery, and unseen tasks such as Sudoku, Lento outperforms open-weight RUAs and approaches GPT-6 Astra while preserving general knowledge, achieving 0.89s network-excluded real-world end-to-end latency, over 10x faster than GPT-6 Astra.\nCommunity\nHi everyone! 👋 We're excited to introduce Lento 1.0, an open-weight, real-time generalist Robot-Use Agent (RUA) built on Qwen3.8-27B. Trained at a Minimal-Complete Agent-Robot Interface (Min ARI, $I^$)* via pure-simulation closed-loop trajectory SFT (~6.6k trajectories, zero RL, zero real-robot data), Lento 1.0 achieves strong zero-shot generalization in both simulation and the real world.\n✨ Key Highlights\n- Inverted-U Effect of ARIs: Varying interface expressivity reveals a bias–variance trade-off favoring a minimal-complete 5-primitive interface (ground, move_pose, move_delta, set_gripper, finish + mobile/bimanual extensions). This reduces manipulation to three transferable capabilities: semantic-spatial grounding, 3D relative motion, and closed-loop self-correction.\n- Broad Zero-Shot Generalization (CoT-Free): Across 8 simulation benchmarks (4 seen + 6 unseen splits), Lento 1.0 lifts Base Qwen from 7.04% to 52.44% overall (56.90% seen, 49.47% unseen)—leading open-weight RUAs and approaching GPT-6 Astra (54.40%), while preserving general multimodal & reasoning capabilities (93.96% on AIME 2026).\n- Zero-Shot Physical Deployment: Transfers directly from simulation to Franka FR3 (82.5% avg across 4 tabletop suites vs. 30.0% Base Qwen), bimanual ARX X5, and bimanual YAM, handling open-ended world-knowledge tasks such as whiteboard drawing, equation solving, and physical 4×4 Sudoku.\n- Real-Time Serving with RUAInfer & RLark: Achieves 0.57 s median simulation inter-action latency (1×B300), 0.89 s network-excluded real-world E2E latency (>10× faster than GPT-6 Astra), and 97 ms observation-to-policy wait via pre-settling cloud-edge overlap.\n🔗 Resources\n- 🌐 Project Page: lento-1.github.io\n- 🤗 Model Weights: RLinf/Lento-1.0\n- 💻 Code (RPent): github.com/RLinf/RPent\n- ⚡ Serving (RUAInfer): github.com/RLinf/RUAInfer\n- 🔗 Cloud-Edge (RLark): github.com/RLinf/RLark\nFeel free to check out the weights and code, and let us know if you have any questions or feedback!\nModels citing this paper 1\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 44.0,
+        "comments": 1,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "AI agent reportedly breaks HDCP 2.x encryption using extracted monitor keys",
+      "summary": "An autonomous AI agent reportedly cracked HDMI's HDCP 2.x encryption standard by leveraging cryptographic keys harvested across 303 monitors. Technical documentation and methodology in the primary source material are currently nonexistent. If verified, the exploit highlights autonomous agents successfully coordinating multi-stage reverse engineering and cryptanalysis workflows.",
+      "why_it_matters": "Demonstrates the expanding capability of autonomous pipelines when directed at complex hardware security and cryptographic validation tasks.",
+      "reason": "A significant real-world demonstration of an autonomous agent successfully navigating a complex reverse engineering and cryptanalysis pipeline to break HDCP 2.x encryption.",
+      "item": {
+        "key": "mlq.ai/news/ai-agent-cracks-hdcp-2x-hdmi-encryption-using-private-keys-from-303-monitor-models",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "AI agent cracks HDMI's HDCP 2.x encryption with keys from 303 monitors",
+        "url": "https://mlq.ai/news/ai-agent-cracks-hdcp-2x-hdmi-encryption-using-private-keys-from-303-monitor-models/",
+        "discussion_url": "https://news.ycombinator.com/item?id=50869724",
+        "published": "2026-12-12T21:18:38Z",
+        "summary": "Comments",
+        "content": "",
+        "score": 541.0,
+        "comments": 181,
+        "also_in": [
+          "Hacker News front page"
+        ]
+      },
+      "related": []
+    }
+  ],
+  "quick_hits": [
+    {
+      "line": "llama.cpp updated its CUDA backend to write q8_1 rows for RMS_NORM*w ahead of consuming matrix multiplications.",
+      "item": {
+        "key": "github.com/ggml-org/llama.cpp/releases/tag/b13259",
+        "source": "llama.cpp releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "b13259",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13259",
+        "discussion_url": null,
+        "published": "2026-12-14T04:23:42Z",
+        "summary": "CUDA: write the q8_1 rows of RMS_NORM*w for the matmuls that read it …",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "LangChain's MistralAI integration patched an issue where streamed tool call deltas arriving at index 0 were not merging correctly.",
+      "item": {
+        "key": "github.com/langchain-ai/langchain/releases/tag/langchain-mistralai%3D%3D1.2.1",
+        "source": "LangChain releases",
+        "tags": [
+          "release",
+          "agents"
+        ],
+        "title": "langchain-mistralai==1.2.1",
+        "url": "https://github.com/langchain-ai/langchain/releases/tag/langchain-mistralai%3D%3D1.2.1",
+        "discussion_url": null,
+        "published": "2026-12-11T15:17:22Z",
+        "summary": "Changes since langchain-mistralai==1.2.0\n\nrelease(mistralai): 1.2.1 ( #42402 )\n\nfix(mistralai): merge streamed tool call deltas at index 0 ( #42399 )\n\nchore(core): bump LangSmith and LangGraph SDK minimums ( #42383 )\n\nchore(deps): bump filelock from 4.2.5 to 4.3.0 in /libs/partners/mistralai ( #42308 )\n\nrefactor: cleanups after Python 3.10 removal ( #41860 )\n\nchore(model-profiles): refresh model profile data ( #42259 )\n\nchore(model-profiles): refresh model profile data ( #42230 )\n\nchore(model-profiles): refresh model profile data ( #42214 )\n\nchore(model-profiles): refresh model profile data ( #42203 )\n\nchore(model-profiles): refresh model profile data ( #42085 )\n\nchore(model-profiles): refresh model profile data ( #42062 )\n\nrelease(standard-tests): 1.2.0 ( #41996 )\n\nfix(mistralai): configure structured output in integration tests ( #41888 )",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Simon Willison highlighted shot-scraper video, a YAML-based CLI utility that lets terminal agents record browser interactions.",
+      "item": {
+        "key": "simonwillison.net/2026/Dec/13/shot-scraper-video",
+        "source": "Simon Willison",
+        "tags": [
+          "practitioner"
+        ],
+        "title": "shot-scraper video, to help agents make videos of their work (Datasette Advent Day 13)",
+        "url": "https://simonwillison.net/2026/Dec/13/shot-scraper-video/",
+        "discussion_url": null,
+        "published": "2026-12-13T23:45:15Z",
+        "summary": "shot-scraper video, to help agents make videos of their work (Datasette Advent Day 13)\n\nEarlier this year I added the shot-scraper video command to my shot-scraper CLI tool for taking screenshots and interacting with web pages from the terminal.\n\nshot-scraper video uses a YAML format to describe a sequence of actions to be taken against a website while recording a video. The format is designed to be easy for agents to write, after first reading the shot-scraper video --help output to learn the syntax.\n\nTags: youtube , shot-scraper , coding-agents",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "A Hacker News discussion surfaced proposal ideas for deterministic BitTorrent infohashes when distributing open-weight model checkpoints.",
+      "item": {
+        "key": "github.com/pirateface/pirateface_cli/blob/main/docs/PACKING_SPEC.md",
+        "source": "Hacker News front page",
+        "tags": [
+          "community"
+        ],
+        "title": "Deterministic BitTorrent Infohashes for Open-Weight Models",
+        "url": "https://github.com/pirateface/pirateface_cli/blob/main/docs/PACKING_SPEC.md",
+        "discussion_url": "https://news.ycombinator.com/item?id=50876782",
+        "published": "2026-12-13T14:26:20Z",
+        "summary": "Comments",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "A community thread explored applying large-scale evolution strategies as an alternative to reinforcement learning for fine-tuning LLMs.",
+      "item": {
+        "key": "arxiv:2509.24372",
+        "source": "Lobsters (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Evolution Strategies at Scale: LLM Fine-Tuning Beyond Reinforcement Learning",
+        "url": "https://arxiv.org/abs/2509.24372",
+        "discussion_url": "https://lobste.rs/s/apni1v/evolution_strategies_at_scale_llm_fine",
+        "published": "2026-12-12T00:40:38Z",
+        "summary": "Comments",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    }
+  ],
+  "sign_off": "May your deterministic gates hold where your system prompts fail.",
+  "slow_day_note": "",
+  "headlines": [
+    {
+      "kicker": "AI Security",
+      "headline": "AI Agent Cracks HDCP 2.x Using Keys from 303 Monitors",
+      "blurb": "An AI agent successfully broke HDMI's HDCP 2.x encryption scheme using keys collected from 303 monitors.",
+      "item": {
+        "key": "mlq.ai/news/ai-agent-cracks-hdcp-2x-hdmi-encryption-using-private-keys-from-303-monitor-models",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "AI agent cracks HDMI's HDCP 2.x encryption with keys from 303 monitors",
+        "url": "https://mlq.ai/news/ai-agent-cracks-hdcp-2x-hdmi-encryption-using-private-keys-from-303-monitor-models/",
+        "discussion_url": "https://news.ycombinator.com/item?id=50869724",
+        "published": "2026-12-12T21:18:38Z",
+        "summary": "Comments",
+        "content": "",
+        "score": 541.0,
+        "comments": 181,
+        "also_in": [
+          "Hacker News front page"
+        ]
+      }
+    },
+    {
+      "kicker": "Cloud Agents",
+      "headline": "AWS Launches Claude Managed Agents for Bedrock",
+      "blurb": "Anthropic's managed agent loop is now on Amazon Bedrock, executing tools in user-controlled environments under AWS IAM roles.",
+      "item": {
+        "key": "aws.amazon.com/blogs/machine-learning/introducing-claude-managed-agents-for-amazon-bedrock-preview",
+        "source": "AWS Machine Learning",
+        "tags": [
+          "infra"
+        ],
+        "title": "Introducing Claude Managed Agents for Amazon Bedrock (preview)",
+        "url": "https://aws.amazon.com/blogs/machine-learning/introducing-claude-managed-agents-for-amazon-bedrock-preview/",
+        "discussion_url": null,
+        "published": "2026-12-11T16:12:47Z",
+        "summary": "Claude Managed Agents for Amazon Bedrock is now in preview. Anthropic's managed agent loop runs as an AWS service: model calls run under an IAM role in your account, tools run in an environment you control, and private systems are reached through AgentCore Gateway. We explain how it works and walk through building your first agent.",
+        "content": "On December 1st we announced the preview of Claude Managed Agents for Amazon Bedrock . Amazon Bedrock customers can now build and run long-running autonomous agents, with AWS operating the service and processing the data.\n\nTeams that build agents write and run the agent loop, sandboxing infrastructure, and the session state management around them. Claude Managed Agents for Amazon Bedrock provides that loop and infrastructure as a managed service on AWS, with tools running in an environment you control, and with the AWS controls and services you already use.\n\nIn this post, we explain what an agent is, show how Claude Managed Agents for Amazon Bedrock works and walk through setting up your first agent.\n\nWhat an agent is\n\nA single model call answers a single message. An agent works through a task in steps, using tools such as running a command, reading a file, or calling an API. The model keeps no memory between calls, so each call sends the whole conversation so far: the task, every tool request, and every tool result. The cycle the agent repeats until the task is done is called the agent loop, shown in Figure 1.\n\nFigure 1: The agent loop\n\nYour application sends the Claude model a task.\n\nThe model decides the next step and asks for a tool.\n\nThe tool runs and returns its result to the model. Steps 2 and 3 repeat as many times as the task needs.\n\nThe model returns the answer to your application.\n\nWhy build agents on managed infrastructure\n\nRunning the agent loop yourself means writing code to call the model, executing the tools it asks for in a safe environment, keeping the conversation between steps, and streaming progress back to the user. Every team building an agent writes much of this same code, none of it specific to what the agent does for the business, and it needs upkeep as models and tool needs change. A prototype often works fine. Running it reliably in production is where this work grows.\n\nAnthropic built Claude Managed Agents to take over this layer, and tunes it for Claude. Now, with Claude Managed Agents for Amazon Bedrock, AWS operates the service and processes the data. The service runs the loop and keeps each session’s state, so your code sends messages and reads the agent’s progress. You can steer or interrupt an agent while it runs, and prompt caching is built in. The agent runs inside your AWS account’s controls: Tools run in an environment you control. AWS operates the agent loop and stores session history and memory until you delete them. AWS Identity and Access Management (IAM) decides who can use them. Tool runners can connect through AWS PrivateLink , and model usage is billed through your AWS account. What’s left for your team is what the agent should do, which tools it gets, and what good looks like.\n\nHow Claude Managed Agents for Amazon Bedrock works\n\nClaude Managed Agents for Amazon Bedrock runs in two places, which match the two zones in Figure 2. A managed service on AWS runs the agent loop, calls the Claude model, and keeps each conversation. Your side, which is your AWS account or a machine you run, holds your application and the tool runner that runs the agent’s tools. Your application calls the service through an API that follows the Claude API , and signs its requests with your AWS credentials instead of an API key.\n\nYou work with four building blocks:\n\nAgent –  The definition of the agent: the Claude model, its instructions (the system prompt), and the tools it can use. You create an agent once, and configuration changes create new versions.\n\nEnvironment –  Where the agent’s tools run. This is your Amazon Bedrock AgentCore runtime , or your own compute if you run the tool runner yourself. You name it when you start a session.\n\nSession –  One conversation with one agent. A session keeps its history across messages, so you can ask follow-up questions. You start a session for each task.\n\nEvents –  The messages between you and a session. You send a message as an event, and the session reports its progress as events, such as each tool call and the agent’s replies. You can stream events as they happen or list them afterward.\n\nTwo more parts do the work for each session:\n\nTool runner –  The process in the environment that runs the agent’s tools, such as shell commands and file edits. You open no network ports for it. On Amazon Bedrock AgentCore runtime, the service starts the container, and the tool runner then connects out to the service and receives tool calls over that connection, as it does on compute you run.\n\nAgent role –  An IAM role in your account that you give the agent. Sessions run as this role by default: the service uses it to call the Claude model on Amazon Bedrock and to start the tool runner. The role must carry the tag ManagedAgentsExecutionRole with the value enabled . You set it when you create the agent and can change it when you edit the agent. A session can name a different role with the same tag if the caller has iam:PassRole on it. A session’s role can’t be changed after the session is created.\n\nAgents can also use tools and skills, call other agents, and keep a memory store across sessions. The following sections cover each, followed by security, data control, and observability.\n\nFigure 2: Architecture of Claude Managed Agents for Amazon Bedrock\n\nYour application sends a message to a session.\n\nThe service calls the Claude model on Amazon Bedrock using the agent’s role.\n\nThe model decides the next step and, when it needs a tool, returns a tool call.\n\nThe service sends the tool call to the tool runner.\n\nThe tool runner runs the tool in your environment and returns the result. Steps 2–5 repeat until the task is done.\n\nThe service streams the agent’s progress and final answer back to your application.\n\nChoosing where the tool runner lives\n\nYou choose where the tool runner runs when you start a session. In both options, every command runs as the tool runner’s user, and the tool runner does not restrict what a command can do. Give it only the files, network access, and credentials the agent’s task needs.\n\nAmazon Bedrock AgentCore runtime\n\nThe service runs the tool runner for you. When a session gets its first message, the service uses the session’s role to start a fresh container on your Amazon Bedrock AgentCore runtime. The service then sends the session’s tool calls to the tool runner inside the container through AgentCore runtime. Each session gets its own container in your AWS account, so sessions stay isolated and you run no servers. Commands in the container can use the runtime’s AWS Identity and Access Management (IAM) role, network, and storage.\n\nFigure 3: Tool runner on Amazon Bedrock AgentCore runtime\n\nCompute you run\n\nYou can also run the tool runner yourself, on any compute that can run its container image or binary, such as Amazon Elastic Compute Cloud (Amazon EC2) , Amazon Elastic Container Service (Amazon ECS) , Amazon Elastic Kubernetes Service (Amazon EKS) , AWS Lambda MicroVMs , or your laptop.\n\nYour application requests an activation for the session and starts the tool runner with it. The tool runner then connects out to the service, signed with an AWS IAM role whose only permission is bedrock:CreateAnthropicSessionConnection , so it can connect to the session and nothing else. You start one tool runner for each session, before you send the first message. Choose this option when the agent needs files or tools that exist only on that machine or environment, and keep anything the task doesn’t need out of its reach.\n\nFigure 4: Tool runner on compute you run\n\nWhat agents can use\n\nAn agent does its work through tools. Claude Managed Agents for Amazon Bedrock supports three kinds of tools: built-in tools, custom tools, and Model Context Protocol (MCP) tools. They differ in who runs them. For built-in and MCP tools, you choose each tool’s access control. Auto, the default, has a Claude model check calls before they run. You can also choose Always ask , Always allow , or Always deny .\n\nTool…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "kicker": "Open Source",
+      "headline": "OpenFace Creates Permanent Archive for Open AI Models",
+      "blurb": "OpenFace has launched a permanent public archive dedicated to preserving open-source artificial intelligence models.",
+      "item": {
+        "key": "openface.co/",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "OpenFace – A permanent archive for open-source AI models",
+        "url": "https://openface.co/",
+        "discussion_url": "https://news.ycombinator.com/item?id=50850418",
+        "published": "2026-12-11T08:57:01Z",
+        "summary": "",
+        "content": "",
+        "score": 1001.0,
+        "comments": 183,
+        "also_in": []
+      }
+    }
+  ],
+  "sources": [
+    {
+      "name": "Hacker News (AI)",
+      "ok": true,
+      "fetched": 50,
+      "kept": 16,
+      "error": ""
+    },
+    {
+      "name": "Hacker News front page",
+      "ok": true,
+      "fetched": 30,
+      "kept": 27,
+      "error": ""
+    },
+    {
+      "name": "Lobsters (AI)",
+      "ok": true,
+      "fetched": 25,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "HF Daily Papers",
+      "ok": true,
+      "fetched": 33,
+      "kept": 12,
+      "error": ""
+    },
+    {
+      "name": "HF Trending Models",
+      "ok": true,
+      "fetched": 20,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "Hugging Face Blog",
+      "ok": true,
+      "fetched": 937,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "OpenAI News",
+      "ok": true,
+      "fetched": 1459,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google DeepMind",
+      "ok": true,
+      "fetched": 100,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Google AI Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google Gemini Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Google Research",
+      "ok": true,
+      "fetched": 100,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Anthropic News",
+      "ok": true,
+      "fetched": 293,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Anthropic Research",
+      "ok": true,
+      "fetched": 211,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Meta AI",
+      "ok": true,
+      "fetched": 88,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Mistral AI",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Microsoft Research",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "NVIDIA Developer",
+      "ok": true,
+      "fetched": 100,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "AWS Machine Learning",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Cloudflare AI",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "PyTorch",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "vLLM releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "llama.cpp releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Ollama releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Transformers releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Triton releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "LangChain releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "BAIR Blog",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Simon Willison",
+      "ok": true,
+      "fetched": 30,
+      "kept": 5,
+      "error": ""
+    },
+    {
+      "name": "Lilian Weng",
+      "ok": true,
+      "fetched": 53,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Sebastian Raschka",
+      "ok": true,
+      "fetched": 20,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Eugene Yan",
+      "ok": true,
+      "fetched": 216,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Chip Huyen",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Ars Technica",
+      "ok": true,
+      "fetched": 20,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "The Verge (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 7,
+      "error": ""
+    },
+    {
+      "name": "MIT Technology Review (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    }
+  ],
+  "stats": {
+    "window_start": "2026-12-11T06:57:40.517733Z",
+    "candidates": 93,
+    "triaged": 93,
+    "enriched": 6,
+    "headline_candidates": 101,
+    "model": "gemini/gemini-3.8-flash",
+    "served_by": [
+      "gemini-3.8-flash (key 1)",
+      "gemini-3.8-flash (key 1)",
+      "gemini-3.8-flash (key 1)"
+    ],
+    "seconds": 158.1,
+    "usage": {
+      "calls": 3,
+      "input_tokens": 24318,
+      "output_tokens": 9820,
+      "cost_usd": 0.055064
+    }
+  }
+}
