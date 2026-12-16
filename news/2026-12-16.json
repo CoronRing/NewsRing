@@ -1,0 +1,743 @@
+{
+  "date": "2026-12-16",
+  "generated_at": "2026-12-16T23:24:51.007690Z",
+  "title": "Echo Traps, CUDA Graph Tracing, and OCI Agent Skills",
+  "intro": "Today's highlights dig into failure modes in multi-agent orchestration, clean profiling for serving engines, and production harness security. We also get fresh frontier releases spanning defensive cybersecurity and full-duplex multimodal models.",
+  "stories": [
+    {
+      "headline": "Why Multi-Agent Systems Drown Out Unique Facts",
+      "summary": "When agents coordinate, repeated shared facts can crowd out decisive, unshared facts held by only a single agent—mirroring the human \"hidden-profile trap.\" Under the standard setup, adding more agents actually worsens decision accuracy, dropping from 30.0% to 10.2% with 17 Gemma agents because every new agent echoes common information. To resolve this without retraining, researchers introduced a lightweight back-channel where agents broadcast 8-byte fingerprints of their fact holdings and relay only what recipients lack. This mechanism restored 17-agent Gemma accuracy to over 91% and scaled Qwen3.6-Plus from 20.7% to 96.6% while cutting overall token usage.",
+      "why_it_matters": "If your orchestrator treats multiple agents repeating the same finding as independent corroboration, it will systematically overweight shared background context over the one worker that found the critical needle.",
+      "reason": "Examines a critical failure mode in multi-agent orchestration where consensus over shared information silences decisive insights held by individual agents.",
+      "item": {
+        "key": "arxiv:2612.24280",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "More Agents, More Echo: Why LLM Multi-Agent Systems Overlook What Only One Agent Knows",
+        "url": "https://huggingface.co/papers/2612.24280",
+        "discussion_url": null,
+        "published": "2026-12-16T00:00:00Z",
+        "summary": "When the facts that favor the right answer are spread across agents while the facts they all share point elsewhere, LLM multi-agent systems follow the shared facts, and adding agents makes them worse. Social psychology knows this failure of human groups as the hidden-profile trap. Viewing the decision as truth discovery over the agents' messages, we trace the failure to echo, a dependence among sources that the system creates itself: agents spend their messages on what recipients already hold, and each added agent repeats every shared fact once more, so shared facts gain weight as the system grows; scripted confederates confirm that repeating shared facts lowers accuracy while repeating a hidden fact raises it. Existing remedies decide what to say from the sender's side, without seeing who holds what. We introduce a back-channel that makes holdings visible, so that each fact reaches the decision once: agents broadcast 8-byte fingerprints of their facts and relay only what some recipient lacks. It needs no training and plugs into any protocol, textual or latent. Across four models, it raises accuracy from 30.0% to 93.8% with Gemma, above all ten baselines, and from 20.7% to 96.6%…",
+        "content": "More Agents, More Echo: Why LLM Multi-Agent Systems Overlook What Only One Agent Knows\nAbstract\nA training-free back-channel that reveals which facts each agent lacks prevents LLM multi-agent systems from over-weighting shared information, greatly improving decision accuracy and scalability.\nWhen the facts that favor the right answer are spread across agents while the facts they all share point elsewhere, LLM multi-agent systems follow the shared facts, and adding agents makes them worse. Social psychology knows this failure of human groups as the hidden-profile trap. Viewing the decision as truth discovery over the agents' messages, we trace the failure to echo, a dependence among sources that the system creates itself: agents spend their messages on what recipients already hold, and each added agent repeats every shared fact once more, so shared facts gain weight as the system grows; scripted confederates confirm that repeating shared facts lowers accuracy while repeating a hidden fact raises it. Existing remedies decide what to say from the sender's side, without seeing who holds what. We introduce a back-channel that makes holdings visible, so that each fact reaches the decision once: agents broadcast 8-byte fingerprints of their facts and relay only what some recipient lacks. It needs no training and plugs into any protocol, textual or latent. Across four models, it raises accuracy from 30.0% to 93.8% with Gemma, above all ten baselines, and from 20.7% to 96.6% with Qwen3.6-Plus, using fewer tokens; with 17 Gemma agents, it stays above 91% while the default falls to 10.2%. The trap and the remedy carry over to orchestrator-worker systems, latent communication and real web documents. Code and data are available at https://github.com/EonHao/AgentEcho.\nCommunity\nThis paper highlights a failure mode in multi-agent systems: repeated shared facts can drown out information held by only one agent. The proposed back-channel helps agents share missing facts rather than echo what is already known.\nThe part that got me: with 17 Gemma agents the default falls to 10.2%, because each new agent repeats the shared facts once more. It's a good reminder that many agreeing voices can be one piece of evidence counted many times. With paraphrased facts, how often does the fallback list get used, and how many extra messages does it cost?\nThe hidden-profile framing maps cleanly onto something I keep seeing in production agent fleets. When agents share a board, the facts that get repeated are the ones that were easiest to state early, and repetition reads as corroboration even when every repetition traces back to a single source.\nIn the fleet I run, each agent writes only its own deposit (what it did, what it produced, what it could not verify), and the shared state is built from those deposits with provenance intact: a fact that one agent holds appears once, attributed, no matter how many agents later quote it. Your fingerprint back-channel is a much more efficient version of the same instinct, making holdings visible before messages are spent. The orchestrator-worker carryover you report is the part I would underline: an orchestrator that receives five echoes of one fact and one copy of another will weight them wrong even if its reasoning is perfect.\nI package my version of these rules in a framework called Acta (coordination as a function of shared state). The overlap with your remedy is encouraging: both treat the problem as dependence among sources that the system creates itself, not as a reasoning failure.\nGet this paper in your agent:\nhf papers read 2612.24280 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 1\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 7.0,
+        "comments": 3,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "PyTorch Maps CUDA Graph Kernels Back to Module Names",
+      "summary": "Profiling inference engines like vLLM, SGLang, and TensorRT-LLM often results in opaque Nsight traces where CUDA Graph launches obscure which original PyTorch layers spawned the running GPU kernels. PyTorch merged a feature that builds this bridge at compile time: Inductor maps each kernel's PyTorch layer Fully Qualified Name to a persistent CUDA 13.1 graph node ID via `mark_kernels()`. Post-profiling, the trace is joined against this table, annotating cuBLAS, CUTLASS, and fused Triton kernels (joined as `op1 + op2`) back to their modules with zero runtime overhead.",
+      "why_it_matters": "This eliminates the miserable guesswork of matching fused Triton kernels or library GEMMs back to specific model layers when hunting latency bottlenecks in compiled serving stacks.",
+      "reason": "Solves a major bottleneck in optimizing serving engines like vLLM and TensorRT-LLM by linking opaque CUDA Graph kernels back to named PyTorch layers.",
+      "item": {
+        "key": "pytorch.org/blog/performant-profiling-mapping-cuda-graph-kernels-to-fully-qualified-pytorch-layer-names",
+        "source": "PyTorch",
+        "tags": [
+          "infra",
+          "open-source"
+        ],
+        "title": "Performant Profiling: Mapping CUDA Graph Kernels to Fully Qualified PyTorch Layer Names",
+        "url": "https://pytorch.org/blog/performant-profiling-mapping-cuda-graph-kernels-to-fully-qualified-pytorch-layer-names/",
+        "discussion_url": null,
+        "published": "2026-12-16T18:50:09Z",
+        "summary": "If you tune performance in SGLang, TensorRT-LLM, or vLLM, you’ve probably seen a profiler trace full of kernels with no hint of which PyTorch layer each one came from. This...\n\nThe post Performant Profiling: Mapping CUDA Graph Kernels to Fully Qualified PyTorch Layer Names appeared first on PyTorch .",
+        "content": "If you tune performance in SGLang, TensorRT-LLM, or vLLM, you’ve probably seen a profiler trace full of kernels with no hint of which PyTorch layer each one came from. This can make linking performance hot-spots back to their definition a challenging problem. This post introduces a new PyTorch compiler feature that maps each kernel back to the Fully Qualified Name (FQN) of its PyTorch layer, even with CUDA Graphs and torch.compile enabled. The full description is in PyTorch Issue #186026 , and the implementation merged with PR #187061 .\n\nBefore: kernels in a CUDA graph replay have no link back to their PyTorch layers. After: each kernel is joined to its layer through its graph node ID.\n\nThe challenge: CUDA Graphs and Inductor blur the kernels\n\nNowadays, developers do a lot of inference performance analysis on SGLang, TensorRT-LLM, and vLLM. They are built on PyTorch and typically run with CUDA Graphs and torch.compile enabled. Inductor, the default deep learning compiler backend for PyTorch, generates the kernels at compile time. CUDA graph captures then records each kernel launch as a graph node at runtime, and every later iteration replays the whole graph with a single launch. As a result, the link from each kernel back to its original PyTorch layer is hidden behind fused kernel names and one combined CUDA graph launch.\n\nAdding to this layer of indirection, when profiling with CUDA Graph enabled, one graph launch will fan out into many GPU kernels, making it difficult to identify which part of the model called the kernel. Additionally, when torch.compile is enabled, Inductor fuses operators and transforms the kernel names, making it even more challenging to map the compiled code back to the originating operator.\n\nPrevious workarounds and their shortcomings\n\nThe typical workarounds to address these issues all have a cost. Some examples of attempted workarounds include:\n\nInjecting NVTX markers. NVTX markers are point-in-time event labels from the NVIDIA Tools Extension Library that annotate code execution timelines in profilers such as NVIDIA Nsight Systems. However, NVTX ranges disappear because the graph replay skips CPU launches.\n\nRunning twice. Running once in eager mode to learn the layer names, then once again with CUDA Graphs enabled can provide a mapping between the Pytorch and CUDA kernels. However, it increases test time and doesn’t always give a 1:1 match with what actually ran. Additionally, inference tests already take a long time to run, and they keep getting longer and more complicated due to disaggregated serving and agentic workloads.\n\nGuessing from source code. Reasoning about what layer name maps to which kernel is a slow and error-prone process. Even with Claude Code automating the analysis, predictions are frequently inaccurate and require manual edits grounded in educated guesswork.\n\nThe solution: map kernels to layers at compile time\n\nA solution to this problem, proposed in PyTorch Issue #186026   implemented in PR #187061 , and landed on commit id a81b15bf88 , offered a native and performant fix natively in PyTorch. With this implementation in place, each kernel in a CUDA graph gets mapped to the FQN of its originating layer.\n\nThe core concept of this contribution is that the mapping is built at compile time, not during profiling. As Inductor compiles the model and captures the graph, each change records each kernel’s module name through PyTorch’s existing mark_kernels() API. It keys that name to the persistent node ID which CUDA 13.1 assigns to every graph node through cudaGraphNodeGetToolsId . That same ID appears on every kernel in the trace. After the run, the trace is joined to the saved mapping and every kernel is assigned its layer name.\n\nThe graph node ID is what makes the join work. It is unique to each node in the CUDA graph, and it is persistent at both compile time and runtime . Each annotated kernel comes back with its graph node ID, its kernel name and its layer FQN. When Inductor fuses several operators into one Triton kernel, their layer names are joined with ‘ + ‘, so you can see exactly which operations were fused. A library kernel, such as a cuBLAS GEMM, maps to a single layer. The result is a rich collection of  information that is useful for performance analysis.\n\nResults: minimal overhead\n\nBecause the identification of the source layers happens at compile time, and the tracing of node ID happens after profiling, nothing extra is added to the trace, and there is no additional runtime overhead. Both the compile stage and the post-processing of the trace happen outside the critical path. There’s no constraint on the capture window either, because the mapping already exists before the first iteration is run. This is especially helpful with long-running jobs since the profiling can start and stop at any point and not disrupt the kernel-to-layer mapping.\n\nExample: before and after\n\nThis is a typical kernel trace from Nsight Systems with CUDA graph enabled. The trace shows a row of kernels with no way to link them back to CPU side kernel launches and names like triton… , cutlass3x_sm10… and void convolve_c… .\n\nNsight Systems timeline of one CUDA graph replay: a row of kernels with no layer information\n\nHere is the same replay with the saved annotations joined on graph node ID. The model is a small test network: four conv blocks ( networks.0–networks.3 ) followed by a linear classifier, compiled by Inductor with CUDA graphs. All 15 kernels in the graph come back with their layer name. That includes the cuDNN and CUTLASS convolutions, the cuBLAS split-K GEMM for the classifier, and the Triton kernels where Inductor fused mul + add + relu into one launch. Five of the 15 are shown here:\n\ngraphNodeId\nkernel\ntime\nlayer (FQN)\n\n0x500000002\nconvolve_common_engine_float_NHWC\n3.5 µs\nnetworks.0.conv\n\n0x500000003\ntriton_poi_fused_add_convolution_mul_relu_2\n1.5 µs\nnetworks.0.mul + networks.0.add + networks.0.relu\n\n0x500000004\ntriton_poi_fused_add_convolution_mul_relu_3\n0.8 µs\nnetworks.1.conv\n\n0x500000005\ncutlass3x_sm100_tensorop_…_implicit_gemm\n3.8 µs\nnetworks.1.conv\n\n0x50000000D\ncutlass::Kernel2<…_sgemm_64x64_8x5_tn>\n9.3 µs\nclassifier\n\nTry it yourself\n\nIf you do GPU performance work on compiled, CUDA-graphed models, give it a try. CUDA Graph Kernel Mapping helps both agentic and visual profiling: in inference frameworks’ tests, the layer names also help coding agents explain why specific layers were fused or why specific kernels were selected. It works with both Nsight Systems and the PyTorch profiler, for training and inference. This feature is currently being integrated into the inference frameworks: SGLang, TensorRT-LLM, and vLLM.\n\nTo get started, you need CUDA 13.1 or newer and the cuda-python package. Turning it on takes one Inductor config flag, alongside Inductor’s own CUDA graphs:\n\ntorch._inductor.config.triton.cudagraphs = True\ntorch._inductor.config.triton.cudagraph_kernel_annotations = True # the new flag\n\nWith Nsight Systems\n\nAdd this import to your Python script and save the mapping right after warmup.\n\nfrom torch.cuda._graph_annotations import save_kernel_annotations\nsave_kernel_annotations(\"annotations.pkl\")\n\nThen profile with per-node graph tracing. Replace test_cuda_graph_integration.py --mode inductor_cg with your script’s filename and its usual arguments. --cuda-graph-trace node is the option that matters. Without it, nsys reports each graph launch as a single range and there are no per-kernel node IDs to join on:\n\nnsys profile --trace cuda,nvtx --cuda-graph-trace node \\\n--export sqlite --output cuda_graph_inductor_cg \\\npython test_cuda_graph_integration.py --mode inductor_cg\n\nIn the exported .sqlite, join CUPTI_ACTIVITY_KIND_KERNEL.graphNodeId to the keys in annotations.pkl and every graph kernel gets its layer name.\n\nWith the PyTorch profiler\n\nThis is condensed from test_profiler_path_recovers_fqn in test/inductor/test_cudagraph_fqn_annotations.py . Each kernel event in the Chrome trace carries a…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Engineering Agent Harnesses for State and Sandboxing",
+      "summary": "AWS published an architectural teardown of Deep Insight, demonstrating production harness engineering when moving multi-agent workflows from local scripts to hosted runtimes. The architecture leverages Amazon Bedrock AgentCore runtime to execute long-running tasks lasting up to 8 hours while enforcing microVM-level kernel isolation per user session to separate CPU, memory, and filesystem states. Infrastructure considerations also tackle VPC-only private deployments via AWS PrivateLink and billing that meters only active CPU execution, avoiding charges during the 30% to 70% of wall time agents typically spend idling on network I/O wait.",
+      "why_it_matters": "Moving agents past toy scripts requires dedicated harness infra that handles long session lifespans, sandboxed code execution, and network isolation.",
+      "reason": "Offers practical architectural patterns for production agent harnesses, focusing on code execution sandboxing and cross-component session state.",
+      "item": {
+        "key": "aws.amazon.com/blogs/machine-learning/harness-engineering-in-practice-moving-deep-insight-from-development-to-production",
+        "source": "AWS Machine Learning",
+        "tags": [
+          "infra"
+        ],
+        "title": "Harness engineering in practice: moving Deep Insight from development to production",
+        "url": "https://aws.amazon.com/blogs/machine-learning/harness-engineering-in-practice-moving-deep-insight-from-development-to-production/",
+        "discussion_url": null,
+        "published": "2026-12-15T16:34:45Z",
+        "summary": "Moving an AI agent from prototype to production raises hard questions: where to run the code it generates, how to keep session state across components, and how to keep sensitive data off the internet. This post shares how Deep Insight answers them with code execution on AWS Fargate, Amazon S3 as a shared data hub, and a layered VPC security design.",
+        "content": "Production AI agents need an execution environment that manages resources, preserves state, and limits access to data and tools. Designing that environment is part of harness engineering. This three-part series uses Deep Insight, a multi-agent system that turns uploaded CSV data and analysis questions into DOCX reports, to explore the engineering choices involved.\n\nPart 2 covered context engineering for agents working over extended sessions. This post explains how workload separation, external storage, and layered security can support those agents in production. It uses Deep Insight to illustrate the implementation of these principles and examines the behavior observed in one execution.\n\nBlog series overview\n\nPart 1: Five production challenges in multi-agent systems and how Deep Insight solved them.\n\nPart 2: Four layers of context engineering for production AI agents: How Deep Insight applies them in working code .\n\nPart 3: Harness engineering in practice: moving Deep Insight from dev to production .\n\nThe gap between agent reasoning and production reliability\n\nBetween late 2024 and early 2026, AI agents moved past the proof of concept (PoC) stage and met the practical challenges of production. Gartner projects a third of enterprise software will incorporate agentic AI by 2028. During the same period, guidance such as Anthropic’s “ Building Effective Agents ” and interoperability standards like Model Context Protocol (MCP) and Agent-to-Agent (A2A) took shape. Alongside reasoning and orchestration, teams also need to address production infrastructure and operations.\n\nAgents can produce different results across runs, maintain long sessions, and call external tools autonomously. These characteristics make their operating environment an engineering concern in its own right. Research includes empirical findings on how the surrounding harness affects system performance and security reports on prompt injection, alongside agent-specific Zero Trust and OWASP threat-model work.\n\nManaged services such as Amazon Bedrock AgentCore provide infrastructure for running agents. Teams still need to decide how agent reasoning, tools, storage, and security controls fit together. This post focuses on that infrastructure aspect of harness engineering.\n\nWhat harness engineering covers\n\nAn agent harness is the environment and set of controls within which an agent operates. Its scope extends beyond prompts and model behavior to include:\n\nThe list of tools and scope of permissions granted to the agent.\n\nManagement of the context scope fed into the agent.\n\nThe execution environment for APIs/functions the agent can invoke.\n\nLogging and monitoring layers.\n\nHarness engineering brings these components together so agents can carry out tasks over extended sessions. It connects prompt composition and tool definitions with execution environments, session management, authentication, and monitoring. How these components interact affects the system’s behavior and reliability.\n\nApplying harness engineering to Deep Insight\n\nThe following example addresses two related design objectives:\n\nAgent behavior control: Guide agents toward correct results and make those results verifiable.\n\nInfrastructure design: Support reliable execution and control access to resources and data.\n\nContext engineering in Part 2\n\nPart 2 addressed agent behavior through context engineering. It covered note-taking, file-based externalization, skills, and prompt caching to manage context over long tasks, along with Validators and Trackers to check results and monitor progress.\n\nInfrastructure design in Part 3\n\nMoving an agent from local development to production introduces additional requirements around concurrency, state, and access control. These requirements raise several design questions:\n\nWhere should we execute the code generated by the agent?\n\nIf a tool runs long, is it efficient to run it on the same infrastructure as the agent?\n\nIf the agent has gone the wrong way for 30 minutes, how do we intervene mid-stream?\n\nHow do we keep a system handling sensitive data off the internet?\n\nThe following sections examine three principles that address these questions and show how Deep Insight applies them.\n\nFigure 1: Overall architecture\n\nRunning Deep Insight on Amazon Bedrock AgentCore\n\nDeep Insight runs its agents on AgentCore runtime, a capability of Amazon Bedrock AgentCore. The runtime provides the foundation for the implementation examples that follow.\n\nAmazon Bedrock AgentCore is a platform for building, connecting, and optimizing agents at scale, with any framework or model. Its AgentCore runtime component is a serverless execution environment that manages servers, scaling, session management, and authentication. Four capabilities are relevant to this implementation:\n\nmicroVM-based session isolation : Each user session gets an independent microVM that separates CPU, memory, and filesystem and resets when the session ends. This kernel-level boundary helps isolate customer data between sessions in a multi-tenant environment.\n\nLong-running session support (up to 8 hours per session) : Deep Insight’s analysis tasks can run well over 30 minutes. AgentCore runtime maintains state mid-session across multiple invocations, fitting complex multi-turn workflows.\n\nActive CPU-based billing and auto scaling : AI agents spend 30–70 percent of their time in I/O wait. AgentCore runtime charges only for active CPU time, not I/O wait. It also scales automatically from zero when idle up to sudden spikes for reliable production availability.\n\nPrivate connectivity through virtual private cloud (VPC) mode: In this deployment, AgentCore runtime connects to resources in private subnets and accesses AWS services through VPC endpoints, including AWS PrivateLink interface endpoints. The section on layered security describes the VPC, security group, and AWS Identity and Access Management (IAM) role configuration.\n\nThe first design consideration is how the agent runtime connects to the environment that executes generated code.\n\nDecision 1: Separating agent reasoning from code execution\n\nThe AWS Well-Architected Framework recommends loosely coupled dependencies to limit the impact of failures and allow components to scale according to their resource needs. For an agent system, separating generated-code execution from orchestration can help when the two workloads have different resource requirements or need different isolation boundaries.\n\nThree considerations help determine whether separate execution environments are appropriate:\n\nIsolation: Generated code may behave unexpectedly or consume resources needed by the agent. Session isolation protects the boundary between users. Separating code execution also limits its effect on the orchestration process within a session.\n\nResource requirements: Agent orchestration often waits for model and tool responses, while data analysis can require substantial CPU and memory. Separate environments allow each workload to use resources suited to its needs.\n\nScaling: Separate components can scale independently, so an increase in analysis demand does not require the same increase in agent runtime capacity.\n\nDeep Insight applies this separation by keeping agent orchestration and code generation in AgentCore runtime and running the generated analysis code in AWS Fargate.\n\nThe Coder agent generates Python and invokes write_and_execute_tool . In the local self-hosted version, this tool saves the code as a .py file and executes it with subprocess.run() :\n\n# Summary of write_and_execute_tool.py behavior in Self-Hosted mode\n\n# Step 1: Save code to file\nwith open(file_path, 'w', encoding='utf-8') as f:\nf.write(content)\n\n# Step 2: Immediately execute the saved file\nsubprocess.run(\nf\"python {file_path}\",\nshell=True,\ncapture_output=True,\ntimeout=300\n)\n\nThe early self-hosted version ran on Amazon Elastic Compute Cloud (Amazon EC2) and handled single requests successfully. Under concurrent requests, however, only one succeeded…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "CertMem: Inconsistent-Database Logic for Long-Term Memory",
+      "summary": "Persistent agent memories typically break when conflicting statements cannot be strictly ordered by time or when downstream facts rely on earlier data that has since changed. Borrowing the concept of \"certain answers\" from database theory, CertMem models memories with key constraints, dependency rules, and source-validity partial priorities. Instead of forcing a speculative winner when updates clash, the engine queries across preferred repairs and only returns an answer if it holds across all of them; otherwise, it explicitly outputs that the fact is undetermined alongside the rationale. Experiments across three backbones show significant reductions in incorrect answers while reading substantially fewer tokens than full-context ingestion.",
+      "why_it_matters": "Persistent state needs rigorous conflict resolution rather than relying on an LLM's intuition to guess between contradictory memory logs.",
+      "reason": "Tackles a fundamental agent architecture challenge by introducing a framework to resolve contradictory facts across persistent memory.",
+      "item": {
+        "key": "arxiv:2612.24625",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "CertMem: Towards Reliable Long-Term Memory for LLM Agents via Certain Answers",
+        "url": "https://huggingface.co/papers/2612.24625",
+        "discussion_url": null,
+        "published": "2026-12-16T00:00:00Z",
+        "summary": "Long-term memory has emerged as a critical component of LLM agents that work with users and with each other over weeks of interaction. However, existing agent memories rely on an implicit assumption that every conflict among remembered facts has a single winner: they let the model pick one version, overwrite older entries with newer ones, or resolve conflicts at read time into one value. We show that this assumption breaks whenever the evidence only partially orders the versions (a fact recorded late, an unverified report, an undated statement) or when a fact depends on another that has since changed; the memory then returns a confident but unsupported answer. To address this issue, we propose CertMem, a memory that answers with certain answers, a notion from the theory of inconsistent databases. Specifically, CertMem stores what an LLM extracts from each session as versions under key constraints, dependency rules and deletions, orders them by a partial priority derived from source and valid time, and returns a value only if it holds in every preferred repair of the memory; otherwise it reports that the answer is not determined and why. Certain answers over this memory are sound…",
+        "content": "CertMem: Towards Reliable Long-Term Memory for LLM Agents via Certain Answers\nAbstract\nLong-term memory has emerged as a critical component of LLM agents that work with users and with each other over weeks of interaction. However, existing agent memories rely on an implicit assumption that every conflict among remembered facts has a single winner: they let the model pick one version, overwrite older entries with newer ones, or resolve conflicts at read time into one value. We show that this assumption breaks whenever the evidence only partially orders the versions (a fact recorded late, an unverified report, an undated statement) or when a fact depends on another that has since changed; the memory then returns a confident but unsupported answer. To address this issue, we propose CertMem, a memory that answers with certain answers, a notion from the theory of inconsistent databases. Specifically, CertMem stores what an LLM extracts from each session as versions under key constraints, dependency rules and deletions, orders them by a partial priority derived from source and valid time, and returns a value only if it holds in every preferred repair of the memory; otherwise it reports that the answer is not determined and why. Certain answers over this memory are sound, independent of the order in which facts are written, and computable in polynomial time for rooted path queries. Extensive experiments on three benchmarks, two agent harnesses and three LLM backbones show that CertMem cuts wrong answers by a wide margin under dependency changes, deletions and partially ordered evidence, matches the strongest baselines on standard conflicts, and reads several times fewer tokens per question than full-context reading. Code and data are available at https://github.com/EonHao/CertMem.\nCommunity\nCertMem takes an interesting approach to reliable long-term memory for LLM agents. Rather than forcing a single answer when facts conflict, it returns an answer only when supported across preferred repairs and otherwise explains the uncertainty.\nI like that CertMem can answer \"not determined\" and say why. I would want to see the cost of that caution alongside the reduction in wrong answers: how often did it hold back on questions where full-context reading got the answer right?\nGet this paper in your agent:\nhf papers read 2612.24625 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 9.0,
+        "comments": 2,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Packaging Agent Plugins and Skills as Signed OCI Artifacts",
+      "summary": "NVIDIA is tackling supply chain security for agent capabilities by standardizing the distribution of skills and plugins as Open Container Initiative (OCI) packages. By serving artifacts via NGC using the OCI Referrers API, teams can bind instructions, reference scripts, SBOMs, and VEX vulnerability statements to cryptographic publisher signatures verified prior to local execution. The company also published an open-source Agent Package Specification alongside their internal SkillEvaluator harness to allow third-party registries and agent runners to validate plugin provenance in air-gapped or regulated enterprise networks.",
+      "why_it_matters": "Executable tools dynamically fetched by coding agents represent a massive attack vector unless treated like versioned, signed container artifacts.",
+      "reason": "Presents a security architecture for distributing and validating executable agent skills and plugins using signed OCI artifacts.",
+      "item": {
+        "key": "developer.nvidia.com/blog/making-agentic-artifact-distribution-more-secure-with-verifiable-oci-packaged-skills",
+        "source": "NVIDIA Developer",
+        "tags": [
+          "infra"
+        ],
+        "title": "Making Agentic Artifact Distribution More Secure with Verifiable, OCI-Packaged Skills",
+        "url": "https://developer.nvidia.com/blog/making-agentic-artifact-distribution-more-secure-with-verifiable-oci-packaged-skills/",
+        "discussion_url": null,
+        "published": "2026-12-16T17:00:00Z",
+        "summary": "Every skill or plugin you install changes what your coding agent reads and runs, and it can include executable scripts. Before a team approves one, it needs to...",
+        "content": "Every skill or plugin you install changes what your coding agent reads and runs, and it can include executable scripts. Before a team approves one, it needs to know who published it, whether the files match what the publisher signed, and whether developers are installing the exact version that was approved.\nTo help teams verify what they install, NVIDIA publishes signed, evaluated plugins such as NVIDIA DOCA and NVIDIA FLARE from the NVIDIA Plugin Catalog on GitHub. Each verified plugin includes a signature for the bundle, a plugin card, and a signed benchmark report.\nFor teams that need to distribute approved releases through an internal registry, NVIDIA also publishes selected skills as signed Open Container Initiative (OCI) packages in the NGC Catalog. This walkthrough shows how to retrieve the cuOpt Numerical Optimization API skill from NGC, verify both the package and skill signatures, and install the skill in a coding agent.\nBy packaging each skill as a versioned OCI artifact, teams gain a specific, traceable release to review and approve. A single source of truth for these artifacts ensures that only approved skills reach developers’ agents. This walkthrough shows how to retrieve the cuOpt Numerical Optimization API skill from NGC, verify both the package and skill signatures, and install the skill in a coding agent.\nWhat NVIDIA has shipped\nVerified skills on GitHub\nNVIDIA has built and open-sourced SkillEvaluator to test skills for quality, security, and performance. It powers the validation pipeline for NVIDIA verified skills across NVIDIA software libraries. These skills are evaluated and cryptographically signed for distribution through GitHub, so developers can verify the publisher, review the skill’s measured effect on task results, and confirm that the files they install match the signed release.\nEvaluation provides evidence about a skill’s behavior and quality; signature verification checks publisher identity and content integrity against a trusted NVIDIA signing key or certificate.\nVerified plugins on GitHub\nNVIDIA verified plugins, including DOCA (nvidia-doca) and FLARE (nvidia-nvflare), bundle related skills into a single installation and include a signature for the full bundle, a plugin card, and a signed benchmark report. Developers can follow the catalog’s installation instructions, verify the bundle’s signature, and review its evaluation results.\nTo verify a plugin, NVIDIA runs automated checks to validate the plugin structure and metadata and scan bundled components for security risks. Multiple coding agents then perform realistic tasks in isolated sandboxes, with and without the plugin. Runs are scored for security, correctness, discoverability, effectiveness, and efficiency.\nNVIDIA checks the plugin’s files and evaluation results before signing the bundle. Each verified plugin includes a signed benchmark report and a completed plugin card.\nBringing OCI-based distribution to agentic artifacts\nEnterprises in regulated and air-gapped environments need to distribute approved skills and plugins through internal registries without letting agents access GitHub. NVIDIA is enabling this with OCI-based distribution through the NGC Catalog Registry, its registry for GPU-optimized software.\nThe OCI defines open standards widely used to package and distribute container images. NVIDIA is applying those standards to skills, plugins, and other agentic artifacts. Each package contains a specific version of the skill or plugin, including its instructions and any supporting scripts and reference files.\nOCI packaging adds registry-based distribution and artifact-management workflows to the signed skills already available through GitHub. Figure 1, below, shows how the native files are packaged. Publishers can link each release to signatures, evaluation reports, a software bill of materials (SBOM) listing its software components, and Vulnerability Exploitability eXchange (VEX) statements describing whether known vulnerabilities affect it.\nTeams can review the available evidence before approval and track which release each deployment uses. The NVIDIA registry supports the OCI Referrers API for discovering associated artifacts. Copying an approved release into a customer-controlled registry requires tooling that also transfers its required signatures and verification materials while preserving their relationships to the package.\nIn a validated disconnected deployment, platform teams can make approved releases available through an internal registry, control which versions agents install, and review updates before distribution. The environment must also provide the required trust keys, verification tools, agent models, and runtime dependencies locally. Retrieving a skill package from NGC demonstrates the connected installation path; it does not by itself validate this disconnected workflow.\nAn open specification for registries and agent harnesses\nTo make this distribution approach available beyond NGC, NVIDIA has open-sourced the Agent Package Specification for other registries, marketplaces, and agent harnesses to adopt. The draft specification defines a common format for registries and marketplaces to distribute skills and plugins securely, and for agent harnesses to verify and install them.\nRegistry owners and marketplace operators are invited to review the specification, test interoperability, and contribute. The proposed format is intended to help participating registries and compatible agents distribute and verify the same release.\nRetrieve, verify, and use a cuOpt skill from NGC\nUse the cuOpt Numerical Optimization API skill from NGC to generate and run a production-planning script. The problem is intentionally small to illustrate retrieval, verification, installation, and correct cuOpt API usage rather than measure solver performance.\nPrerequisites\nFor the Agent Assisted path, use a coding agent that can run local command-line tools. For the Manual path, run the commands in Bash…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Ollama v0.40.23-rc3 Fixes Tool Argument Ordering and Types",
+      "summary": "Ollama's latest release candidate patches a delicate tool-calling bug where nested JSON object key orders were altered during history decoding and replay, which had previously degraded models sensitive to publisher-prompt formats like inkling-2-mini. The update also corrects an issue where integer tool arguments like `1` rendered out as `1.0` in model message histories, adding unit and fuzz coverage across Gemma 4 and Qwen 3.6 pipelines. Additionally, the MLX runner gained support for GLM 5.3 and 5.3 Flash, integrating sparse attention, hybrid attention/vision, and expert tensor stacking.",
+      "why_it_matters": "Small serialization quirks—like rendering integers as floats or permuting argument keys in history turns—are quiet killers of reliable structured tool execution.",
+      "reason": "Fixes a subtle tool-calling bug by preserving nested argument order across message history and optimizes host-to-Metal memory management under tight headroom.",
+      "item": {
+        "key": "github.com/ollama/ollama/releases/tag/v0.40.23-rc3",
+        "source": "Ollama releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "v0.40.23-rc3: mlx: add GLM 5.3 and 5.3 Flash support (#20439)",
+        "url": "https://github.com/ollama/ollama/releases/tag/v0.40.23-rc3",
+        "discussion_url": null,
+        "published": "2026-12-16T19:56:31Z",
+        "summary": "api: preserve nested tool argument order\n\nPreserve nested JSON object order when tool arguments are decoded, edited,\n\nand replayed in history. Found while testing inkling-2-mini, where ordering\n\naffects publisher-compatible prompts.\n\nRetain mutable values and existing scalar/error semantics. Add SDK replay,\n\nllama-server, parser/renderer, and fuzz coverage.\n\nNested decoding now takes a second traversal; end-to-end testing found no\n\nTTFT, completion-time, or TPS regression.\n\n(cherry picked from commit 7ca2994 )\n\nFix tool calls rendering integer arguments as decimals\n\nJSON tool arguments such as 1 could be rendered as 1.0, changing what the model sees. Preserve the original numeric representation across affected renderers without changing the public API or wire format.\n\nAdd unit coverage and validate with the full Flint release integration suite and tools stress tests on Flint, Gemma 4, and Qwen 3.6.\n\n(cherry picked from commit 4503bb8 )\n\nmlxrunner: add GLM 5.3 and GLM 5.3 Flash\n\nImplement sparse attention for Full and hybrid attention and vision\n\nfor Flash. Group Model Optimizer expert weights at create time using\n\nthe existing tensor stacker.\n\nMatch Z.ai's chat templates for tool…",
+        "content": "Repository navigation\nv0.40.23-rc3\n      \n      dhiltgen\n    tagged this\n      \n        16 Dec 19:56\n      \n  \n* api: preserve nested tool argument order\nPreserve nested JSON object order when tool arguments are decoded, edited,\nand replayed in history. Found while testing inkling-2-mini, where ordering\naffects publisher-compatible prompts.\nRetain mutable values and existing scalar/error semantics. Add SDK replay,\nllama-server, parser/renderer, and fuzz coverage.\nNested decoding now takes a second traversal; end-to-end testing found no\nTTFT, completion-time, or TPS regression.\n(cherry picked from commit 7ca2994ff1709521b3e69bb218a5ab713eeb878d)\n* Fix tool calls rendering integer arguments as decimals\nJSON tool arguments such as 1 could be rendered as 1.0, changing what the model sees. Preserve the original numeric representation across affected renderers without changing the public API or wire format.\nAdd unit coverage and validate with the full Flint release integration suite and tools stress tests on Flint, Gemma 4, and Qwen 3.6.\n(cherry picked from commit 4503bb8f5cd2e04f7dd161df3a7cf7def2d0a152)\n* mlxrunner: add GLM 5.3 and GLM 5.3 Flash\nImplement sparse attention for Full and hybrid attention and vision\nfor Flash. Group Model Optimizer expert weights at create time using\nthe existing tensor stacker.\nMatch Z.ai's chat templates for tool calls and reasoning history.\nAdd prompt and token regression tests for GLM 5.3 and the shared\nGLM 4.6 and 4.7 paths.\n* address comments",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": [
+        {
+          "key": "github.com/ollama/ollama/releases/tag/v0.40.23-rc4",
+          "source": "Ollama releases",
+          "tags": [
+            "release",
+            "inference"
+          ],
+          "title": "v0.40.23",
+          "url": "https://github.com/ollama/ollama/releases/tag/v0.40.23-rc4",
+          "discussion_url": null,
+          "published": "2026-12-16T22:07:27Z",
+          "summary": "What's Changed\n\ndocs: add 5 additional errors and improve context by @anra8571 in #20368\n\nmlxrunner: stage Qwen4 and 3.8 flash next PLE rows from host files off the MLX thread by @dhiltgen in #20343\n\ndocs: add missing fields to ChatStreamEvent in openapi.yaml by @ltianyi992 in #16218\n\ndocs: adding Teams documentation by @anra8571 in #20395\n\ndocs: adding Audio capability page by @anra8571 in #20369\n\nmlxrunner: Qwen MoE routed-expert Metal kernels by @dhiltgen in #20340\n\ngemma4: support Nemotron Bolt by @pdevine in #20464\n\nsurface failed llama-server streams by @milennalim in #20107\n\nmlxrunner: QSA fused Metal kernels for Qwen4 and 3.8 flash next sparse attention by @dhiltgen in #20342\n\ninkling2: support Inkling 2 Small by @jaingaurav in #20371\n\nMLX: version bump by @dhiltgen in #20488\n\nllama.cpp: version bump b13269 by @dhiltgen in #20489\n\nNew Contributors\n\n@ltianyi992 made their first contribution in #16218\n\nFull Changelog : v0.40.22...v0.40.23-rc0",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        },
+        {
+          "key": "github.com/ollama/ollama/releases/tag/v0.40.23",
+          "source": "Ollama releases",
+          "tags": [
+            "release",
+            "inference"
+          ],
+          "title": "v0.40.23: mlxrunner: bypass the file cache for near-capacity Metal loads (#20593)",
+          "url": "https://github.com/ollama/ollama/releases/tag/v0.40.23",
+          "discussion_url": null,
+          "published": "2026-12-16T20:31:46Z",
+          "summary": "Loading weights can retain the same data in the filesystem cache and\n\nin MLX buffers. Near capacity, the extra copy can drive macOS into\n\nmemory compression before inference starts.\n\nUse the Metal working-set limit and host memory headroom to select\n\naligned uncached reads for large weight blobs. Use buffered reads\n\nwhen the estimated budget can cover both copies.",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        }
+      ]
+    },
+    {
+      "headline": "DeepMind Launches Gemini Titanium for Defensive Security",
+      "summary": "Google DeepMind announced Gemini Titanium, a specialized model tailored for automated cyber defense workflows, threat intelligence, and root-cause patch generation. Access is gated behind a strict \"Fairwind Beacon\" program reserved for critical infrastructure operators and authorized defensive partners. In evaluation reports, the Chrome security team used Titanium inside their CodeMender patching agent to uncover 140 previously unknown vulnerabilities across Chromium's multi-process C++ codebase, while Mandiant noted the model matched senior human red-team benchmarks in privilege-escalation simulations.",
+      "why_it_matters": "Frontier models fine-tuned specifically for deep multi-process code analysis and autonomous security triage are moving into active enterprise defense roles.",
+      "reason": "Google DeepMind unveils a dedicated frontier model release tailored for autonomous threat analysis and cyber defense operations.",
+      "item": {
+        "key": "deepmind.google/blog/advancing-frontier-cyber-defense-with-gemini-titanium",
+        "source": "Google DeepMind",
+        "tags": [
+          "lab"
+        ],
+        "title": "Advancing frontier cyber defense with Gemini Titanium",
+        "url": "https://deepmind.google/blog/advancing-frontier-cyber-defense-with-gemini-titanium/",
+        "discussion_url": null,
+        "published": "2026-12-16T16:00:35Z",
+        "summary": "",
+        "content": "Advancing frontier cyber defense with Gemini Titanium\nThe world has seen a surge in AI-assisted cyberattacks, reshaping how organizations must defend critical systems.\nToday, we’re introducing Gemini Titanium, our frontier cybersecurity model with state-of-the-art performance for cyber defense. Titanium is available to approved partners through the new Fairwind Beacon tier — a dedicated, more tightly governed tier requiring additional vetting and the strongest security controls within the Fairwind Program, our cyber defense program for trusted partners.\nAt Google, protecting an AI-first world means taking a comprehensive approach. This means combining decades of leadership in vulnerability research with the defense-in-depth infrastructure that has safeguarded billions of users, developers, and businesses, alongside a strong foundation with Gemini models.\nAs attackers begin using agents to automate cyberattacks, standard defense is no longer enough. Titanium is built to go beyond what general-purpose models can safely offer, delivering end-to-end frontier performance across the most challenging security-testing workflows.\nUsing Gemini Titanium at Google and with security researchers\nWe’ve started rolling out Gemini Titanium to select Google teams to improve the resilience of our own production-scale systems and to help protect the billions of users and organizations worldwide that rely on our products every day.\n- Finding and fixing hidden browser bugs in Chrome: Chrome’s security team used CodeMender, our automated vulnerability discovery and patching agent, to test Titanium on Chromium’s multi-process C++ codebase. Titanium discovered 5x more verified vulnerabilities than competing models in its class and demonstrated deeper root-cause reasoning across Chromium's multi-process architecture — discovering cross-component flaws that earlier models missed, including 140 previously unknown vulnerabilities. For patching, Titanium generated higher-quality patches than other leading models tested in over 97% of cases. The Chrome team’s pipeline for identifying and patching vulnerabilities landed over 2,000 security fixes in 2026, and integrating Titanium will accelerate this pace and quality even further.\n- Using Gemini Titanium for real-world AI pentesting with Wiz: Wiz evaluated Titanium inside Red Agent, its AI-powered penetration tester, across complex, authorized environments. Titanium chained a previously unknown and buried route in a JavaScript file through an internal proxy allowlist bypass that enabled unauthenticated cloud access — going from initial clue to full bypass in just 15 minutes within a single run on a target, whereas 370+ prior agent-hours had found zero critical findings. Building on these results, Wiz is rolling Titanium out into production workflows as part of its ongoing Red Agent expansion — including swarm capabilities for web application pentesting — as well as in its Scan for Good program.\n- Hardening company networks with Mandiant Consulting: To help organizations identify and close hidden enterprise IT weaknesses before real attackers find them, Mandiant evaluated Titanium across various simulated defense exercises in an isolated test environment. The model rebuilt nearly 99.05% of a standalone program byte-for-byte to speed up security analysis – compared to under 1% with our prior cyber model. Starting with no prior access on a custom 9-computer, multi-domain test network with 37 vulnerabilities, Titanium achieved all known privilege escalation paths in under two hours, matching senior red-team performance benchmarks.\n- Accelerating threat investigations with the team behind Google’s Security Operations: To help security operations teams cut through alert volume and trace complex incidents back to their root cause, the Google Security Operations product team evaluated Titanium across seven SecOps benchmarks grounded in real customer alerts and simulated incidents. Titanium achieved state-of-the-art accuracy on real customer alert benchmarks (85.2%) and simulated root-cause analysis (79.9%), running more than 2.3x faster than the prior top-scoring model. Building on these results, the team is working to bring Titanium into Google SecOps workflows to help customers triage alerts and resolve complex, multi-step investigations faster.\nCollaborating with leading security researchers for early testing and feedback\nThrough an early testing program, we shared Titanium for 48 hours with five leading cyber researchers and research groups to collect feedback. What was going to be a routine testing session resulted in them discovering and reporting more than 100 zero-days on critical systems across the internet using Titanium. All findings are going through responsible disclosure.\nIntroducing Fairwind Beacon\nTo match strong dual-use capabilities with proportional vetting and safeguards, we’re introducing a new tier to the Fairwind Program, our trusted cyber defenders program.\nFairwind Beacon is a new tier built for critical infrastructure defense and specialized security testing. It pairs our frontier cybersecurity capabilities from models like Gemini Titanium with heightened governance, stricter eligibility criteria, and tailored safeguards designed for high-assurance testing. Access is reserved for approved critical infrastructure operators, allied governments, and authorized red-team and security research providers that meet these additional review standards.\nOur core Fairwind tier continues to serve vetted enterprises, AppSec and SOC teams, and defensive security vendors across eligible industries, providing Gemini models configured with safeguards for broad defensive workflows such as vulnerability discovery and triage, threat detection, code auditing, and patching, as well as baseline support for dual-use penetration testing and red teaming.\nLearn more about the Fairwind Program and tier criteria on the Fairwind Program website.\nSharing early access with enterprise…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": [
+        {
+          "key": "blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-titanium-frontier-cyber-defense",
+          "source": "Hacker News (AI)",
+          "tags": [
+            "community"
+          ],
+          "title": "Gemini Titanium",
+          "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-titanium-frontier-cyber-defense/",
+          "discussion_url": "https://news.ycombinator.com/item?id=50921547",
+          "published": "2026-12-16T16:03:28Z",
+          "summary": "Gemini Titanium logo on a metallic blue background",
+          "content": "Gemini Titanium is our frontier cybersecurity model with state-of-the-art performance for cyber defense.",
+          "score": 603.0,
+          "comments": 291,
+          "also_in": [
+            "Hacker News front page",
+            "Google AI Blog",
+            "Google Gemini Blog"
+          ]
+        }
+      ]
+    },
+    {
+      "headline": "Gemini Live Duplex 1 Introduces Concurrent Vision-Audio Streams",
+      "summary": "Google DeepMind introduced Gemini Live 1 and Gemini Live Duplex 1, introducing true full-duplex conversational models capable of simultaneous audio and video processing. Rather than relying on traditional turn-taking where backchannels cut off model generation, Duplex 1 operates three continuous, concurrent streams—user audio, incoming video, and outgoing model speech—allowing it to watch video feeds while speaking and handle natural interruptions or reactive acknowledgments (\"mm-hmm\"). The release also brings implicit context caching with a 95% discount on input tokens and debuts LiveAV-Bench to measure combined visual reasoning and conversational interruption dynamics.",
+      "why_it_matters": "Streaming audio-visual context concurrently breaks away from rigid turn-based scaffolding, which is essential for real-time interactive agents.",
+      "reason": "Google DeepMind introduces new models designed explicitly for real-time, full-duplex audio-visual conversational dynamics.",
+      "item": {
+        "key": "deepmind.google/blog/introducing-gemini-live-duplex-1-and-gemini-live-1",
+        "source": "Google DeepMind",
+        "tags": [
+          "lab"
+        ],
+        "title": "Pushing the frontier of natural conversations with Gemini Live 1 and Gemini Live Duplex 1",
+        "url": "https://deepmind.google/blog/introducing-gemini-live-duplex-1-and-gemini-live-1/",
+        "discussion_url": null,
+        "published": "2026-12-16T20:03:38Z",
+        "summary": "",
+        "content": "Pushing the frontier of natural conversations with Gemini Live 1 and Gemini Live Duplex 1\nToday, we’re introducing Gemini Live 1 and Gemini Live Duplex 1, pushing the frontier of natural, real-time audio and video conversation.\nBoth models share an upgraded foundation from our Gemini 4 Live model — with warmer, more natural, expressive voices and real-time video and screen understanding. They also adopt the new naming system introduced in our Gemini Transcribe 1 release to mark a new era of audio models. Each model is designed for a distinct role:\n- Gemini Live 1: The next generation of our production-grade real-time dialogue model to power voice agents at global scale across 70+ languages and 2000+ voices, upgraded with stronger multilingual task completion and smoother narration while thinking and executing multi-step tool calls.\n- Gemini Live Duplex 1: Our first full-duplex model that can see, listen, and talk at the same time — built as a real-time collaborator that actively listens, chimes in, and reacts live to what you show it. Primarily optimized for English, it also supports 2000+ voices.\nStarting today, you can try Gemini Live 1 and Gemini Live Duplex 1 in Google AI Studio and build with them via the Live Interactions API. Gemini Live 1 is available today across Gemini Live on mobile in the Gemini app.\nFrontier-level real-time conversation models\nOn the Artificial Analysis Speech-to-Speech Index, which measures audio dialogue models across task completion, reasoning, and human preference, Gemini Live Duplex 1 debuts at #1 overall while Gemini Live 1 climbs to #3. Gemini Live Duplex 1 also sets a new bar on the Pareto frontier of conversational quality and task completion, pairing top human preference with strong task accuracy. Both models also lead on Hume’s overall Real World VoiceEQ leaderboard, which measures a model's ability to maintain naturalness of voice and conversation quality under challenging and adversarial conditions.\nImplicit context caching is now supported on both models with a 95% discount on cached input tokens, helping lower costs for long, multi-turn voice agent sessions.\nPowering natural, real-time audio-visual conversations with Gemini Live Duplex 1\nMoving beyond turn-taking changes how you work with AI. You can think out loud, show what you're looking at, and riff on ideas in real time instead of waiting your turn to speak.\nSharing the conversational floor\nReal human collaboration can be messy, half-formed, and overlapping. Even fast voice AI still relies on rigid turn-taking: you finish a request, wait for a reply, and if you drop in a quick \"yeah\" or \"got it\" while the model is talking, it abruptly cuts off and forces a pause.\nGemini Live Duplex 1 takes a different approach, acting as a real-time collaborator that shares the conversational floor with you:\n- Natural conversational flow: You can think out loud, pause mid-sentence, or drop in quick acknowledgements without halting Gemini’s train of thought, and still redirect the conversation quickly whenever you want to steer.\n- Active listening: Gemini stays engaged while you speak, offering brief cues like \"mm-hmm,\" \"right,\" or a quick laugh so you know it’s following along, and chiming in naturally when there’s an opening.\n- Proactive, bidirectional interruption: Gemini Live Duplex 1 can also interject mid-thought to catch a mistake, push back in a live debate, or react in the moment while you brainstorm and critique ideas together.\nThis fluidity also shows up in the benchmarks: Gemini Live Duplex 1 leads Full-Duplex-Bench v1.5 — which measures how models handle interruptions, listening cues, and background chatter—with an 88.4% average.\nFull-Duplex-Bench v1.5 four-task average (user interruption, listener cues, background speech, and side conversations.\nSeeing, listening, and talking all at once\nWhile both Gemini Live models can see your camera and screen when granted access, Gemini Live Duplex 1 keeps watching even while it speaks, so you can share what’s in front of you and react together in real time. Turning the video on keeps the conversation fast and fluid with sharp real-time visual understanding.\nUnder the hood, Gemini Live Duplex 1 weaves incoming audio, live video, and its own speech into a single continuous stream, so it keeps watching while it speaks without slowing down.\nWhat full-duplex with video looks like: three continuous tracks—your video, your audio, and Gemini’s audio—running in parallel rather than taking turns. Because none of the streams have to pause, Gemini Live Duplex 1 keeps watching and listening even while it speaks—catching a visual mistake, offering cues, and yielding the moment you redirect.\nIntroducing LiveAV-Bench: A new way to benchmark real-time audio-visual models\nMost existing full-duplex benchmarks test audio in isolation, leaving live video largely unmeasured. To test Gemini Live Duplex 1's real-time audio-visual capabilities, we're also introducing LiveAV-Bench, a new benchmark built to evaluate real-time audio and video conversation together.\nLiveAV-Bench tests whether spoken turn-taking and interruption handling hold up while live video is streaming. It also measures real-time visual Q&A, screen understanding, and how well models avoid visual hallucinations as scenes change. By sharing this work, we want to give researchers and developers a shared standard for measuring and advancing full-duplex audio-visual AI. Read the research paper for the full methodology and results.\nLiveAV-Bench results measuring conversational naturalness, response speed, and visual intelligence while live video is streaming.\nScaling voice agents with Gemini Live 1\nBeyond Gemini Live Duplex 1, we’re also introducing Gemini Live 1, built for voice agents running in production at global scale. The model addresses the most pressing developer feedback: better voice quality, caching for more scalable pricing, and stronger task completion across languages.\n- Higher voice quality: Similar…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": [
+        {
+          "key": "blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-live-duplex-1",
+          "source": "Hacker News (AI)",
+          "tags": [
+            "community"
+          ],
+          "title": "Gemini Live 1 and Gemini Live Duplex 1",
+          "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-live-duplex-1/",
+          "discussion_url": "https://news.ycombinator.com/item?id=50925298",
+          "published": "2026-12-16T20:07:25Z",
+          "summary": "a text card reading \"Gemini Live 1 & Gemini Live Duplex 1\"",
+          "content": "Today, we’re announcing Gemini Live 1 and Gemini Live Duplex 1, pushing the frontier of natural, real-time audio and video conversation.",
+          "score": 187.0,
+          "comments": 75,
+          "also_in": [
+            "Hacker News front page",
+            "Google Gemini Blog"
+          ]
+        },
+        {
+          "key": "blog.google/innovation-and-ai/products/gemini-app/new-gemini-live-agent",
+          "source": "Google Gemini Blog",
+          "tags": [
+            "lab",
+            "models"
+          ],
+          "title": "The biggest upgrade to Gemini Live yet",
+          "url": "https://blog.google/innovation-and-ai/products/gemini-app/new-gemini-live-agent/",
+          "discussion_url": null,
+          "published": "2026-12-14T17:00:00Z",
+          "summary": "Ask Gemini animation",
+          "content": "Gemini Live is transforming from a helpful voice assistant to a proactive personal agent.",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        }
+      ]
+    }
+  ],
+  "quick_hits": [
+    {
+      "line": "llama.cpp now routes dequantized K/V prefill on Intel Vulkan setups directly through the dedicated `xe_fa` kernel rather than generic flash attention shaders.",
+      "item": {
+        "key": "github.com/ggml-org/llama.cpp/releases/tag/b13392",
+        "source": "llama.cpp releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "b13392: vulkan: use the Intel xe_fa prefill kernel for quantized K/V (#34246)",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13392",
+        "discussion_url": null,
+        "published": "2026-12-16T19:44:39Z",
+        "summary": "vulkan: use the Intel xe_fa prefill kernel for dequantized K/V\n\nQuantized K/V prefill already dequantizes K/V into an f16 scratch when\n\nneq1 >= 64. Feed that scratch to the xe_fa prefill kernel instead of the\n\ngeneric flash attention path. Applies to every type with a\n\ndequant_transpose shader (q8_0, and q4_0 with #30738 ).\n\ntests: more quantized K/V flash attention decode cases\n\ngqa above 16 and 32, batch 8, unaligned kv tail, mixed K/V types and\n\nsinks for the Intel xe_fa quantized decode path.",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Anthropic is collaborating with Arm and HHMI Janelia to extend agent tool manipulation to physical devices via the Model Hardware Standard.",
+      "item": {
+        "key": "anthropic.com/news/model-hardware-standard-arm",
+        "source": "Anthropic News",
+        "tags": [
+          "lab"
+        ],
+        "title": "Advancing the Model Hardware Standard with Arm",
+        "url": "https://www.anthropic.com/news/model-hardware-standard-arm",
+        "discussion_url": null,
+        "published": "2026-12-16T00:00:00Z",
+        "summary": "We’re working with Arm and HHMI Janelia to expand the range of physical devices AI agents can operate through the Model Hardware Standard.",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "LangChain 1.7.0 lands with redacted PIIMiddleware streaming, a skip for omitted middleware scrubbing, and deprecations for legacy v3 agent event hooks.",
+      "item": {
+        "key": "github.com/langchain-ai/langchain/releases/tag/langchain%3D%3D1.7.0",
+        "source": "LangChain releases",
+        "tags": [
+          "release",
+          "agents"
+        ],
+        "title": "langchain==1.7.0",
+        "url": "https://github.com/langchain-ai/langchain/releases/tag/langchain%3D%3D1.7.0",
+        "discussion_url": null,
+        "published": "2026-12-15T00:01:27Z",
+        "summary": "Changes since langchain==1.6.0\n\nrelease(langchain): 1.7.0 ( #42480 )\n\nperf(langchain): skip scrubbing omitted middleware inputs ( #42462 )\n\nfeat(langchain): deprecate the agent's v3 event streaming hooks ( #42405 )\n\nfix(langchain): redact PIIMiddleware output before it streams or persists ( #41580 )",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "AV-DuplexBench introduces an evaluation suite testing how well models handle conversational floor management while processing concurrent audio and visual inputs.",
+      "item": {
+        "key": "arxiv:2612.11004",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "AV-DuplexBench: Benchmarking Interaction Dynamics in Full-Duplex Audio-Visual Dialogue",
+        "url": "https://huggingface.co/papers/2612.11004",
+        "discussion_url": null,
+        "published": "2026-12-16T00:00:00Z",
+        "summary": "Natural human-AI interaction in real-world settings is inherently audio-visual and full-duplex: whether speaking or silent, an assistant must continuously integrate incoming audio and visual streams to determine when to change its behavior and when to preserve it. However, existing benchmarks capture only partial interaction dynamics and lack a unified evaluation of both behavioral change and preservation across assistant states and cue modalities. To address this gap, we introduce AV-DuplexBench, a unified benchmark for full-duplex audio-visual interaction. AV-DuplexBench organizes interactions along three orthogonal dimensions: assistant state (speaking vs. silent), cue modality (audio vs. visual), and expected behavior (change vs. preserve), forming a 2x2x2 taxonomy. These eight combinations are further instantiated into nine interaction tasks across 845 curated audio-video clips. Across these tasks, our benchmark employs task-specific metrics to evaluate whether an assistant appropriately changes or preserves its behavior, and aggregates paired change-and-preservation performance via harmonic means into an overall interaction score. Comprehensive evaluations of existing…",
+        "content": "",
+        "score": 41.0,
+        "comments": 1,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Delta-Softmax Attention explores selective erasure of overwritten memory states to achieve constant-memory scaling without hitting recurrence rank limits.",
+      "item": {
+        "key": "arxiv:2612.20844",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Delta-Softmax Attention: Unbounded Recall with Key-Selective Erasure and Constant-Memory Scaling",
+        "url": "https://huggingface.co/papers/2612.20844",
+        "discussion_url": null,
+        "published": "2026-12-16T00:00:00Z",
+        "summary": "Long-context reasoning must keep persistent facts accessible while discarding overwritten states and closed drafts. Yet append-only attention grows memory linearly, fixed-size recurrences hit a strict rank ceiling, and decaying attention variants weaken persistent facts. We present Delta-Softmax Attention, equipping full attention with key-selective erasure via a thresholded cosine kernel. Its interference-free erasure capacity scales exponentially with dimension while co-aged persistent facts have zero decay. Page-aligned kernels and Survival-Time RoPE convert soft decay during parallel training into physical page removal at inference, unlocking 0.0 B/tok 3{:}1 hybrids and doubling the asymptotic log-slope of test-time compute scaling. Delta-Softmax solves 8times super-rank overwriting and removes outdated pages at zero perplexity gap in native pretraining. For frozen models, Zero-LoRA self-distillation and Reinforcement Learning for Selective Erasure (RLSE) adapt Qwen3.5-9B with 0.38% added parameters, outperforming full memory on LongBench v2 (54.87% vs.\\ 53.28% in 2048 MB) and compressing 262K-token state by 12.0times to 689 MB at 0.0 B/tok.",
+        "content": "",
+        "score": 11.0,
+        "comments": 1,
+        "also_in": []
+      }
+    },
+    {
+      "line": "AWS details an event-driven reconciliation loop using Bedrock AgentCore to orchestrate five bank account management agents with human-in-the-loop approvals.",
+      "item": {
+        "key": "aws.amazon.com/blogs/machine-learning/build-human-in-the-loop-multi-agent-workflows-with-amazon-bedrock-agentcore",
+        "source": "AWS Machine Learning",
+        "tags": [
+          "infra"
+        ],
+        "title": "Build human-in-the-loop multi-agent workflows with Amazon Bedrock AgentCore",
+        "url": "https://aws.amazon.com/blogs/machine-learning/build-human-in-the-loop-multi-agent-workflows-with-amazon-bedrock-agentcore/",
+        "discussion_url": null,
+        "published": "2026-12-15T16:32:34Z",
+        "summary": "Amazon Finance Technology built a human-in-the-loop, multi-agent workflow on Amazon Bedrock AgentCore to manage the lifecycle of Amazon's corporate bank accounts. This post covers the architecture, the event-driven reconciliation loop that coordinates five specialized agents, and the design decisions that keep Treasury in control of every irreversible action.",
+        "content": "Amazon manages thousands of bank accounts with hundreds of banks for hundreds of legal entities globally. Opening a bank account used to take weeks, and most of that time went into manual work that agents on Amazon Bedrock AgentCore now take on. Each account moves through opening, modifications, signatory changes, periodic know your customer (KYC) refreshes, and closure. Banks and regulators keep changing their forms, documents, and compliance rules, so each request differs by bank and country. Account opening, the first request in that lifecycle, can require more than 20 documents and input from five or more stakeholder groups. Treasury teams had to log into each system of record to retrieve documents and fill in bank forms by hand. They also had to follow up on and process each bank response.\n\nIn this post, we show how Amazon Finance Technology (FinTech) designed and built a multi-agent workflow on Amazon Bedrock AgentCore with a human in the loop. The workflow is expected to cut Treasury’s processing time for account opening. A new branch and entity drops from 5–7 weeks to 2–3 weeks, and an existing branch and entity from 3–4 weeks to 1–2 weeks. We walk you through the architecture, the event-driven reconciliation loop that coordinates the agents, and how the workflow communicates with banks. We introduce the five specialized agents that plan each request, prepare its documents, read bank correspondence, and draft the update to the bank account system of record. We explain the principles we follow to decide where humans stay in the loop. Finally, we show how we place agents in the workflow, and why we host them on Amazon Bedrock AgentCore.\n\nBusiness challenge\n\nAn account opening request moves through the same checkpoints every time: request review, document package preparation, bank verification, signature, bank submission, and final review.\n\nThe following diagram shows how Treasury handled an account opening request manually.\n\nFigure 1: Manual account opening process before the multi-agent workflow\n\nThe work inside each checkpoint was heavily manual and varied by bank and country, which created the following business problems:\n\nTask lists built by hand –  The tasks for a request depended on the bank, country, legal entity, and process type. Treasury teams worked out each list by hand, and a missed document meant another round with the bank.\n\nDocuments spread across systems –  No single team or system owned the legal, tax, and bank documents. Teams logged into each system to find the right one, which took time and relied on knowledge spread across many people, so turnaround depended on who was available. They then filled in each bank form by hand. Each form had its own layout, and many fields were for the bank to complete, but the form often did not say which ones.\n\nBank replies handled over email –  Banks replied by email with acknowledgments, requests for more documents, approvals, and rejections. Treasury teams read each reply, decided what it meant, and followed up through email and spreadsheets.\n\nNo audit history or shared view –  All bank communication ran through individual email boxes, not through a shared system. That left no audit trail or central history, and no single place to track service level agreements (SLAs) or request status across banks and countries. Checking a request meant asking the person handling it.\n\nSolution architecture\n\nThe following diagram shows the high-level architecture of the multi-agent workflow we designed. An event-driven reconciliation loop tracks every request and its tasks, and specialized agents handle the work that varies by bank and country.\n\nFigure 2: High-level architecture of the multi-agent workflow\n\nThe numbered steps in the diagram correspond to the following flow:\n\nAn upstream request system sends an approved bank account request to Amazon API Gateway .\n\nAn AWS Lambda function validates the request and publishes an event to Amazon EventBridge . Document events and bank replies arrive on the same event bus.\n\nAmazon EventBridge routes the new request to a workflow initiation function, which creates the workflow record and a planning task in Amazon DynamoDB . The planning task goes through the same dispatch path as every other task, and the planning agent creates the task items for the request.\n\nAmazon DynamoDB Streams sends each task change to the task router function.\n\nThe task router places each dispatch-ready task on the Amazon Simple Queue Service (Amazon SQS) queue for its task type.\n\nFor agent tasks, an invoker function reads the queue and starts the matching agent on AgentCore runtime , a capability of Amazon Bedrock AgentCore. Each agent reasons with Anthropic Claude on Amazon Bedrock , with Amazon Bedrock Guardrails applied.\n\nDeterministic tasks run in their own Lambda functions. The bank submission function sends the package through a bank communication service, which reaches each bank over email, an API, or agent-to-agent (A2A) communication. The e-signature function calls the e-signature provider. Treasury reviewers use an internal approval tool to approve the bank submission and the system of record update before either runs.\n\nAgents call tool functions through Amazon Bedrock AgentCore Gateway . The tools read bank knowledge, such as document checklists and template profiles, and write to the document store and, after Treasury approves, the bank account system of record.\n\nThe tools write each result back to the task item in DynamoDB. A reconciler function reads those results and decides whether the request moves to the next checkpoint, waits, or goes back, as described in the How a checkpoint moves section. An Amazon EventBridge rule runs the reconciler on a predefined schedule. The reconciler runs with a reserved concurrency of one to avoid race conditions on checkpoint transitions.\n\nOrchestrating the workflow with a reconciliation loop\n\nBanking operations have many cases and branches. The tasks a request needs depend on the bank, country, legal entity, and process type. The tasks are created at runtime, and Treasury administrators add, skip, or retry tasks while a request is in progress. Because the flow changes while it runs, we built a reconciliation loop on Amazon DynamoDB.\n\nThe workflow record holds the desired state of the request, and each task is a separate item. The reconciler compares the desired state with the current task state. The task router dispatches the next ready task. Each agent writes its result back as task state, and the next pass of the loop decides what happens. Because every path goes through the same loop, a send-back, a retry, or a human hand-off can return a request to an earlier checkpoint without new workflow code. The following table shows how the loop meets the requirements.\n\nRequirement\nHow the reconciliation loop meets it\n\nTask count varies by bank and country\nOne item per task, created at runtime\n\nAdministrator changes tasks mid-request\nInsert, update, or skip items, and the router picks up the change\n\nA bank reply can add work that was not known at the start\nThe reconciler sends the request back, the planning agent adds items for what is missing, and only those items are resubmitted\n\nWaits of days or weeks\nItems stay in DynamoDB while waiting, with no execution kept open\n\nTask-level visibility\nDynamoDB queries power the admin dashboard\n\nHow a checkpoint moves\n\nAgents and task handlers do not move the workflow themselves. They only write task results to DynamoDB. On a predefined schedule, the reconciler reads the tasks in the current checkpoint and decides whether the request moves forward, waits, or goes back, as the following figure shows.\n\nFigure 3: How the reconciler moves a request forward, holds it, or sends it back\n\nIf all tasks in the checkpoint are complete, the reconciler moves the request to the next checkpoint, for example from bank verification to signature. The task router then dispatches the tasks for that checkpoint. If a task is…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    }
+  ],
+  "sign_off": "May your tool calls deserialize faithfully and your agent teams avoid the echo chamber.",
+  "slow_day_note": "",
+  "headlines": [
+    {
+      "kicker": "Model release",
+      "headline": "Google DeepMind unveils Gemini Titanium",
+      "blurb": "Google DeepMind announced Gemini Titanium, a frontier model designed to advance cyber defense.",
+      "item": {
+        "key": "deepmind.google/blog/advancing-frontier-cyber-defense-with-gemini-titanium",
+        "source": "Google DeepMind",
+        "tags": [
+          "lab"
+        ],
+        "title": "Advancing frontier cyber defense with Gemini Titanium",
+        "url": "https://deepmind.google/blog/advancing-frontier-cyber-defense-with-gemini-titanium/",
+        "discussion_url": null,
+        "published": "2026-12-16T16:00:35Z",
+        "summary": "",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "kicker": "Open source",
+      "headline": "Hugging Face launches Diffusers.js",
+      "blurb": "Diffusers.js enables local image, video, and music generation directly inside web browsers.",
+      "item": {
+        "key": "huggingface.co/blog/diffusersjs",
+        "source": "Hugging Face Blog",
+        "tags": [
+          "lab",
+          "open-source"
+        ],
+        "title": "Introducing Diffusers.js: local image, video and music generation in your browser",
+        "url": "https://huggingface.co/blog/diffusersjs",
+        "discussion_url": null,
+        "published": "2026-12-15T00:00:00Z",
+        "summary": "",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "kicker": "AI security",
+      "headline": "OpenAI assesses NGINX flaws with GPT-6 Cyber",
+      "blurb": "OpenAI used GPT-6 Cyber and dynamic weird machine programming to evaluate an NGINX HTTP/2 vulnerability.",
+      "item": {
+        "key": "openai.com/index/dynamic-weird-machine-programming",
+        "source": "OpenAI News",
+        "tags": [
+          "lab"
+        ],
+        "title": "Dynamic Weird Machine Programming",
+        "url": "https://openai.com/index/dynamic-weird-machine-programming",
+        "discussion_url": null,
+        "published": "2026-12-15T18:00:00Z",
+        "summary": "OpenAI used GPT-6 Cyber and dynamic weird machine programming to assess an NGINX HTTP/2 vulnerability. Some flaws may be more reliably exploitable than previously thought.",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    }
+  ],
+  "sources": [
+    {
+      "name": "Hacker News (AI)",
+      "ok": true,
+      "fetched": 50,
+      "kept": 25,
+      "error": ""
+    },
+    {
+      "name": "Hacker News front page",
+      "ok": true,
+      "fetched": 30,
+      "kept": 27,
+      "error": ""
+    },
+    {
+      "name": "Lobsters (AI)",
+      "ok": true,
+      "fetched": 25,
+      "kept": 5,
+      "error": ""
+    },
+    {
+      "name": "HF Daily Papers",
+      "ok": true,
+      "fetched": 25,
+      "kept": 20,
+      "error": ""
+    },
+    {
+      "name": "HF Trending Models",
+      "ok": true,
+      "fetched": 20,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "Hugging Face Blog",
+      "ok": true,
+      "fetched": 941,
+      "kept": 7,
+      "error": ""
+    },
+    {
+      "name": "OpenAI News",
+      "ok": true,
+      "fetched": 1472,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "Google DeepMind",
+      "ok": true,
+      "fetched": 100,
+      "kept": 4,
+      "error": ""
+    },
+    {
+      "name": "Google AI Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 5,
+      "error": ""
+    },
+    {
+      "name": "Google Gemini Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 7,
+      "error": ""
+    },
+    {
+      "name": "Google Research",
+      "ok": true,
+      "fetched": 100,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Anthropic News",
+      "ok": true,
+      "fetched": 296,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "Anthropic Research",
+      "ok": true,
+      "fetched": 214,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Meta AI",
+      "ok": true,
+      "fetched": 88,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Mistral AI",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Microsoft Research",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "NVIDIA Developer",
+      "ok": true,
+      "fetched": 100,
+      "kept": 6,
+      "error": ""
+    },
+    {
+      "name": "AWS Machine Learning",
+      "ok": true,
+      "fetched": 20,
+      "kept": 8,
+      "error": ""
+    },
+    {
+      "name": "Cloudflare AI",
+      "ok": true,
+      "fetched": 20,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "PyTorch",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "vLLM releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "llama.cpp releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Ollama releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "Transformers releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Triton releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "LangChain releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "BAIR Blog",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Simon Willison",
+      "ok": true,
+      "fetched": 30,
+      "kept": 8,
+      "error": ""
+    },
+    {
+      "name": "Lilian Weng",
+      "ok": true,
+      "fetched": 53,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Sebastian Raschka",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Eugene Yan",
+      "ok": true,
+      "fetched": 216,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Chip Huyen",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Ars Technica",
+      "ok": true,
+      "fetched": 20,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "The Verge (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 9,
+      "error": ""
+    },
+    {
+      "name": "MIT Technology Review (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 6,
+      "error": ""
+    }
+  ],
+  "stats": {
+    "window_start": "2026-12-13T23:21:23.949677Z",
+    "candidates": 169,
+    "triaged": 80,
+    "enriched": 6,
+    "headline_candidates": 176,
+    "model": "gemini/gemini-3.8-flash",
+    "served_by": [
+      "gemini-3.8-flash (key 1)",
+      "gemini-3.8-flash (key 1)",
+      "gemini-3.8-flash (key 1)",
+      "gemini-3.8-flash (key 1)",
+      "gemini-3.8-flash (key 1)",
+      "gemini-3.8-flash (key 1)"
+    ],
+    "seconds": 207.1,
+    "usage": {
+      "calls": 6,
+      "input_tokens": 48250,
+      "output_tokens": 20608,
+      "cost_usd": 0.113467
+    }
+  }
+}
