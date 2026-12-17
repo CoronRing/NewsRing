@@ -1,94 +1,86 @@
-# Echo Traps, CUDA Graph Tracing, and OCI Agent Skills
+# Open MoEs, Harness Self-Improvement, and Swarm Distillation
 
-*2026-12-16 · 8 stories*
+*2026-12-17 · 7 stories*
 
-![Top AI stories for 2026-12-16](https://coronring.github.io/NewsRing/today.png)
+![Top AI stories for 2026-12-17](https://coronring.github.io/NewsRing/today.png)
 
-Today's highlights dig into failure modes in multi-agent orchestration, clean profiling for serving engines, and production harness security. We also get fresh frontier releases spanning defensive cybersecurity and full-duplex multimodal models.
+Today's selection focuses on practical infrastructure for autonomous systems, featuring new open-weight mixture-of-experts models and self-modifying execution harnesses. We also look at fresh evaluations targeting rapid agent sub-decisions and techniques for distilling multi-agent coordination into smaller footprints.
 
 ## Across AI today
 
-- **Google DeepMind unveils Gemini Titanium** Google DeepMind announced Gemini Titanium, a frontier model designed to advance cyber defense. ([deepmind.google](https://deepmind.google/blog/advancing-frontier-cyber-defense-with-gemini-titanium/))
-- **Hugging Face launches Diffusers.js** Diffusers.js enables local image, video, and music generation directly inside web browsers. ([huggingface.co](https://huggingface.co/blog/diffusersjs))
-- **OpenAI assesses NGINX flaws with GPT-6 Cyber** OpenAI used GPT-6 Cyber and dynamic weird machine programming to evaluate an NGINX HTTP/2 vulnerability. ([openai.com](https://openai.com/index/dynamic-weird-machine-programming))
+- **Anthropic Shares AI Biology Discoveries and $100M Fund** Anthropic published thousands of candidate biology discoveries found with Claude and offered up to $100 million in validation grants. ([anthropic.com](https://www.anthropic.com/conjectures))
+- **Mistral Releases Mistral 5 Nano and Flash** Mistral AI has released its new lightweight Mistral 5 Nano and Flash models. ([mistral.ai](https://mistral.ai/news/mistral-5/))
+- **PyTorch 2.16 Adds Mooncake Distributed Support** PyTorch 2.16 introduces Mooncake backend support in torch.distributed for distributed model transport. ([pytorch.org](https://pytorch.org/blog/pytorch-2-16-release-blog/))
 
-## 1. Why Multi-Agent Systems Drown Out Unique Facts
+## 1. Mistral drops open-weight MoE pair targeting single-GPU hosting
 
-When agents coordinate, repeated shared facts can crowd out decisive, unshared facts held by only a single agent—mirroring the human "hidden-profile trap." Under the standard setup, adding more agents actually worsens decision accuracy, dropping from 30.0% to 10.2% with 17 Gemma agents because every new agent echoes common information. To resolve this without retraining, researchers introduced a lightweight back-channel where agents broadcast 8-byte fingerprints of their fact holdings and relay only what recipients lack. This mechanism restored 17-agent Gemma accuracy to over 91% and scaled Qwen3.6-Plus from 20.7% to 96.6% while cutting overall token usage.
+Mistral released preview weights for Mistral 5 Nano and Flash, a pair of mixture-of-experts models developed with NVIDIA. Nano packs 95B total parameters with 7B active, running on a single Hopper GPU for $0.105 per million input tokens, while Flash uses 422B total and 24B active at $0.21 per million input tokens. Both models take top spots among open weights on the Artificial Analysis Intelligence Index and report preliminary refusal rates above 97.7% on cyber benchmarks. They are released under a modified MIT license that remains free until commercial usage hits high revenue thresholds.
 
-**Why it matters:** If your orchestrator treats multiple agents repeating the same finding as independent corroboration, it will systematically overweight shared background context over the one worker that found the critical needle.
+**Why it matters:** Gives agent developers concrete open-weight MoE options with low active parameter counts and explicit single-GPU memory requirements for local deployment.
 
-[huggingface.co](https://huggingface.co/papers/2612.24280) · via HF Daily Papers
+[mistral.ai](https://mistral.ai/news/mistral-5/) · [discussion](https://news.ycombinator.com/item?id=50940325) · [docs.mistral.ai](https://docs.mistral.ai/models/mistral-5-flash) · [huggingnews.com](https://huggingnews.com/ai/mistral-ai-releases-mistral-5-flash-and-nano-models-with-1m-context-wind-ad8fdff7) · [huggingface.co](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview) · via Hacker News (AI)
 
-## 2. PyTorch Maps CUDA Graph Kernels Back to Module Names
+## 2. Impulse agent tops MLE-bench using MCP integration
 
-Profiling inference engines like vLLM, SGLang, and TensorRT-LLM often results in opaque Nsight traces where CUDA Graph launches obscure which original PyTorch layers spawned the running GPU kernels. PyTorch merged a feature that builds this bridge at compile time: Inductor maps each kernel's PyTorch layer Fully Qualified Name to a persistent CUDA 13.1 graph node ID via `mark_kernels()`. Post-profiling, the trace is joined against this table, annotating cuBLAS, CUTLASS, and fused Triton kernels (joined as `op1 + op2`) back to their modules with zero runtime overhead.
+Impulse has introduced an automated machine learning engineer agent framework that achieved top results on OpenAI's MLE-bench. The system operates via a remote Model Context Protocol (MCP) server, integrating directly into developer clients like Claude Code and Codex. It executes setup workflows through hash-verified plugin installations and token authentication, allowing agents to run data preparation, feature engineering, model training, and deployment pipelines without requiring manual ML code.
 
-**Why it matters:** This eliminates the miserable guesswork of matching fused Triton kernels or library GEMMs back to specific model layers when hunting latency bottlenecks in compiled serving stacks.
+**Why it matters:** Demonstrates how specialized domain workflows and tool suites can be delivered to general-purpose developer agents via standardized MCP servers.
 
-[pytorch.org](https://pytorch.org/blog/performant-profiling-mapping-cuda-graph-kernels-to-fully-qualified-pytorch-layer-names/) · via PyTorch
+[impulselabs.ai](https://www.impulselabs.ai/) · [discussion](https://news.ycombinator.com/item?id=50936869) · via Hacker News front page
 
-## 3. Engineering Agent Harnesses for State and Sandboxing
+## 3. BOXBOX enables agent harnesses to self-improve mid-task
 
-AWS published an architectural teardown of Deep Insight, demonstrating production harness engineering when moving multi-agent workflows from local scripts to hosted runtimes. The architecture leverages Amazon Bedrock AgentCore runtime to execute long-running tasks lasting up to 8 hours while enforcing microVM-level kernel isolation per user session to separate CPU, memory, and filesystem states. Infrastructure considerations also tackle VPC-only private deployments via AWS PrivateLink and billing that meters only active CPU execution, avoiding charges during the 30% to 70% of wall time agents typically spend idling on network I/O wait.
+A new paper introduces BOXBOX, a framework allowing agents to recursively revise their own execution harnesses during long-running tasks. Using a new benchmark called PerfRace comprising 100 repository-level optimization problems, the system lets agents adjust their guidance, tools, and memory while hot-reloading the execution context. Under matched time budgets, BOXBOX achieved a 1.70x speedup at four hours, outperforming static harnesses and offline-optimized baselines.
 
-**Why it matters:** Moving agents past toy scripts requires dedicated harness infra that handles long session lifespans, sandboxed code execution, and network isolation.
+**Why it matters:** Moves past static agent harnesses by letting long-running agents dynamically patch their own orchestration context when encountering unexpected execution bottlenecks.
 
-[aws.amazon.com](https://aws.amazon.com/blogs/machine-learning/harness-engineering-in-practice-moving-deep-insight-from-development-to-production/) · via AWS Machine Learning
+[huggingface.co](https://huggingface.co/papers/2611.09218) · via HF Daily Papers
 
-## 4. CertMem: Inconsistent-Database Logic for Long-Term Memory
+## 4. AS1Bench exposes verifier failures in long agent trajectories
 
-Persistent agent memories typically break when conflicting statements cannot be strictly ordered by time or when downstream facts rely on earlier data that has since changed. Borrowing the concept of "certain answers" from database theory, CertMem models memories with key constraints, dependency rules, and source-validity partial priorities. Instead of forcing a speculative winner when updates clash, the engine queries across preferred repairs and only returns an answer if it holds across all of them; otherwise, it explicitly outputs that the fact is undetermined alongside the rationale. Experiments across three backbones show significant reductions in incorrect answers while reading substantially fewer tokens than full-context ingestion.
+Tencent released AS1Bench, a dataset of 15,696 items across 80 tasks designed to evaluate low-level 'System-One' sub-decisions such as skill routing, memory filtering, and trace scoring. Testing across 18 models revealed that decision performance drops significantly on agent-native tasks compared to traditional benchmarks. The primary failure modes centered on long-trajectory completion verification, multi-step failure localization, and knowing when to trigger reflection. The dataset relies on unanimous agreement between two frontier LLMs for label filtering, which may filter out harder edge cases.
 
-**Why it matters:** Persistent state needs rigorous conflict resolution rather than relying on an LLM's intuition to guess between contradictory memory logs.
+**Why it matters:** Highlights concrete failure modes in verifier and reflection loops, demonstrating that sub-decisions like trajectory completion are major bottlenecks in current harnesses.
 
-[huggingface.co](https://huggingface.co/papers/2612.24625) · via HF Daily Papers
+[huggingface.co](https://huggingface.co/papers/2612.22634) · via HF Daily Papers
 
-## 5. Packaging Agent Plugins and Skills as Signed OCI Artifacts
+## 5. SmolSwarm distills multi-agent coordination into 9B models
 
-NVIDIA is tackling supply chain security for agent capabilities by standardizing the distribution of skills and plugins as Open Container Initiative (OCI) packages. By serving artifacts via NGC using the OCI Referrers API, teams can bind instructions, reference scripts, SBOMs, and VEX vulnerability statements to cryptographic publisher signatures verified prior to local execution. The company also published an open-source Agent Package Specification alongside their internal SkillEvaluator harness to allow third-party registries and agent runners to validate plugin provenance in air-gapped or regulated enterprise networks.
+Hugging Face published SmolSwarm, an open recipe for training lightweight models to collaborate via shared message boards using self-distillation. By fine-tuning Qwen3.5-9B on its own successful multi-agent trajectory logs, a team of four post-trained agents matched the benchmark accuracy of sixteen base-model agents while cutting token consumption and yielding a 2.4x latency speedup. Interestingly, fine-tuning models on solo solutions reduced overall team coordination, whereas training on collaborative traces improved both individual and swarm performance.
 
-**Why it matters:** Executable tools dynamically fetched by coding agents represent a massive attack vector unless treated like versioned, signed container artifacts.
+**Why it matters:** Provides a practical method to reduce token overhead in multi-agent orchestration by fine-tuning smaller models directly on successful swarm interaction logs.
 
-[developer.nvidia.com](https://developer.nvidia.com/blog/making-agentic-artifact-distribution-more-secure-with-verifiable-oci-packaged-skills/) · via NVIDIA Developer
+[huggingface.co](https://huggingface.co/blog/smolswarm) · via Hugging Face Blog
 
-## 6. Ollama v0.40.23-rc3 Fixes Tool Argument Ordering and Types
+## 6. ServiceNow releases MIT-licensed Apriel Agent Preview
 
-Ollama's latest release candidate patches a delicate tool-calling bug where nested JSON object key orders were altered during history decoding and replay, which had previously degraded models sensitive to publisher-prompt formats like inkling-2-mini. The update also corrects an issue where integer tool arguments like `1` rendered out as `1.0` in model message histories, adding unit and fuzz coverage across Gemma 4 and Qwen 3.6 pipelines. Additionally, the MLX runner gained support for GLM 5.3 and 5.3 Flash, integrating sparse attention, hybrid attention/vision, and expert tensor stacking.
+ServiceNow released Apriel Agent Preview, an open-weight enterprise model post-trained from Gemma 4 26B using roughly 12,500 GPU-hours. The post-training pipeline used synthetic verifiable task generation, staged SFT, teacher distillation, and an automated agent-driven model merging loop. The resulting checkpoint scores 38.83% on AutomationBench and 58.63% on EnterpriseOps Gym v1.1, surpassing baseline Gemma and peer open models on workflow automation while preserving general capabilities via response replay.
 
-**Why it matters:** Small serialization quirks—like rendering integers as floats or permuting argument keys in history turns—are quiet killers of reliable structured tool execution.
+**Why it matters:** Offers open weights and a detailed post-training recipe specialized for tool-use, enterprise API operations, and multi-application workflows.
 
-[github.com](https://github.com/ollama/ollama/releases/tag/v0.40.23-rc3) · [github.com](https://github.com/ollama/ollama/releases/tag/v0.40.23-rc4) · [github.com](https://github.com/ollama/ollama/releases/tag/v0.40.23) · via Ollama releases
+[huggingface.co](https://huggingface.co/papers/2612.25636) · via HF Daily Papers
 
-## 7. DeepMind Launches Gemini Titanium for Defensive Security
+## 7. NVIDIA architecture pairs OpenShell sandboxes with Temporal state
 
-Google DeepMind announced Gemini Titanium, a specialized model tailored for automated cyber defense workflows, threat intelligence, and root-cause patch generation. Access is gated behind a strict "Fairwind Beacon" program reserved for critical infrastructure operators and authorized defensive partners. In evaluation reports, the Chrome security team used Titanium inside their CodeMender patching agent to uncover 140 previously unknown vulnerabilities across Chromium's multi-process C++ codebase, while Mandiant noted the model matched senior human red-team benchmarks in privilege-escalation simulations.
+NVIDIA detailed a reference stack for long-running simulation agents, combining OpenShell for policy-enforced sandboxing, NeMo Relay for intent tracing, and Temporal for workflow durability. The setup decouples execution environments from state management; if a sandbox is torn down during a multi-hour human approval pause, Temporal rebuilds it in 17 seconds with exact recorded grants. NeMo Relay operates alongside the runtime to audit whether requested tool actions match user intent, catching policy-compliant but unintended execution choices.
 
-**Why it matters:** Frontier models fine-tuned specifically for deep multi-process code analysis and autonomous security triage are moving into active enterprise defense roles.
+**Why it matters:** Addresses practical infrastructure challenges around sandbox security, intent monitoring, and state survival across agent pauses or host crashes.
 
-[deepmind.google](https://deepmind.google/blog/advancing-frontier-cyber-defense-with-gemini-titanium/) · [blog.google](https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-titanium-frontier-cyber-defense/) · via Google DeepMind
-
-## 8. Gemini Live Duplex 1 Introduces Concurrent Vision-Audio Streams
-
-Google DeepMind introduced Gemini Live 1 and Gemini Live Duplex 1, introducing true full-duplex conversational models capable of simultaneous audio and video processing. Rather than relying on traditional turn-taking where backchannels cut off model generation, Duplex 1 operates three continuous, concurrent streams—user audio, incoming video, and outgoing model speech—allowing it to watch video feeds while speaking and handle natural interruptions or reactive acknowledgments ("mm-hmm"). The release also brings implicit context caching with a 95% discount on input tokens and debuts LiveAV-Bench to measure combined visual reasoning and conversational interruption dynamics.
-
-**Why it matters:** Streaming audio-visual context concurrently breaks away from rigid turn-based scaffolding, which is essential for real-time interactive agents.
-
-[deepmind.google](https://deepmind.google/blog/introducing-gemini-live-duplex-1-and-gemini-live-1/) · [blog.google](https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-live-duplex-1/) · [blog.google](https://blog.google/innovation-and-ai/products/gemini-app/new-gemini-live-agent/) · via Google DeepMind
+[developer.nvidia.com](https://developer.nvidia.com/blog/controlling-and-tracing-durable-simulation-agents-with-nvidia-openshell-and-nvidia-nemo-relay/) · via NVIDIA Developer
 
 ## Quick hits
 
-- llama.cpp now routes dequantized K/V prefill on Intel Vulkan setups directly through the dedicated `xe_fa` kernel rather than generic flash attention shaders. ([github.com](https://github.com/ggml-org/llama.cpp/releases/tag/b13392))
-- Anthropic is collaborating with Arm and HHMI Janelia to extend agent tool manipulation to physical devices via the Model Hardware Standard. ([anthropic.com](https://www.anthropic.com/news/model-hardware-standard-arm))
-- LangChain 1.7.0 lands with redacted PIIMiddleware streaming, a skip for omitted middleware scrubbing, and deprecations for legacy v3 agent event hooks. ([github.com](https://github.com/langchain-ai/langchain/releases/tag/langchain%3D%3D1.7.0))
-- AV-DuplexBench introduces an evaluation suite testing how well models handle conversational floor management while processing concurrent audio and visual inputs. ([huggingface.co](https://huggingface.co/papers/2612.11004))
-- Delta-Softmax Attention explores selective erasure of overwritten memory states to achieve constant-memory scaling without hitting recurrence rank limits. ([huggingface.co](https://huggingface.co/papers/2612.20844))
-- AWS details an event-driven reconciliation loop using Bedrock AgentCore to orchestrate five bank account management agents with human-in-the-loop approvals. ([aws.amazon.com](https://aws.amazon.com/blogs/machine-learning/build-human-in-the-loop-multi-agent-workflows-with-amazon-bedrock-agentcore/))
+- Ollama release v0.40.24-rc0 adds prompt rendering support for MolmoWeb2 browser actions while stripping inherited Qwen3.5 tool-thinking artifacts. ([github.com](https://github.com/ollama/ollama/releases/tag/v0.40.24-rc0))
+- llama.cpp build b13441 fixes string tool argument parsing within its autoparser analysis probes. ([github.com](https://github.com/ggml-org/llama.cpp/releases/tag/b13441))
+- LangChain Core 1.9.5 patches stream event handling so failed runs properly emit error events under astream_events v2. ([github.com](https://github.com/langchain-ai/langchain/releases/tag/langchain-core%3D%3D1.9.5))
+- vLLM added native support for segmentation and text-free pointing capabilities in Molmo 3. ([huggingface.co](https://huggingface.co/blog/allenai/molmo3-vllm))
+- AWS introduced SageMaker AI optimizer, using an agentic loop to run prompt optimization, model testing, and fine-tuning experiments. ([aws.amazon.com](https://aws.amazon.com/blogs/machine-learning/from-baseline-to-best-model-customizing-and-hosting-models-with-sagemaker-ai-optimizer/))
+- Users report Claude Opus 5.5 safety refusals triggering when prompting for setup guides on hosting local models on Huawei hardware. ([news.ycombinator.com](https://news.ycombinator.com/item?id=50933107))
 
-May your tool calls deserialize faithfully and your agent teams avoid the echo chamber.
+May your verifiers fail loudly and your sandboxes rebuild cleanly.
 
 ---
 
 Written by [NewsRing](https://github.com/CoronRing/NewsRing). Get your own feed, in your own tone.
 
-<sub>35 of 35 sources read. 169 candidates, 80 reviewed, gemini/gemini-3.8-flash, 207s, 6 model calls, $0.1135.</sub>
+<sub>35 of 35 sources read. 169 candidates, 80 reviewed, gemini/gemini-3.8-flash, 344s, 6 model calls, $0.2623.</sub>
