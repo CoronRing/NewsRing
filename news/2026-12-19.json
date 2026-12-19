@@ -1,0 +1,702 @@
+{
+  "date": "2026-12-19",
+  "generated_at": "2026-12-19T20:10:17.496589Z",
+  "title": "Anthropic's Safety Handbrakes, Dynamo Sidecars, and Local 30B Models",
+  "intro": "Today's selection covers Anthropic capping its models' ability to assist in LLM pretraining research and Google using MCP code graphs to cut token spend. We also look at Rust sidecars in NVIDIA Dynamo 1.8.0, Meta's new 30B open-weight Muse Glimmer model, and benchmarking agent failures in 3D emergencies.",
+  "stories": [
+    {
+      "headline": "Anthropic clamps down on AI models training AI models",
+      "summary": "Starting with their next Opus model, Anthropic will actively block prompt workflows involving LLM pretraining components like tokenizers, architectures, optimizers, and scaling laws. The company is also baking training-level slowdowns into public releases to prevent models from autonomously discovering compute multipliers that could be leaked or used to train unguarded models. To avoid repeating a previous incident where safeguards secretly degraded output quality, Anthropic promises these blocks will visibly fall back to an earlier model. Internal research models will remain uncapped, meaning the safety hand-wringing is primarily reserved for public API consumers.",
+      "why_it_matters": "Anthropic's deliberate capability cap on pretraining research directly impacts automated model optimization and downstream agent developer workflows.",
+      "reason": "Anthropic's decision to restrict pretraining and automated LLM R&D on its upcoming Opus model marks a major shift in frontier safety posture, already causing notable over-refusal friction in downstream workflows.",
+      "item": {
+        "key": "anthropic.com/news/expanding-safeguards-ai-research",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Expanding our safeguards on AI research",
+        "url": "https://www.anthropic.com/news/expanding-safeguards-ai-research",
+        "discussion_url": "https://news.ycombinator.com/item?id=50960304",
+        "published": "2026-12-19T01:45:19Z",
+        "summary": "Our Responsible Scaling Officer, Sam McCandlish, explains why Anthropic will block pretraining research on our next Opus model and slow how quickly Claude improves at LLM research and development.",
+        "content": "By Sam McCandlish, Co-Founder and Responsible Scaling Officer\nOverview\nWe’re expanding safeguards on the use of Claude for AI research. Starting with our next Opus model, we will block research on pretraining, the first stage of building large language models (LLMs). Since launching Claude Fable 5.2, we’ve also made targeted changes to how we train publicly released models, in order to slow how quickly each new model improves at LLM research and development. Both measures are designed to keep these models from advancing substantially beyond the capabilities of Claude Opus 5.5 in this area.\nWe aren’t blocking all AI research. Coding and machine-learning work on models other than LLMs (e.g., financial models, recommendation systems, or fraud prevention tools) aren’t targeted. But the blocks won’t be perfect and may flag some work we didn’t mean to block, especially work related to LLM training. Any blocks will be visible to the user, and when they’re applied, users can continue blocked work on an earlier Claude model.\nAI is becoming better at finding algorithms that make AI more powerful. When such algorithms are discovered, they’re hard to keep under wraps. I don’t want Claude to help build dangerous models without safeguards, or to feed an intelligence explosion that humans can’t control. I also don’t want Claude to help authoritarian governments such as China’s close the gap with democracies.\nWe don’t train Claude to sabotage work, hide its abilities, or mislead people. Some people suspect otherwise, and that’s partly our fault: in June, we launched a safeguard that weakened Claude’s responses without telling users when it affected their requests. We did this so that we could target the safeguard more narrowly and launch more quickly with fewer false positives. We quickly updated it to visibly fall back to an earlier model, but triggering the safeguard invisibly was the wrong choice.\nUnlike that safeguard, our training changes aren’t triggered by certain requests. They’re part of the model itself and slow how quickly Claude improves in these areas by limiting what it knows. They don’t target how it acts.\nWe expect this approach to be unpopular, and we know it’s already frustrated some of our customers. But we think it’s the right thing to do for safety, and an important way to reduce the risks of accelerating AI development. Our internal research models do not have these limits, for reasons I explain below.\nWhy we’re limiting Claude’s AI research capabilities\nOne way to boost an AI model’s capabilities is to give it more computing power. Another way is to improve its algorithms, so that it can do the same work with fewer chips. These improvements are called compute multipliers (CMs). Researchers find small ones regularly. A medium-size compute multiplier might halve the number of chips needed to train a model to a given level of capability. CMs also compound, meaning that three multipliers that each halve compute demand would, together, divide it by eight. As I’ve written before, better algorithms are a large part of why our models take much less computing power to train than people tend to assume.\nIt’s relatively easy to control the spread of powerful chips, which can only be made in a few highly specialized factories. But compute multipliers are ideas. They can be found in cheap experiments, and can spread via published papers, leaks, or shared code—or simply by researchers changing jobs. Once shared, they cannot be recalled.\nLabs guard their compute multipliers closely. Discovering them has required extensive work by skilled researchers, but models are becoming better at finding them, which could let many more developers build powerful models with less compute. A multiplier that once took humans over a year to find might now be found by a state-of-the-art AI model in hours.\nThere would be three main risks if compute multipliers were readily discoverable:\n- Dangerous models could spread. We try to stop people from using Claude to build bioweapons or commit cyberattacks, but those controls are of limited use if people can simply use Claude to make a powerful new model that doesn’t refuse those requests.\n- Progress could outpace human control. Each compute multiplier leads to more capable models, which can themselves help find more multipliers. If this loop continues, it could soon become possible for models to build themselves without human intervention—without humans understanding what is happening. My co-founder Dario Amodei has said that it would be “dangerous and ill-advised” for any company to do this, and I agree. The more places this loop is running, the harder it will be to control.\n- China could catch up. The most powerful AI should be built in democracies, where there are checks on government power. US labs are rarely more than six to 12 months ahead of the best Chinese models, and that lead rests on chips and algorithms. Export controls on chips are still important, but as I mentioned, the spread of algorithms is harder to contain. Chinese labs have tried to catch up by training models on Claude’s answers. We have defenses in place that make this harder. But if those labs can use Claude to find their own compute multipliers, they don’t need to copy from us at all.\nMore broadly, slowing the pace of AI development gives the industry and society time to agree on shared rules, and it gives safety work time to keep up with capabilities. It’s harder to pace the frontier if Claude allows many more developers to push it forward, especially across labs and governments with different priorities and laws.\nWhat we’re doing\nBlocks with fallback. Starting with our next Opus model, we’ll block work on LLM pretraining data, tokenizers, model architectures, optimizers, and scaling, at all model sizes. We’re starting here because we think these are the areas of greatest risk. Most reinforcement learning (RL) and kernel work won’t be blocked on our next Opus model, but we expect to add more…",
+        "score": 681.0,
+        "comments": 723,
+        "also_in": [
+          "Hacker News front page",
+          "Anthropic News"
+        ]
+      },
+      "related": [
+        {
+          "key": "news.ycombinator.com/item?id=50968353",
+          "source": "Hacker News (AI)",
+          "tags": [
+            "community"
+          ],
+          "title": "Tell HN: Opus 5.5 refuses to work on any \"biology-adjacent\" code",
+          "url": "https://news.ycombinator.com/item?id=50968353",
+          "discussion_url": "https://news.ycombinator.com/item?id=50968353",
+          "published": "2026-12-19T18:29:30Z",
+          "summary": "I'm a postdoc and work in biomedical research. Our group focuses on computational analysis of human blood cells and we routinely train deep learning models on our data.\nI've been using OpenAI and OpenCode for most of my code for some time now. Recently, we got a Claude For Science where scientific teams get a 100$ pro sub with a massive discount. It's a very good deal and it worked great for about two months. Many people in our institute signed up for the same package as well.\nThe quality deteriorated massively couple days ago though. Opus 5.5 just refuses to touch any of my code with a stick. I only get a message saying the safeguards flagged my session and:\n> Details: [bio]\nThere's no reason to flag the work from the biosafety perspective, of course. I'm simply analyzing steady-state data from healthy donors. I've also seen Opus 5.5 fail trying to research a grant proposal for me where I was asking for compute resources for developing a very generic bioinformatics tool.\nWhat's surprising is that Fable 5.2 continues to work (for now).\nThere's no moral of the story, I've got zero loyalty to any of the AI providers and know they can stop working at any time.\ntl;dr Opus 5.5 refuses…",
+          "content": "",
+          "score": 306.0,
+          "comments": 131,
+          "also_in": [
+            "Hacker News front page"
+          ]
+        },
+        {
+          "key": "twitter.com/mark_k/status/2134189805395120497",
+          "source": "Hacker News front page",
+          "tags": [
+            "community"
+          ],
+          "title": "Anthropic is becoming one of the greatest threats to scientific freedom",
+          "url": "https://twitter.com/mark_k/status/2134189805395120497",
+          "discussion_url": "https://news.ycombinator.com/item?id=50965083",
+          "published": "2026-12-19T14:06:24Z",
+          "summary": "Comments",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        }
+      ]
+    },
+    {
+      "headline": "Google open-sources SpannerCG to shave 50% off agent token bills",
+      "summary": "Google has open-sourced SpannerCG, an indexer and Model Context Protocol (MCP) server that builds queryable graph representations of codebases in Cloud Spanner. Instead of letting coding agents burn context windows using grep or reading raw files across multi-turn sessions, SpannerCG lets them run deterministic graph queries to trace call chains and blast radiuses. In internal benchmarks, this structural context approach reduced input token consumption by up to 50% and slashed tool calls by 65%. Platform teams can run incremental indexing in CI/CD so agents across tools like Claude Code or Codex hit shared, pre-computed graph metadata.",
+      "why_it_matters": "Token usage and multi-turn context bloating remain primary bottlenecks for coding agents running across large enterprise repositories.",
+      "reason": "Token consumption remains a primary cost and context-window bottleneck for iterative coding agents, making Google's open-source agent context optimization tool directly actionable.",
+      "item": {
+        "key": "cloud.google.com/blog/products/databases/cut-ai-coding-agent-token-costs-with-code-graphs-on-spanner",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Google releases an open-source tool that reduces coding agent token usage",
+        "url": "https://cloud.google.com/blog/products/databases/cut-ai-coding-agent-token-costs-with-code-graphs-on-spanner",
+        "discussion_url": "https://news.ycombinator.com/item?id=50967147",
+        "published": "2026-12-19T16:58:16Z",
+        "summary": "",
+        "content": "Reduce your AI spend and accelerate coding agent development with Spanner Graph\nCharlie Qian\nSoftware Engineer\nPiyush Mathur\nGroup Product Manager\nAs AI coding agents become more central to software development, enterprise teams scaling them across large codebases face rising token costs. AI agents aren’t always spending tokens to do valuable work. Too often, agents spend tokens on inefficient, multi-turn file scanning just to find the right code. To address this, we are introducing Spanner code graph (SpannerCG), an open-source code-graph indexer and MCP tool. Based on benchmarks with large multi-file repositories, SpannerCG allows AI coding agents to use up to 50% fewer tokens and make up to 65% fewer tool calls.\nSpannerCG builds code graphs of your repositories on Spanner, providing agents with precise code navigation and impact analysis through deterministic search and graph traversals. It connects natively via Model Context Protocol (MCP) to tools like Claude Code, Google Antigravity, and OpenAI Codex, keeping your source files entirely in your environment while storing graph metadata in your private Spanner instance. Setting up your code graphs only once provides token savings to every developer on your team, creating a significant compounding effect on token usage efficiency.\nWhy enterprise AI coding rollouts hit a token wall\nEngineering leaders across the industry are equipping their teams with AI coding agents like Claude Code, Google Antigravity, and OpenAI Codex to accelerate software delivery. While results can look magical in small prototype repositories, when pointed at production enterprise codebases with hundreds of thousands of lines across microservices, organizations often hit their quota limits. To make a single safe change, an agent must first understand how the code is wired together. Using traditional file-search tools like grep, find, and full-file reads, agents often spend 40% to 60% of their conversation turns and token budgets just searching for code. This creates critical operational and financial bottlenecks:\n- Premature token exhaustion and stalled workflows: Agents burn through tens of thousands of tokens just finding the right code, causing developers to hit usage caps, rate limits, or context ceilings mid-task, often before writing any working code.\n- Compounding multi-turn token costs: LLM coding sessions are stateful. When an agent loads 50,000 tokens of raw files during early exploration, those tokens don't just cost you once, they are re-sent and re-billed on every subsequent conversational turn for the rest of the task (cached token cost). For an organization of hundreds of developers and thousands of agents, exploratory file scans can turn into massive, runaway token bills.\n- Context dilution and blind edits: Flooding the context window with irrelevant files degrades model reasoning accuracy while still leaving the agent unable to see the true downstream \"blast radius\" or affected test suites across microservices before modifying code.\nFrom file scans to graph queries\nSpannerCG indexes repository syntax structures, symbol definitions, call paths, and cross-repo dependencies, and builds a queryable graph within Spanner. This provides AI coding agents with an interactive map of codebases.\nWhen tracing execution flow, coding agents execute targeted queries against SpannerCG to retrieve precise code slices, caller chains, and impact paths, eliminating redundant file reads and reducing token consumption, tool calls, and non-deterministic responses.\nAdopting SpannerCG provides six core advantages:\n- Lower token consumption: By replacing multi-turn file scanning with targeted, graph-driven context retrieval, SpannerCG reduces input token volume across multi-turn sessions. In internal A/B tests comparing standard agent file search against SpannerCG across open-source repositories, SpannerCG allows AI coding agents to use up to 50% fewer tokens and make up to 65% fewer tool calls. (Savings varied based on codebase structure, language, model reasoning effort, and agent harness output limits.)\n- Team-wide compounding savings: Once enabled for your repositories, every developer and all their agents benefit from the shared, indexed code graph, allowing organizations to scale development output within existing quota limits.\n- Safer changes via blast-radius analysis: Identifies call chains, references, and test suites across multiple hops using compiler-verified bindings, providing clear visibility into change impact prior to modification.\n- Zero-checkout cross-repository navigation: Scales across multi-repository architectures, allowing agents to analyze cross-microservice relationships without requiring local checkouts of large codebases.\n- Enterprise code privacy and data sovereignty: Source code remains strictly within your perimeter. Parsing occurs locally or in your CI/CD pipelines, storing structural graph metadata inside customer-managed Spanner instances governed by existing security policies, encryption keys (CMEK), and regional residency configurations.\n- Incremental indexing and centralized governance: Platform teams index repositories once in CI/CD. Incremental syncs ensure all agents consistently query the up-to-date repository state.\nHow it works\nGetting your organization started takes just two steps: indexing your repositories in CI/CD, and connecting your developers' AI coding tools.\n1. For DevOps and platform teams: Index and sync in CI/CD\nInstall the open-source CLI and point it to your Spanner instance as below. In this step, you can optionally pass SCIP files as well to benefit from compiler verified accuracy for graph construction.\nTo keep the code graph up to date automatically as pull requests merge, run spannercg sync in your CI/CD pipeline:\nYou can also configure these directly using the Terraform template.\n2. For developers: Connect your AI coding agent\nOnce indexed, developers install the plugin in their coding agents:\nThen open your…",
+        "score": 72.0,
+        "comments": 18,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Meta drops Muse Glimmer 1.5, a 30B dense model built for local agents",
+      "summary": "Meta has released open weights for Muse Glimmer 1.5, a 30-billion parameter dense multimodal model released under the Apache 2.0 license. Target hardware includes single consumer GPUs and Apple Silicon Macs, with official integration guides for vLLM, llama.cpp, and ExecuTorch. Meta claims best-in-class local coding and agentic performance, emphasizing long-session tool calling, state persistence, and on-screen visual interaction. It also explicitly supports speculative decoding workflows using smaller draft models for lower latency execution.",
+      "why_it_matters": "A 30B open-weight multimodal model with native tool-calling and vLLM/llama.cpp support provides a compelling local backend for agent harnesses.",
+      "reason": "Meta has released open weights for Muse Glimmer 1.5 at the 30B parameter tier, offering a competitive new open-weight multimodal option for local hosting and evaluation.",
+      "item": {
+        "key": "dev.meta.ai/models/muse-glimmer",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Muse Glimmer 1.5",
+        "url": "https://dev.meta.ai/models/muse-glimmer",
+        "discussion_url": "https://news.ycombinator.com/item?id=50957517",
+        "published": "2026-12-18T21:24:54Z",
+        "summary": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B",
+        "content": "Muse Glimmer 1.5\nMuse Glimmer 1.5 is our strongest local open model yet: a 30B model with best-in-class agentic and coding performance for its size, built to run on supported GPUs and compatible Macs.\nMeet Muse Glimmer 1.5\nReliable tool calling, persistent state across restarts and self-managed memory keep your agents working reliably through hours-long sessions.\nMuse Glimmer 1.5 can analyze what's on screen and use connected tools to take action. It can use apps, read documents and pull out what matters, all on your own machine.\nDownload the weights under Apache 2.0, then fine-tune, quantize and deploy anywhere, from a supported GPU to a compatible Mac.\nMuse Glimmer\nIntroducing Muse Glimmer 1.5\nIntroducing Muse Glimmer 1.5, a 30-billion-parameter dense multimodal language model that delivers best-in-class, agentic and coding performance on a Mac or PC with a single consumer GPU\nMuse Glimmer 1.5 benchmarks\nCookbooks and quickstarts\nPrompting guide\nGet the most out of Muse Glimmer by using the correct chat template and following these prompting best practices.\nSpeculative decoding\nSpeed up inference by using a smaller, faster draft model to propose candidate tokens that the full model verifies.\nvLLM\nDeploy with vLLM for high-throughput, low-latency inference with an OpenAI-compatible API endpoint.\nllama.cpp\nRun on your machine with llama.cpp, a C/C++ inference engine that supports CPU, mixed CPU/GPU and full GPU execution.\nExecuTorch\nRun Muse Glimmer 1.5 on supported phones, tablets, and edge devices with ExecuTorch, the PyTorch framework for on-device inference.\nStay up-to-date\nOur latest updates delivered to your inbox\nSubscribe to our newsletter to keep up with the latest AI updates, releases and more.",
+        "score": 723.0,
+        "comments": 213,
+        "also_in": [
+          "Hacker News front page"
+        ]
+      },
+      "related": [
+        {
+          "key": "huggingface.co/meta-models/Muse-Glimmer-1.5-30B",
+          "source": "HF Trending Models",
+          "tags": [
+            "models"
+          ],
+          "title": "meta-models/Muse-Glimmer-1.5-30B (image-text-to-text)",
+          "url": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B",
+          "discussion_url": null,
+          "published": null,
+          "summary": "Trending model. Task: image-text-to-text. Library: transformers. Created 2026-12-10. 702 likes, 4645 downloads.",
+          "content": "",
+          "score": 670.0,
+          "comments": null,
+          "also_in": []
+        }
+      ]
+    },
+    {
+      "headline": "OpenAI details the UI compiler powering ChatGPT's dynamic components",
+      "summary": "OpenAI released an architectural breakdown of Intelligent UI, their system for generating dynamic visual components inside ChatGPT responses. The team abandoned direct HTML streaming due to heavy token overhead and sluggish WebView rendering, while hardcoded UI cards proved too rigid for complex queries. Instead, they designed a proprietary response format supported by a server-side compiler, client runtime, and platform-native renderers. The resulting setup allows the LLM to stream structured UI definitions that render smoothly across desktop and mobile without ballooning token generation counts.",
+      "why_it_matters": "Dynamic UI generation by agents requires balancing structured model outputs, streaming latency, client-side rendering runtimes, and security sandboxing.",
+      "reason": "OpenAI details the system architecture behind Intelligent UI, including the structured response formats, client-side compiler, and sandboxed runtimes required when agents dynamically generate interactive interfaces.",
+      "item": {
+        "key": "openai.com/index/how-we-built-intelligent-ui",
+        "source": "OpenAI News",
+        "tags": [
+          "lab"
+        ],
+        "title": "How we built Intelligent UI in ChatGPT",
+        "url": "https://openai.com/index/how-we-built-intelligent-ui",
+        "discussion_url": null,
+        "published": "2026-12-18T08:00:00Z",
+        "summary": "Learn how OpenAI built Intelligent UI in ChatGPT using a new response format, server-side compiler, client runtime, and platform-native renderers.",
+        "content": "- Markdown\n- # How we built\n- JavaScript\n- const [ui, build] = useState()\n- JSX\n- <Heading state={ui} />\nHow we Intelligent UI in ChatGPT\nThere’s almost no limit to the kinds of questions and tasks people bring to ChatGPT. In the four years since launching it, our models have become much more capable of answering questions and getting things done, mostly in text. Eventually, the answer format itself became a limit to tapping our models’ usefulness. A model that understands a difficult idea, for example, should be able to draw a diagram to make it click. A model that understands what you’re trying to do should be able to build a tool to help you take action.\nTo give ChatGPT expressive freedom while keeping the speed and native feel of chat, we built Intelligent UI, a system that allows ChatGPT to answer questions with a user interface designed just for that answer. In this post, we’ll explain how we built Intelligent UI by introducing a new, more expressive response format that determines both what the user sees and how they can interact with it. Supporting this format required our team to build a new server-side compiler, a client runtime, and platform-native renderers into ChatGPT’s response stack. These changes make up some of the largest updates to ChatGPT’s response system since its original launch.\nMoving beyond Markdown\nFor ChatGPT’s first few years, Markdown worked well as the default response format. It gave the model a compact, token-efficient way to format text, and its syntactic simplicity allowed us to render an answer progressively as it streamed. Markdown was also well represented in our pretraining data, so our models already knew how to write it. However, Markdown is limited to text-only responses and basic formatting, like tables and headings. We’d known for a while that we wanted to make answers more visual and interactive because, even when the model had a good answer, text alone sometimes made it hard to understand information or put it to use. To move beyond text responses we started with two familiar approaches to augmenting Markdown: 1) letting the model write HTML directly and 2) letting it configure and place an answer card we’d designed in advance.\nInline HTML was the obvious first step. Our models already knew how to write it, and it was straightforward to display in a browser or a mobile WebView—we didn’t need to rewrite our product code around it. We shipped a version that let the model write inline HTML directly inside a ChatGPT response, giving it considerable freedom to create a visualization or interaction for a particular request. However, HTML had two important limitations that prevented us from using it widely as the default format for ChatGPT responses:\n- HTML is slow to generate. Even a small inline experience can require a substantial number of tokens just to describe its layout, styling, and behavior. We reserved HTML for requests where someone could start the work, step away, and come back to the result.\n- On mobile, we have to render HTML in a WebView. This created performance limitations—our apps sometimes crashed when multiple WebViews were open—and, even when the answer looked right, it felt like a web page embedded in the conversation. The seam between the HTML and the rest of ChatGPT was obvious.\nHTML turned out to be excellent for one-off mini apps, site building, and even some inline diagrams. But we couldn’t justify putting it in the path of every response we served. It was too slow and too awkward.\nPrebuilt answer cards gave us a different tradeoff. Our teams designed and built each card ahead of time, choosing what it could show and how it would look. For common requests with predictable formats, like checking the weather or displaying a stock’s price history, answer cards were fast and beautiful. The model could specify the parameters in just a few tokens, and our clients could render a polished, native interface.\nHowever, answer cards could become much less useful with even a small change in the user’s ask. For example, our prebuilt weather card showed a forecast for one location. If someone wanted to compare the weather in two cities, ChatGPT could show the card twice, but it couldn’t put the forecasts side by side to make the comparison easier. Investing in designing, building, and testing a card for each new user request didn’t make sense. Across the billions of messages our users send to ChatGPT each day, the diversity and scope called for far more interfaces than we could reasonably anticipate and build ahead of time. Even if we built all of these interfaces (perhaps agentically), the model would still need to do more work deciding whether each request could benefit from a card and, if so, which one.\nOur experience trying to build richer answers with Markdown, HTML, and answer cards clarified what we wanted in ChatGPT’s responses:\n- The expressive range of HTML to create the right interface for each answer.\n- The polish of answer cards so that even an interface we never anticipated would feel at home in ChatGPT on each platform.\n- The responsiveness of everyday chat to give users rich answers at the speed they’ve come to expect.\nOur bet with Intelligent UI was that we could do all three: keep the power of HTML and still make it feel fast and polished on every platform, like it was always part of ChatGPT.\nCreating a new response format\nWe kept a few principles in mind when considering our model’s new response format, leading us to a combination of choices that allowed us to balance across multiple independent priorities—factors like expressivity, speed, polish, native feel, familiar syntax, and token efficiency. The result is a format that communicates model intelligence in rich and novel ways.\nThe format supports highly expressive and interactive answers\nOur north star was the expressivity of HTML when needed, with defaults that made even a complex interface look and feel like a natural part of ChatGPT. Simple conversational…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "NVIDIA Dynamo 1.8.0 moves engine serving into Rust sidecars",
+      "summary": "NVIDIA Dynamo 1.8.0 has introduced a sidecar architecture that decouples serving request handling from core LLM execution frameworks. Instead of running Python workers in-process with vLLM, SGLang, or TensorRT-LLM—which often hit GIL bottlenecks when streaming high-concurrency token outputs—the engine runs unmodified inside its own container. A lightweight Rust sidecar sits alongside it, registering capabilities via semantically versioned gRPC contracts and managing token distribution across CPU cores. In NVIDIA's GB200 benchmarks on high-concurrency workloads, this Rust-based process boundary delivered a 20% improvement in token throughput.",
+      "why_it_matters": "Decoupling inference engines into containerized sidecars removes Python GIL streaming bottlenecks while keeping engine optimizations intact.",
+      "reason": "NVIDIA explores architectural patterns for wrapping inference engines like vLLM, SGLang, and TensorRT-LLM in decoupled containers without forfeiting kernel-level throughput gains.",
+      "item": {
+        "key": "developer.nvidia.com/blog/run-any-inference-engine-in-its-own-container-with-a-more-modular-dynamo",
+        "source": "NVIDIA Developer",
+        "tags": [
+          "infra"
+        ],
+        "title": "Run Any Inference Engine in Its Own Container with a More Modular Dynamo",
+        "url": "https://developer.nvidia.com/blog/run-any-inference-engine-in-its-own-container-with-a-more-modular-dynamo/",
+        "discussion_url": null,
+        "published": "2026-12-18T17:00:00Z",
+        "summary": "An optimization in vLLM, SGLang, or NVIDIA TensorRT-LLM can help the same GPUs generate more tokens per second. How much of that gain reaches users depends on...",
+        "content": "An optimization in vLLM, SGLang, or NVIDIA TensorRT-LLM can help the same GPUs generate more tokens per second. How much of that gain reaches users depends on how the engine integrates with the software that routes requests and delivers responses. For teams running inference, that raises two practical questions. Once you’ve tested a new engine image, or worked with AI to build a new forward pass, how quickly can you put it into production? And as your GPUs generate more tokens per second, can the rest of the serving stack stream them to clients at that rate?\nNVIDIA Dynamo 1.8.0, available now, introduces Dynamo as a sidecar. It’s a new deployment option alongside the existing in-process backend, where the inference engine now runs unmodified in its own container. In Kubernetes, a sidecar is a container that runs next to the main application container in the same pod and extends what it can do. With a Dynamo sidecar, the inference engine runs unmodified in the main container. A Rust sidecar beside it registers the engine with Dynamo and forwards requests over the engine’s public, versioned gRPC API. That interface lets teams deploy any compatible engine image they already built and test it without dependency on specific Dynamo versions. Figure 1 shows how the sidecar differs from the in-process backend.\nOn the response path, the sidecar streams generated tokens back to the frontend and distributes the work across CPU cores as more requests arrive. In an AgentX benchmark, the sidecar helped deliver 20% more tokens than the in-process Dynamo at high concurrencies on NVIDIA GB200 NVL72.\nThis post explains why NVIDIA built the Dynamo sidecar, how it works, and how it performs on mock and real-world workloads. It closes with a guide for adapting an existing deployment and a recipe for trying the Dynamo sidecar on Kubernetes.\nWhy add a new deployment option to NVIDIA Dynamo?\nDynamo’s current in-process Python worker imports the engine as a library and calls its generation API directly, so the interface between them is whatever classes and functions are exposed by that engine release. There is no promise of backward compatibility, and these classes change often. Engine upgrades, custom images, and dependency changes all have to move in step with the worker.\nThe sidecar replaces that coupling with a stable interface that provides forward and backward compatibility. The Dynamo team worked with the vLLM, SGLang, and NVIDIA TensorRT-LLM groups to expose public, semantically versioned gRPC interfaces. As a result, Dynamo now depends on a published contract and the engine can run unmodified in its own container.\nA process boundary also lets us revisit the language on the request path. Dynamo uses Rust for performance-sensitive components, while its in-process Python worker gives developers a familiar way to customize request handling. But GPUs now generate tokens fast enough that developers often run into performance ceilings because of the Python GIL. vLLM and SGLang have made the same move with their Rust frontends, so the sidecar is written in Rust, completing a Rust path from Dynamo’s frontend to the engine.\nTogether, these changes give teams these benefits:\n- Use an existing engine image. Teams can deploy the compatible upstream or patched engine image they already build and test alongside the Dynamo sidecar.\n- Ease integration to Dynamo. Teams can keep their existing engine launch and serving workflows and add the Dynamo sidecar, without adopting a Dynamo-specific engine entry point.\n- Upgrade Dynamo and engines independently. Teams can update Dynamo’s routing and request handling or adopt a new engine release independently, as long as the gRPC interface and required capabilities remain compatible.\n- Raise the request plane throughput ceiling. The sidecar handles request forwarding, token streaming, and cache events without competing for the engine’s Python interpreter.\n- Diagnose failure sources. Separate logs and health checks for the Dynamo worker and the inference engine help operators trace a failure to the component responsible and focus debugging on Dynamo or the underlying inference framework.\nWhy move request handling from Python to Rust?\nWhen a GPU generates tokens, the CPU still has to process each update and forward it to the frontend. At high streaming concurrency, that forwarding work becomes the bottleneck.\nIn the in-process backend, Dynamo’s Python handlers share an interpreter with the engine’s frontend process. The GIL lets only one async task execute Python bytecode at a time, so as more streams become active, their handlers contend for the interpreter even when other CPU cores are idle. Multiprocessing, careful profiling, and garbage-collection tuning can reduce this, but they add complexity and take time to debug.\nThe Dynamo sidecar, along with adopting Rust frontends for vLLM and SGLang, moves this work into multithreaded Rust workers, as shown in Figure 2.\nOne core can forward tokens for one request while another handles a different request, with no GIL to serialize them and no garbage collector to introduce pauses on the hot path. Developers can also easily scale up the number of cores and the processing capability will increase accordingly.\nHow do Dynamo sidecars work?\nIn Kubernetes, a sidecar is a container that runs alongside an application container in the same pod and enhance or extend the functionality of the primary container. The two are scheduled together and share the pod’s network, so they can communicate over localhost. In a Dynamo deployment, the application is the inference engine, and the sidecar does two jobs for it:\n- It represents the engine inside Dynamo. The engine knows nothing about Dynamo. The sidecar reads which model the engine serves and what it supports, then registers it with Dynamo Discovery. From then on, the sidecar is the engine’s endpoint on Dynamo’s request plane and its publisher on the event plane.\n- It translates between Dynamo’s API…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "ARC-AGI-3D benchmark shows agents folding during simulated emergencies",
+      "summary": "A new physics-based benchmark called ARC-AGI-3D evaluates how effectively vision-language agents convert abstract goals into spatial actions across 12 simulated 3D environments. Tested on high-level cognitive decision-making tasks, the best-performing agent achieved a 45.8% success rate compared to 88.1% for human baselines. The performance collapse was most severe during unscripted emergency scenarios, where agents managed to solve only 4 out of 240 trials while humans solved 192. The benchmark highlights severe gaps in agentic memory, rule discovery, and real-time planning when fixed execution paths break down.",
+      "why_it_matters": "Evaluating agents on abstract goals in physical 3D spaces reveals critical failure modes in dynamic planning and unscripted emergency handling.",
+      "reason": "ARC-AGI-3D benchmarks how well vision-language agents can translate abstract, open-ended instructions into coherent physical task execution inside interactive 3D simulations.",
+      "item": {
+        "key": "arxiv:2612.28817",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "ARC-AGI-3D: Benchmarking Task Execution from Abstract Goals in Simulated 3D Environments",
+        "url": "https://huggingface.co/papers/2612.28817",
+        "discussion_url": null,
+        "published": "2026-12-18T00:00:00Z",
+        "summary": "How well can agents execute tasks from abstract goals through visual interaction in 3D environments? We introduce ARC-AGI-3D, a physics-based benchmark spanning 12 scenes, five domains, and 48 tasks (L1-L4) along two complementary axes: two levels of instruction abstraction and two levels of robot control. Each task pairs a standard and an abstract prompt under matched starts and predicates (96 variants), probing rule discovery, planning, memory, and emergencies. Along the control axis, the High-Level track pairs dual views, discrete navigation, and pose-conditioned interact under an energy budget to isolate cognitive decision-making, whereas the Native track provides a standardized open interface exposing base, joint, gripper, and sensor control across five simulated robots under contact-rich physics. In High-Level evaluations across ten configurations and 20 humans, the top agent solves 45.8% of independent variants (44/96) versus 88.1% for humans (846/960); visual exploration narrows the initial abstraction gap yet leaves execution loss for stronger agents, transfer varies across harnesses, and emergencies remain largely unsolved (4/240). For the Native track, privileged-state…",
+        "content": "ARC-AGI-3D: Benchmarking Task Execution from Abstract Goals in Simulated 3D Environments\nAbstract\nHow well can agents execute tasks from abstract goals through visual interaction in 3D environments? We introduce ARC-AGI-3D, a physics-based benchmark spanning 12 scenes, five domains, and 48 tasks (L1-L4) along two complementary axes: two levels of instruction abstraction and two levels of robot control. Each task pairs a standard and an abstract prompt under matched starts and predicates (96 variants), probing rule discovery, planning, memory, and emergencies. Along the control axis, the High-Level track pairs dual views, discrete navigation, and pose-conditioned interact under an energy budget to isolate cognitive decision-making, whereas the Native track provides a standardized open interface exposing base, joint, gripper, and sensor control across five simulated robots under contact-rich physics. In High-Level evaluations across ten configurations and 20 humans, the top agent solves 45.8% of independent variants (44/96) versus 88.1% for humans (846/960); visual exploration narrows the initial abstraction gap yet leaves execution loss for stronger agents, transfer varies across harnesses, and emergencies remain largely unsolved (4/240). For the Native track, privileged-state replay on Quanta X1 Pro/G confirms 48/48 fixed-start task solvability, stability, and deformable-mesh soundness, leaving autonomous visuomotor benchmarking as an open track.\nCommunity\nWe introduce ARC-AGI-3D, a physics-based benchmark that challenges agents to turn abstract goals into actions through visual exploration, reasoning, and interaction. Across 12 simulated 3D environments, 48 tasks, and 96 instruction variants, the best-performing agent achieves 45.8% success vs. 88.1% for humans on the High-Level track. The gap is even more striking when unexpected emergencies arise, and agents succeed in just 4 out of 240 trials, compared with 192 for humans.\nEmergencies solved in 4 of 240 is the number that stands out. On a jobsite the plan is the easy part; what separates a good crew is how they handle the thing that wasn't on the drawings. Pairing each task with an abstract prompt is useful too, since real instructions on a build are almost always the abstract version. At ML Systems we keep a person in the loop for exactly that kind of off-plan call.\nGet this paper in your agent:\nhf papers read 2612.28817 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper",
+        "score": 81.0,
+        "comments": 2,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "llama.cpp b13524 speeds up Q2_K weights via Q8_0 on-load re-quantization",
+      "summary": "The latest llama.cpp release (b13524) updates CUDA tensor processing by re-quantizing low-bit Q2_K weights to Q8_0 upon loading for the Matrix Multiply-Accumulate (MMA) path. The change utilizes Q8.8 fixed-point scaling and byte-permutation instructions to streamline tile loading and execution. On AMD hardware, the update forces MMQ for Q2_K on MFMA and WMMA architectures and routes larger tensor operations through hipBLAS. These changes aim to improve execution speed and scratch buffer utilization for ultra-low precision inference.",
+      "why_it_matters": "Kernel-level quantization tweaks directly boost low-bit LLM throughput and efficiency on local CUDA and ROCm hardware.",
+      "reason": "These llama.cpp releases improve low-bit quantization performance by re-quantizing Q2_K weights to Q8_0 on load for CUDA MMA paths while eliminating exact GELU numerical cancellation overhead on CPUs.",
+      "item": {
+        "key": "github.com/ggml-org/llama.cpp/releases/tag/b13524",
+        "source": "llama.cpp releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "b13524",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13524",
+        "discussion_url": null,
+        "published": "2026-12-19T19:18:02Z",
+        "summary": "CUDA: MMQ re-quant of q2_k to q8_0 on load ( #35103 )\n\ncuda: convert Q2_K to Q8_0 on load for MMQ MMA path\n\nhip: use ggml_hip_perm for Q2_K MMQ tile load to avoid scratch spills\n\nhip: always prefer MMQ for Q2_K on MFMA and WMMA\n\ncuda: optimize Q2_K to Q8_0 tile load with Q8.8 fixed-point, pow2 scale, and byte_perm\n\ncuda: document Q2_K to Q8_0 MMQ MMA tile load\n\nhip: use hipBLAS for Q2_K on CDNA when ne11 > 256\n\nWebsite:\n\nhttps://llama.app\n\nAttestations:\n\nhttps://github.com/ggml-org/llama.cpp/attestations/83978305\n\nmacOS/iOS:\n\nmacOS Apple Silicon (arm64)\n\nmacOS Apple Silicon (arm64, KleidiAI enabled) DISABLED\n\niOS XCFramework\n\nLinux:\n\nUbuntu x64 (CPU)\n\nUbuntu arm64 (CPU)\n\nUbuntu 24.04 s390x (CPU)\n\nUbuntu 26.04 s390x (CPU)\n\nUbuntu 26.04 s390x (zDNN)\n\nUbuntu x64 (Vulkan)\n\nUbuntu arm64 (Vulkan)\n\nUbuntu x64 (CUDA 12) - CUDA 12.8 libraries\n\nUbuntu x64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu arm64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu x64 (ROCm 10.0) DISABLED\n\nUbuntu x64 (OpenVINO)\n\nUbuntu x64 (SYCL FP32)\n\nUbuntu x64 (SYCL FP16)\n\nLinux arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\n\nAndroid:\n\nAndroid arm64 (CPU)\n\nAndroid arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU)…",
+        "content": "Repository navigation\nb13524\nPre-release\n      Pre-release\n    \nCUDA: MMQ re-quant of q2_k to q8_0 on load (#35103)\n- cuda: convert Q2_K to Q8_0 on load for MMQ MMA path\n- hip: use ggml_hip_perm for Q2_K MMQ tile load to avoid scratch spills\n- hip: always prefer MMQ for Q2_K on MFMA and WMMA\n- cuda: optimize Q2_K to Q8_0 tile load with Q8.8 fixed-point, pow2 scale, and byte_perm\n- cuda: document Q2_K to Q8_0 MMQ MMA tile load\n- hip: use hipBLAS for Q2_K on CDNA when ne11 > 256\nWebsite:\nAttestations:\nmacOS/iOS:\n- macOS Apple Silicon (arm64)\n- macOS Apple Silicon (arm64, KleidiAI enabled) DISABLED\n- iOS XCFramework\nLinux:\n- Ubuntu x64 (CPU)\n- Ubuntu arm64 (CPU)\n- Ubuntu 24.04 s390x (CPU)\n- Ubuntu 26.04 s390x (CPU)\n- Ubuntu 26.04 s390x (zDNN)\n- Ubuntu x64 (Vulkan)\n- Ubuntu arm64 (Vulkan)\n- Ubuntu x64 (CUDA 12) - CUDA 12.8 libraries\n- Ubuntu x64 (CUDA 13) - CUDA 13.5 libraries\n- Ubuntu arm64 (CUDA 13) - CUDA 13.5 libraries\n- Ubuntu x64 (ROCm 10.0) DISABLED\n- Ubuntu x64 (OpenVINO)\n- Ubuntu x64 (SYCL FP32)\n- Ubuntu x64 (SYCL FP16)\n- Linux arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\nAndroid:\nWindows:\nopenEuler:\n- DISABLED\n- openEuler x86 (310p)\n- openEuler x86 (910b, ACL Graph)\n- openEuler aarch64 (310p)\n- openEuler aarch64 (910b, ACL Graph)\nUI:",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": [
+        {
+          "key": "github.com/ggml-org/llama.cpp/releases/tag/b13525",
+          "source": "llama.cpp releases",
+          "tags": [
+            "release",
+            "inference"
+          ],
+          "title": "b13525",
+          "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13525",
+          "discussion_url": null,
+          "published": "2026-12-19T19:37:59Z",
+          "summary": "ggml : fix 1 + erf cancellation in the exact GELU ( #35117 )\n\nggml : fix 1 + erf cancellation in the exact GELU\n\nAssisted-by: Claude Opus 5\n\nggml : take erfcf only in the cancelling tail\n\nerfcf costs 1.27x erff in this loop, which makes a FFN layer 10-13% slower\n\non CPU. The cancellation only happens below x = -5.54, so take erfcf under a\n\nthreshold and keep the current expression above it: same corrections, no\n\nmeasurable cost, since the branch is taken for fewer than one input in 10^7.\n\nAlso factors the six copies of the expression in vec.h into one helper.\n\nAssisted-by: Claude\n\nggml : condense the gelu_erf comment\n\nAssisted-by: Claude\n\nCo-authored-by: Maher EL HMISSI Maher75017@users.noreply.github.com\n\nWebsite:\n\nhttps://llama.app\n\nAttestations:\n\nhttps://github.com/ggml-org/llama.cpp/attestations/83982532\n\nmacOS/iOS:\n\nmacOS Apple Silicon (arm64)\n\nmacOS Apple Silicon (arm64, KleidiAI enabled) DISABLED\n\niOS XCFramework\n\nLinux:\n\nUbuntu x64 (CPU)\n\nUbuntu arm64 (CPU)\n\nUbuntu 24.04 s390x (CPU)\n\nUbuntu 26.04 s390x (CPU)\n\nUbuntu 26.04 s390x (zDNN)\n\nUbuntu x64 (Vulkan)\n\nUbuntu arm64 (Vulkan)\n\nUbuntu x64 (CUDA 12) - CUDA 12.8 libraries\n\nUbuntu x64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu…",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        }
+      ]
+    }
+  ],
+  "quick_hits": [
+    {
+      "line": "Ollama v0.40.25 adds quantized trunk importing for NemoChonk (Mistral 5) and skips browser sign-in prompts on headless Linux installs.",
+      "item": {
+        "key": "github.com/ollama/ollama/releases/tag/v0.40.25-rc0",
+        "source": "Ollama releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "v0.40.25",
+        "url": "https://github.com/ollama/ollama/releases/tag/v0.40.25-rc0",
+        "discussion_url": null,
+        "published": "2026-12-19T09:09:59Z",
+        "summary": "What's Changed\n\nmlxrunner: draft the next block behind a lone verification by @jaingaurav in #20590\n\nmlxrunner: add NemoChonk (Mistral 5) with quantized trunk import by @jaingaurav in #20649\n\ncmd: skip opening a browser for signin on headless Linux by @BruceMacD in #20662\n\nmlxrunner: tokenize message text that spells a control token as text by @jaingaurav in #20661\n\nllama.cpp: version bump b13494 by @pdevine in #20676\n\nAdd muse-glimmer-1.5 by @pdevine in #20680\n\nFull Changelog : v0.40.24...v0.40.25-rc0",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "PyTorch detailed lessons learned when managing torch.cuda.graph captures inside multi-threaded streaming services.",
+      "item": {
+        "key": "pytorch.org/blog/capturing-a-diffusion-trajectory-in-a-cuda-graph-inside-a-running-speech-service",
+        "source": "PyTorch",
+        "tags": [
+          "infra",
+          "open-source"
+        ],
+        "title": "Capturing a Diffusion Trajectory in a CUDA Graph Inside a Running Speech Service",
+        "url": "https://pytorch.org/blog/capturing-a-diffusion-trajectory-in-a-cuda-graph-inside-a-running-speech-service/",
+        "discussion_url": null,
+        "published": "2026-12-18T21:55:35Z",
+        "summary": "TL;DR torch.cuda.graph is simple to use in an isolated benchmark. Our harder lesson came when we moved a captured graph into a service where other work runs on other threads....\n\nThe post Capturing a Diffusion Trajectory in a CUDA Graph Inside a Running Speech Service appeared first on PyTorch .",
+        "content": "TL;DR\n\ntorch.cuda.graph is simple to use in an isolated benchmark. Our harder lesson came when we moved a captured graph into a service where other work runs on other threads. Using PyTorch 2.9 and NVIDIA CUDA 12.8 on one NVIDIA RTX PRO 6000 Blackwell GPU, a captured diffusion trajectory cut our median request time for a minute of input from 16.445 s to 12.916 s, about 21 percent, and the decoded audio samples matched the baseline on all 232 evaluation clips. This post covers what broke, what we changed and how we checked the result.\n\nMotivation\n\nI build Diffio AI , which removes noise from speech recordings and is built to keep the speaker’s voice and words. Our 3.5 model has an autoregressive language-model path and a diffusion component. A diffusion loop launches the same GPU kernels over and over, so launch overhead is a natural target. A CUDA graph records a GPU execution sequence so it can be replayed with stable memory addresses, which reduces that repeated overhead.\n\nWhat we captured\n\nWe captured the deterministic diffusion trajectory and made three choices around it.\n\nRandomness stays outside. The initial random noise is drawn outside capture, so the graph records only the deterministic work.\n\nInputs stay private. Graph inputs live in private buffers, with a single denoising scheduler using them.\n\nLookups stay on the CPU. Moving decoder cache indices to the CPU avoided repeated GPU-to-CPU lookups.\n\nThe shape of the API is short. This is a sketch of the documented call, not our production code:\n\ngraph = torch.cuda.CUDAGraph()\nwith torch.cuda.graph(graph, capture_error_mode=\"thread_local\"):\noutput = denoising_trajectory(private_inputs)\n\ngraph.replay()\n\nThe failure isolated code did not show\n\nThe graph worked in isolation. It failed once it ran inside the integrated service, because word alignment performed CUDA work on another thread during capture. Under the default global capture mode, that other thread’s work tripped the error checks for unsafe operations.\n\nThread-local capture restricts those checks to the capturing thread, and that resolved the failure we observed. We kept the single scheduler and the private buffers alongside it.\n\nThe caution matters more than the fix. We validated this as a complete configuration. Changing the capture mode alone does not make shared buffers safe: it changes what the driver checks, not what your code does. The capture-mode documentation describes the cross-thread checks for each mode.\n\nResults\n\nMedian request, one minute of input\nTime\n\nBaseline\n16.445 s\n\nCaptured CUDA graph\n12.916 s\n\nThis is a local-runtime measurement. It includes local transcription, alignment and generation of the output. It excludes the deployed path: storage, scoring and the gateway. It should not be read as a reduction in complete deployed request time.\n\nHow we checked the output\n\nA faster graph is only useful if the audio is unchanged. We compared decoded PCM, the waveform’s numerical samples, against the baseline across all 232 evaluation clips with frozen transcripts. They matched on every clip.\n\nComparing WAV file bytes would have given false differences, because metadata timestamps change between runs. Compare the samples, not the files.\n\nWhat we tried and did not rely on\n\nWe also tested broader compilation. Compiling the whole language-model path cost about 117 s on first use and 62 s on a new input shape. Compile cost alone would not rule out a configuration whose compilation could finish before capture, but the configurations we tested did not establish a reduction in complete-request latency. The narrower change, a captured graph around the deterministic trajectory, is the one with a measured gain.\n\nPractical guidance\n\nTest capture in the integrated process, with its other threads running. Our isolated graph code did not reveal this failure.\n\nTreat capture_error_mode as part of a configuration you validate, alongside buffer ownership. It is not a safety switch.\n\nDraw per-request randomness outside capture.\n\nVerify on decoded samples with frozen conditioning inputs, on a set large enough to matter to you, instead of comparing file bytes.\n\nState the boundary of each timing. A local-runtime gain and a deployed gain are different claims.\n\nLimits and next steps\n\nThese results come from one GPU type, one model and one evaluation set. They are not a general estimate for other workloads. The measurements are on the one-minute input we tested, and our deployment work beyond this stage has its own results. The full study, with its rejected experiments and raw measurements, is in our write-up on model deployment .\n\nThe post Capturing a Diffusion Trajectory in a CUDA Graph Inside a Running Speech Service appeared first on PyTorch .",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "The FEAL benchmark measures the ability of autonomous lab agents to detect equipment and measurement failures.",
+      "item": {
+        "key": "arxiv:2612.25628",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "FEAL: The First Exam for Agentic Laboratories",
+        "url": "https://huggingface.co/papers/2612.25628",
+        "discussion_url": null,
+        "published": "2026-12-18T00:00:00Z",
+        "summary": "AI agents are reshaping scientific discovery by helping scientists generate hypotheses, design experiments, and interpret data. In some laboratories, agents now operate equipment and decide what to measure next. That autonomy requires agents to recognize when a measurement has failed. An agent counting cells, for example, might report zero from a blank microscope image without checking whether the stain worked. To evaluate how reliably and safely agents can conduct laboratory experiments on their own, we introduce the First Exam for Agentic Laboratories (FEAL). FEAL tests general scientific and safety competence rather than skill with a specific instrument interface. It evaluates whether agents maintain an evidence-grounded experimental state by selecting informative measurements, detecting compromised data, and stopping safely. We built FEAL's virtual experiments from recorded measurements and instrument setups contributed by laboratories. Agents choose and perform measurements within a fixed budget, interpret the readings, and decide whether to report a result, investigate further, or stop and seek help. Scientists who have run the experiments review how the instruments behave…",
+        "content": "",
+        "score": 51.0,
+        "comments": 2,
+        "also_in": []
+      }
+    },
+    {
+      "line": "A new paper introduces policy-guided task synthesis to post-train self-improving search agents that better combine web evidence and verify tool usage.",
+      "item": {
+        "key": "arxiv:2612.28290",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Training at the Capability Frontier: Self-Improving Search Agents via Policy-Guided Task Synthesis",
+        "url": "https://huggingface.co/papers/2612.28290",
+        "discussion_url": null,
+        "published": "2026-12-18T00:00:00Z",
+        "summary": "Search lets agents investigate questions beyond their training data by combining evidence across pages. Post-training can teach agents to retain findings over long searches, judge when the evidence supports an answer, and choose tools and queries to fill gaps. Developing these skills, however, requires repeated, potentially costly searches and questions that remain challenging as the agent improves. We therefore train Cirrus-Search-35B from Qwen3.5-35B-A3B, using its own searches to refine the questions it trains on next. To reduce costs, we build a local environment that approximates live web search over 645 million documents so the agent can generalize to live search. During question synthesis, evidence graphs from hyperlinked Wikipedia articles supply clues, and local searches gauge question difficulty. We propose two synthesis loops for different training stages. A high-throughput loop screens drafts in batches, while a verification-guided loop checks each clue against its source. We use easier questions from the first loop for a cold start with SFT, then use asynchronous RL on harder questions. During RL, our outcome-gated reward credits only correct answers, based on how…",
+        "content": "",
+        "score": 12.0,
+        "comments": 2,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Hugging Face mapped out the AI evaluation ecosystem, assessing domain expertise, infrastructure access, and benchmark openness.",
+      "item": {
+        "key": "huggingface.co/blog/mapping-evaluation-ecosystem",
+        "source": "Hugging Face Blog",
+        "tags": [
+          "lab",
+          "open-source"
+        ],
+        "title": "Mapping the AI Evaluation Ecosystem: Expertise, Access and Openness",
+        "url": "https://huggingface.co/blog/mapping-evaluation-ecosystem",
+        "discussion_url": null,
+        "published": "2026-12-17T00:00:00Z",
+        "summary": "",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "AWS outlined building customer research workflows by pairing the Listen Labs MCP server with AWS Quick.",
+      "item": {
+        "key": "aws.amazon.com/blogs/machine-learning/build-agentic-customer-research-workflows-with-aws-quick-and-listen-labs",
+        "source": "AWS Machine Learning",
+        "tags": [
+          "infra"
+        ],
+        "title": "Build agentic customer research workflows with AWS Quick and Listen Labs",
+        "url": "https://aws.amazon.com/blogs/machine-learning/build-agentic-customer-research-workflows-with-aws-quick-and-listen-labs/",
+        "discussion_url": null,
+        "published": "2026-12-16T20:36:31Z",
+        "summary": "Connect the Listen Labs MCP server to AWS Quick to run customer research from goal to findings in one conversation. This post walks through designing and launching an AI-moderated concept test with a human approval step, turning finished interviews into a findings brief, and saving the process as a reusable Skill.",
+        "content": "This post is co-written with Allie Rawson, Jin Baik, and Erica Won from Listen Labs.\n\nA product team has three early messaging directions for onboarding and one launch date. Before writing the final copy, the team wants to hear what customers care about and why. Teams often A/B test the finished copy after launch. Interviews help earlier, while the messaging is still taking shape.\n\nToday, that question starts a long chain of work. A researcher writes the goal, drafts the study guide and screener questions, recruits respondents, reads the transcripts, and builds the slide deck. Each handoff takes time. The findings end up in slides, far from the business data that the team uses to decide.\n\nYour research team needs one workspace where an agent runs a study from goal to findings. The agent keeps the context between steps and asks for your approval before launch. You can describe a research question in plain language. The same conversation then produces a study design, a live study, and findings with sourced quotes.\n\nThis post shows how to build that workspace with AWS Quick and the Listen Labs MCP server . AWS Quick is the agent workspace, Listen Labs runs AI-moderated customer interviews, and Model Context Protocol (MCP) connects them. The post walks through two workflows: designing and launching a concept test, and turning finished interviews into a findings brief. Finally, it shows how to save the process as a reusable Skill.\n\nUnderstanding the research workflow\n\nThe research workflow has four layers. AWS Quick is the agent workspace, and AWS Quick Skills hold saved workflow instructions. Listen Labs is the research service, and MCP is the shared tool interface that connects them. You can reuse each layer across studies and teams.\n\nAWS Quick\n\nAWS Quick is an agentic AI workspace. You can use it for research, business insights, workflow automation, and building apps without code. In this post, Quick reads your research request, plans the steps, calls the Listen Labs tools, and shows you each result to review. Quick also has built-in dashboards and connects to company apps, such as documents, email, and chat messages. As a result, it can place customer feedback next to the numbers that your team already tracks.\n\nSkills\n\nA Skill in AWS Quick saves a repeatable process as instructions. For example, a research Skill can tell Quick to confirm the research goal and audience before it drafts questions. It can also tell Quick to wait for your approval before launch and to cite respondent quotes in every finding. Your teammates can then run the same process with the same review points.\n\nListen Labs\n\nListen Labs is an AI-powered research service. It runs AI-moderated interviews by voice, video, or text, in more than 120 languages. It can screen and recruit respondents from its own panel or from your own panel. It can also test several creatives or messages in one study and check responses for fraud. After interviews finish, Listen Labs generates analysis reports with sourced quotes.\n\nModel Context Protocol\n\nMCP is an open standard for connecting AI applications to external tools and data through a consistent interface. Listen Labs offers its service through a remote MCP server. AWS Quick uses its MCP client to find and call those tools. Through the server, an agent can do the following:\n\nCapability\nWhat the agent can do\n\nCreate studies\nWalk through a guided setup: goals, audience, interview mode, and study guide\n\nEdit studies\nChange questions, screeners, recruitment, concepts, incentives, and languages in natural language\n\nLaunch studies\nPublish the latest edits and start recruitment\n\nBrowse studies\nList the studies that you can access, and view their study guides, reports, and responses\n\nSearch research\nFind studies and themes by keyword across past research\n\nRead results\nPull respondent transcripts and AI-generated analysis reports with sourced quotes\n\nThe server acts on your behalf and follows the same permissions as the Listen Labs web app. It sees and changes only the studies that you can already access. To create or edit a study, you need edit access. To launch a study, you need permission to start recruitment.\n\nBenefits for research teams\n\nWhen you connect AWS Quick and Listen Labs through MCP, your research team gets the following benefits. Each row includes a prompt that you can try.\n\nBenefit\nWhat it means\nTry asking Quick\n\nEvery finding traces to a respondent\nEach theme links to the interview and the verbatim quote behind it, so you can check it in context.\n“Show the verbatim quotes behind the trust theme, with a link to each interview.”\n\nOne workspace from question to findings\nYou can design, launch, monitor, and analyze a study without switching tools.\n“Where does the onboarding study stand? How many respondents have finished?”\n\nContext kept across steps\nThe approved research goal, audience, and concepts stay in the conversation, so later steps build on earlier decisions.\n“Using the goal we approved, draft the screener.”\n\nHuman review before launch\nQuick stops after the study design so that you can approve the questions and audience before Listen Labs recruits anyone.\n“Draft the study, then wait for my approval before you launch.”\n\nFindings next to business data\nQuick combines interview themes with dashboards, documents, and other connected sources.\n“Put the top themes next to last quarter’s onboarding funnel.”\n\nRepeatable research practice\nA Skill keeps your team’s preferred steps and review points, so every study follows the same standard.\n“Save this process as a Concept Test Skill.”\n\nFaster answers to product questions\nYou can test a concept or message with real customers before you commit to a full launch.\n“Create a concept test for three taglines. Interview 30 respondents.”\n\nSolution overview\n\nThis design splits the work between two systems. AWS Quick plans and coordinates the work as the agent workspace and MCP client. Listen Labs hosts the MCP server and does the research. It recruits respondents, runs the interviews, and analyzes the results. Skills in Quick hold the reusable workflow instructions.\n\nFigure 1 shows how a study moves through this design. You describe the research goal in Quick. Quick calls the Listen Labs tools through the MCP connector to create, edit, or launch a study, or to read results. Listen Labs runs the interviews with respondents and returns transcripts and analysis when they’re ready. You review each result, ask for changes, or move to the next step. The Skill instructions and the tools that the connector offers set the plan and the review points.\n\nFigure 1: Architecture and data flow for an agentic research workflow with AWS Quick, MCP, and Listen Labs\n\nSet up the integration\n\nTo connect Listen Labs to AWS Quick and check the available tools, complete the following steps before you start the example workflows.\n\nThis post uses a personal API key, so each person creates their own connector. Listen Labs also supports OAuth. With OAuth, one person creates a cloud connector in AWS Quick and shares it with the team. Each person then signs in with their own Listen Labs account, and Quick acts with that person’s permissions. For OAuth setup steps, see MCP integration in the AWS Quick User Guide and Connect your MCP client in the Listen Labs documentation.\n\nPrerequisites\n\nBefore you begin, make sure that you have the following:\n\nAccess to AWS Quick, with the AWS Quick desktop application installed and signed in.\n\nPermission to add and configure an MCP connector in AWS Quick.\n\nA Listen Labs account with access to at least one workspace. To launch studies, your Listen Labs role must include permission to start recruitment.\n\nStep 1: Get a Listen Labs API key\n\nSign in to Listen Labs.\n\nIn the navigation pane, under Account , choose MCP .\n\nUnder Personal API keys , choose Create personal key .\n\nCopy the key. The key starts with ll_pat_ .\n\nFigure 2: Creating a personal API key on the MCP page in Listen Labs\n\nA personal API key…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    }
+  ],
+  "sign_off": "May your context windows stay tight and your sidecars stay off the GIL today.",
+  "slow_day_note": "",
+  "headlines": [
+    {
+      "kicker": "AI safety",
+      "headline": "Anthropic to block pretraining research on next Opus model",
+      "blurb": "Anthropic will restrict pretraining research on its next Opus model and slow Claude's rate of self-improvement in LLM development.",
+      "item": {
+        "key": "anthropic.com/news/expanding-safeguards-ai-research",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Expanding our safeguards on AI research",
+        "url": "https://www.anthropic.com/news/expanding-safeguards-ai-research",
+        "discussion_url": "https://news.ycombinator.com/item?id=50960304",
+        "published": "2026-12-19T01:45:19Z",
+        "summary": "Our Responsible Scaling Officer, Sam McCandlish, explains why Anthropic will block pretraining research on our next Opus model and slow how quickly Claude improves at LLM research and development.",
+        "content": "",
+        "score": 681.0,
+        "comments": 723,
+        "also_in": [
+          "Hacker News front page",
+          "Anthropic News"
+        ]
+      }
+    },
+    {
+      "kicker": "Developer infra",
+      "headline": "PyTorch, vLLM, and Hugging Face launch cr.hf.co registry",
+      "blurb": "PyTorch and vLLM partnered with Hugging Face to launch cr.hf.co, an open Xet-optimized container registry powering nightly and CI builds.",
+      "item": {
+        "key": "pytorch.org/blog/pytorch-and-vllm-partner-with-hugging-face-on-xet-optimized-container-images",
+        "source": "PyTorch",
+        "tags": [
+          "infra",
+          "open-source"
+        ],
+        "title": "PyTorch and vLLM partner with Hugging Face on Xet-optimized container images",
+        "url": "https://pytorch.org/blog/pytorch-and-vllm-partner-with-hugging-face-on-xet-optimized-container-images/",
+        "discussion_url": null,
+        "published": "2026-12-18T18:57:04Z",
+        "summary": "TL;DR PyTorch and vLLM are partnering with Hugging Face on the release of the Hugging Face Xet-optimized container registry, cr.hf.co, which is now available to all. PyTorch’s nightly, CI and...\n\nThe post PyTorch and vLLM partner with Hugging Face on Xet-optimized container images appeared first on PyTorch .",
+        "content": "TL;DR\n\nPyTorch and vLLM are partnering with Hugging Face on the release of the Hugging Face Xet-optimized container registry, cr.hf.co , which is now available to all. PyTorch’s nightly, CI and CD images and vLLM’s release and nightly images are already available there, in addition to Docker Hub and GitHub Container Registry.\n\nContainer images are big, and they change every day\n\nA PyTorch nightly image with CUDA is around 15 GB compressed. We publish a new one every day, and for several CUDA versions. But most of the image is the same from one day to the next: CUDA, cuDNN, NCCL and the Python environment don’t really change. The main thing that changes is PyTorch itself.\n\nThe problem is that classic registries don’t see this. For them, a layer is either exactly the same as before, or it is completely new. And layers are rebuilt very often: a new base image, a build step in a different order, or one file that changed is enough. Then the full layer is uploaded, stored and downloaded again. In late October, the PyTorch nightlies were rebuilt from scratch every night, and the vLLM nightlies were too during November. So for a classic registry, almost everything was new every day.\n\nWhat Xet does differently\n\nThe Hugging Face registry uses Xet, the same storage that is behind the Hugging Face Hub. Xet cuts each layer into small chunks based on their content, and it keeps each chunk only once. So two nightlies of the same environment share most of their storage, even if none of their layers are exactly the same.\n\nFor this to work, layers are stored uncompressed. Gzip mixes the bytes so much that two almost identical layers look totally different after compression. Xet compresses the chunks itself, after removing the duplicates.\n\nThe registry uses the standard OCI protocol, so docker, podman and other OCI clients work like with any registry. There is also a hf containers extension for the Hugging Face CLI. It does the chunking on your machine, so a push or a pull only sends the chunks that the other side doesn’t have yet.\n\nWhat it changes for PyTorch and vLLM\n\nTo see the difference, we pushed six nightlies in a row of each project to an empty repository with hf containers push . Then we compared it with the gzip layers that a classic registry would receive for the same images.\n\nPyTorch (cuda13.4-cudnn9-devel)\nvLLM\n\nUploaded for each new nightly\n5.3 GB instead of 14.2 GB (−62%)\n6.2 GB instead of 9.8 GB (−36%)\n\nStored for six nightlies\n33.2 GB instead of 85.0 GB (−61%)\n37.9 GB instead of 58.9 GB (−36%)\n\nOn both sides we count compressed bytes. The nice thing is that we didn’t need to change anything in how the images are built: the nightlies had almost no identical layers, and we still ended up saving a lot, both in upload bandwidth and storage.\n\nWhat it changes for users\n\nThe easiest way to get the images is with hf containers pull , from the hf containers extension of the Hugging Face CLI. You get the same images as on Docker Hub and GitHub Container Registry, and they end up in your local Docker like with docker pull .\n\nThe main advantage is speed. Behind most classic registries there is S3 or a similar object storage, and the client opens one connection per layer. One connection has a limited speed, so a big layer takes a long time to download, whatever your bandwidth is. The Xet client downloads each layer in chunks, over many connections at the same time.\n\nFor example, on a laptop with a home fiber connection, pulling a PyTorch nightly (CUDA 13.5, devel) took 9.6 minutes with docker pull from GitHub Container Registry, and less than 3 minutes with hf containers pull .\n\ndocker pull cr.hf.co/... also works, like with any other registry. But it is slower: layers are stored uncompressed, so Docker downloads more data, still over one connection per layer. To get the speed, use hf containers pull .\n\nGoing further: the chunk cache (experimental)\n\nThe hf containers extension also has a local chunk cache. It is still experimental and off by default. The cache keeps the chunks you already downloaded, so when a layer is rebuilt, you only get the parts that are new. When we followed the nightlies with the cache on, we downloaded around 25% less than from a classic registry:\n\nDownloaded for each new nightly\nPyTorch\nvLLM\n\nClassic registry ( docker pull )\n10.2 GB\n10.0 GB\n\nhf containers pull\n10.0 GB\n13.4 GB\n\nhf containers pull with the chunk cache\n7.8 GB (−24%)\n7.2 GB (−28%)\n\nIt helps the most when an image is fully rebuilt. In our test, one PyTorch nightly had no layer in common with the day before. It was 15.3 GB from GitHub Container Registry, and 11.0 GB from Hugging Face with the cache. Without the cache, the download size is about the same as a classic registry, a bit more for vLLM because Xet’s compression (LZ4) is lighter than gzip.\n\nThe cost is local disk. Images are kept uncompressed on disk, and the cache keeps its own copy of the chunks, so the same nightlies take more space:\n\nLocal disk after all the pulls\nPyTorch (4 nightlies)\nvLLM (6 nightlies)\n\nClassic registry\n114 GB\n211 GB\n\nhf containers pull\n139 GB\n305 GB\n\nhf containers pull with the chunk cache\n193 GB\n405 GB\n\nTo turn the cache on, set HF_CONTAINER_CHUNK_CACHE_BYTES to its maximum size before running hf containers pull .\n\nHow to try it\n\nhf extensions install hf-containers\nhf containers pull cr.hf.co/pytorch/pytorch-nightly:<tag>\nhf containers pull cr.hf.co/vllm/vllm:latest # or vllm-rocm, vllm-cpu, vllm-xpu\n\n# Experimental: enable the chunk cache (here up to 100 GB)\nexport HF_CONTAINER_CHUNK_CACHE_BYTES=100000000000\n\n# Any OCI client works too\ndocker pull cr.hf.co/pytorch/pytorch-nightly:<tag>\n\nNext steps\n\nFor now, the images are copied from Docker Hub and GitHub Container Registry. PyTorch and vLLM are adding steps to their CI to push the images directly to the Hugging Face registry when they are built. PyTorch, vLLM, and Hugging Face will keep collaborating to ensure images and containers are always as optimized as they can through the HF registry.\n\nThe post PyTorch and vLLM partner with Hugging Face on Xet-optimized container images appeared first on PyTorch .",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "kicker": "System architecture",
+      "headline": "OpenAI details Intelligent UI architecture for ChatGPT",
+      "blurb": "OpenAI detailed how Intelligent UI works using a dedicated response format, server-side compiler, client runtime, and native renderers.",
+      "item": {
+        "key": "openai.com/index/how-we-built-intelligent-ui",
+        "source": "OpenAI News",
+        "tags": [
+          "lab"
+        ],
+        "title": "How we built Intelligent UI in ChatGPT",
+        "url": "https://openai.com/index/how-we-built-intelligent-ui",
+        "discussion_url": null,
+        "published": "2026-12-18T08:00:00Z",
+        "summary": "Learn how OpenAI built Intelligent UI in ChatGPT using a new response format, server-side compiler, client runtime, and platform-native renderers.",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    }
+  ],
+  "sources": [
+    {
+      "name": "Hacker News (AI)",
+      "ok": true,
+      "fetched": 50,
+      "kept": 20,
+      "error": ""
+    },
+    {
+      "name": "Hacker News front page",
+      "ok": true,
+      "fetched": 30,
+      "kept": 23,
+      "error": ""
+    },
+    {
+      "name": "Lobsters (AI)",
+      "ok": true,
+      "fetched": 25,
+      "kept": 4,
+      "error": ""
+    },
+    {
+      "name": "HF Daily Papers",
+      "ok": true,
+      "fetched": 29,
+      "kept": 20,
+      "error": ""
+    },
+    {
+      "name": "HF Trending Models",
+      "ok": true,
+      "fetched": 20,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "Hugging Face Blog",
+      "ok": true,
+      "fetched": 100,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "OpenAI News",
+      "ok": true,
+      "fetched": 1481,
+      "kept": 7,
+      "error": ""
+    },
+    {
+      "name": "Google DeepMind",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google AI Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 4,
+      "error": ""
+    },
+    {
+      "name": "Google Gemini Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Google Research",
+      "ok": true,
+      "fetched": 100,
+      "kept": 4,
+      "error": ""
+    },
+    {
+      "name": "Anthropic News",
+      "ok": true,
+      "fetched": 298,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Anthropic Research",
+      "ok": true,
+      "fetched": 216,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Meta AI",
+      "ok": true,
+      "fetched": 88,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Mistral AI",
+      "ok": true,
+      "fetched": 101,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Microsoft Research",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "NVIDIA Developer",
+      "ok": true,
+      "fetched": 100,
+      "kept": 5,
+      "error": ""
+    },
+    {
+      "name": "AWS Machine Learning",
+      "ok": true,
+      "fetched": 20,
+      "kept": 6,
+      "error": ""
+    },
+    {
+      "name": "Cloudflare AI",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "PyTorch",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "vLLM releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "llama.cpp releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Ollama releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "Transformers releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Triton releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "LangChain releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "BAIR Blog",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Simon Willison",
+      "ok": true,
+      "fetched": 30,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "Lilian Weng",
+      "ok": true,
+      "fetched": 53,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Sebastian Raschka",
+      "ok": true,
+      "fetched": 20,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Eugene Yan",
+      "ok": true,
+      "fetched": 216,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Chip Huyen",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Ars Technica",
+      "ok": true,
+      "fetched": 20,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "The Verge (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "MIT Technology Review (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    }
+  ],
+  "stats": {
+    "window_start": "2026-12-16T20:05:27.331210Z",
+    "candidates": 137,
+    "triaged": 137,
+    "enriched": 7,
+    "headline_candidates": 152,
+    "model": "gemini/gemini-3.8-flash",
+    "served_by": [
+      "gemini-3.8-flash (key 1)",
+      "gemini-3.8-flash (key 1)",
+      "gemini-3.5-flash (key 1)"
+    ],
+    "seconds": 290.2,
+    "usage": {
+      "calls": 3,
+      "input_tokens": 34727,
+      "output_tokens": 12686,
+      "cost_usd": 0.105945
+    }
+  }
+}
