@@ -1,0 +1,620 @@
+{
+  "date": "2026-12-20",
+  "generated_at": "2026-12-20T20:30:24.691393Z",
+  "title": "Gemini Leaks Live Chat Titles, Hybrid Attention Arrives, and Verified Math",
+  "intro": "Today's highlights feature a severe metadata isolation leak in Gemini's streaming architecture and a fresh teardown of Mistral 5's hybrid MoE internals. We also examine new harness evaluations covering autonomous vision engineering, recursive self-improvement loops, and dense generative code verification.",
+  "stories": [
+    {
+      "headline": "Gemini Streaming Architecture Leaks Live Chat Titles via Unauthenticated Watch",
+      "summary": "Security researcher Paul discovered that Google's internal Punctual update service allowed unauthenticated clients to subscribe to a live, global stream of Gemini chat titles. By establishing a standard WebChannel session without session cookies or OAuth tokens and dropping user-specific subscription filters, the service gladly pushed active task updates for arbitrary users. Gemini's per-user notification objects had their ownership flags set to `is_public`, while placing the model-generated title text and pseudonymous user IDs directly into the matched object path. The bug took Google 70 days to fix, leaving open questions about access-check regression testing on asynchronous pub/sub feeds.",
+      "why_it_matters": "A stark reminder of the isolation pitfalls in multi-tenant LLM backends, where streaming task metadata can bypass authorization long before direct conversation access is ever touched.",
+      "reason": "A critical production privacy failure allowed unauthorized live access to Gemini chat titles across user sessions, highlighting severe data-isolation risks in hosted LLM services.",
+      "item": {
+        "key": "paul.koeck.dev/writeups/gemini-chat-titles",
+        "source": "Hacker News front page",
+        "tags": [
+          "community"
+        ],
+        "title": "I Got a Live Feed of Everyone's Gemini Chat Titles",
+        "url": "https://paul.koeck.dev/writeups/gemini-chat-titles",
+        "discussion_url": "https://news.ycombinator.com/item?id=50980867",
+        "published": "2026-12-20T19:52:05Z",
+        "summary": "Comments",
+        "content": "Say I know the ID of one of your Gemini chats. Can I do anything with it?\nThat’s roughly what I was trying to figure out. I was poking around gemini.google.com, Google’s AI chat app, doing some pretty standard IDOR checks.\nTurns out I could skip the whole “say I know the ID” bit.\nGemini would happily send it to me. And it would throw in the title of the chat while the task was still running.\nWhy is my user ID in there?\nSome things you ask Gemini to do take a while. You can go off and do something else, and when the task finishes, the browser gets an update.\nGoogle has a service for that called Punctual. The browser tells it which changes it’s interested in, and Punctual streams them back. Google calls that subscription a watch.\nWhat caught my eye was how Gemini described the updates it wanted. Every change has an object path, basically a list of typed values. A watch can match just the beginning of that path. And right there, in the bit my browser was asking for, was my own user ID.\nWhich got me wondering. Was I only seeing my own updates because those were the only ones I was allowed to see? Or were they just the only ones my browser had asked for?\nWell, that worked\nI left out the filter for my account. I figured I’d get an error.\nThe watch opened just fine. Then updates started coming in for chats that weren’t mine.\nOkay, so how much of this was tied to my Google account? I tried the same thing signed out. No cookies, no OAuth token.\nSame feed.\nThere were four HTTP requests in my proof of concept. The first two set up a Punctual session and opened a WebChannel. I got a session token and a channel ID back, which sounds a lot more reassuring than it was. All I’d established at that point was that I was the same client across requests. I was still signed out.\nThe interesting bit was the watch registration. That’s where the scope of the subscription changed. The actual chat titles came back on a separate request that read from the channel.\nAnd that distinction ended up being pretty useful when I went back to check the fix.\nSo where was the access check?\nIt was there. I got to see it work.\nPunctual gives each object an owner. When I asked for private objects while signed out, I got exactly what I’d expected earlier.\n[16] UNAUTHENTICATED\nBut Gemini’s per-user notifications had their owner set to is_public. My user ID was part of the path Punctual used to match events. It didn’t make those events private.\nI also wanted to rule out the service just echoing something I’d sent it. Here’s how the controls in my report played out.\nI used a script to count incoming events. I didn’t read through anyone else’s titles or open their chats.\nWait, the title is in the path?\nI’d expect a task update to tell me which chat changed. Maybe a conversation ID, a turn ID and a new status.\nHave a look at objectPath.parts[2].string in the example below. That’s the actual text of the chat title Gemini generated from the prompt. It was already there when the task was still marked in_progress.\nPick a row to see its JSON, or hit Replay. I made up the titles, IDs and timings. The field names, types and order of the path components come from the masked event in my report. The trace is abbreviated, just like it was there.\nTry the two rows about the train. Same conversation ID, same turn ID. One says in_progress, the other says completed. So if you counted every event as a separate chat, you’d already be off.\nThere’s quite a bit more in there. changeTimeMicros tells you when the change happened. You get a version, flags for direct delivery and replay, and even timestamps for when Spanner committed a write and a tailer picked it up.\nBut the field I’d really like you to look at is parts[0].\nThe thing about the train ticket\nIf you saw Vienna to Zurich by Train in someone’s Gemini sidebar, you might ask when they’re going on holiday.\nNow scroll back up and click Zurich Salary After Tax. Then Notice Period in Austria. Check the first value in the path each time.\nSame user.\nAt this point you might be wondering whether they’re coming back.\nThat first value was a stable pseudonymous identifier. It didn’t give me a name, but it did tell me I could leave the basil plant out of the story.\nAnd this worked across accounts. Anyone whose chat generated a title-bearing update on that Gemini feed could show up in the same subscription. I didn’t have to pick someone first or get them to click anything.\nTo be clear, the events didn’t contain full prompts or Gemini’s replies. I couldn’t pull up someone’s entire chat history from this feed. But think about why Gemini gives your chats titles in the first place. You’re supposed to be able to tell what you talked about without opening them.\nThe watch still worked after the fix\nGoogle marked the bug as fixed on November 19. On November 28, I ran my original test again, still signed out.\nPunctual accepted the watch.\nSo far, exactly what I’d seen before the fix. Then I waited. No conversation events came through. The other Gemini topics I’d reported stayed quiet too.\nI don’t know what Google changed internally. If I were writing the regression test for this, though, I’d want one more browser open. The chat owner’s.\nTry switching from Offline to Owner only. From the signed-out browser, those look exactly the same. You need to see the owner get the update to know you’ve actually tested the access check.\nI went into this wondering who could open a Gemini chat. Next time, I’m checking who gets told it changed.\nDisclosure timeline\n- I reported the leak to Google.\n-  3 days later Google accepted the report and filed a bug with the product team.\n-  70 days later Google marked the issue as fixed.\n-  9 days later I confirmed the fix with my original test.\n-  5 days later Google’s Vulnerability Reward Program confirmed the reward.\n-  9 days later I let Google know I planned to publish this write-up.\nHey, I’m Paul.\nI’m a security researcher and developer in Vienna. When I’m not looking for bugs in other…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Under the Hood of Mistral 5: MQA, Gated DeltaProduct, and Shortcut Latent MoE",
+      "summary": "Mistral released Mistral 5 Flash (422B-A24B) and Nano (95B-A7B), developed alongside NVIDIA's Nemotron team with an aggressive push away from standard attention. Nano dedicates only 8 of its 40 decoder blocks to softmax multi-query attention with DeepSeek-style sparse indexing, handing the other 32 blocks to Gated DeltaProduct linear attention that updates its state transition matrix three times per token. The feed-forward side adopts a Shortcut Latent MoE that routes 10 of 11 active experts in parallel with the attention block rather than sequentially. While Flash roughly matches DeepSeek-V4.1-Flash-1214 on general intelligence benchmarks, it currently lags by nearly six points on coding agent benchmarks when deployed inside Mistral Vibe.",
+      "why_it_matters": "Shows how modern open-weight architectures are rearranging expert routing and linear attention layers to optimize memory bandwidth and massive context windows for agent execution.",
+      "reason": "A technical architectural deep dive into Mistral 5 and its MoE design, essential for evaluating how the newest frontier open-weight models structure their routing and memory footprint.",
+      "item": {
+        "key": "sebastianraschka.com/blog/2026/mistral-5-architecture-notes.html",
+        "source": "Hacker News front page",
+        "tags": [
+          "community"
+        ],
+        "title": "Mistral 5 Architecture Notes",
+        "url": "https://sebastianraschka.com/blog/2026/mistral-5-architecture-notes.html",
+        "discussion_url": "https://news.ycombinator.com/item?id=50952276",
+        "published": "2026-12-18T14:51:24Z",
+        "summary": "Comments",
+        "content": "Mistral 5 Architecture Notes\nWhat a week (again)! Just 3 days after DeepSeek-V4.1-Flash-1214 came out, Mistral released two models in their new Mistral 5 series, Mistral 5 Flash (422B-A24B) and a smaller Mistral 5 Nano (95B-A7B).\nI added both models to my LLM Architecture Gallery. Let’s take a look at the larger one first.\nBy the way, why does the model card list 92 sublayers when I only drew 52 decoder blocks? If you look at the middle column in Figure 1, 36 blocks have a mixture-of-experts (MoE) layer, 4 have a dense feed-forward layer, and 12 skip the feed-forward layer altogether. Counting the feed-forward layers separately, we get 52 + 36 + 4 = 92.\nOverall, the two architectures remind me a lot of Nemotron 3.5 Super VL, which makes sense given that Mistral and NVIDIA’s Nemotron team pretrained the models together. But there are a few interesting tweaks.\n  Mistral 5 - the NemoChonks - were created with NVIDIA on the DSX AI Factory Platform as part of the Nemotron Coalition. Specifically, the model was pre-trained in partnership between the Mistral and Nemotron pretraining teams, and post-trained by Mistral.\nMistral, Mistral 5. Nano and Flash\nFirst, similar to Nemotron 3.5, Mistral 5 uses a hybrid architecture. For example, only 8 of Nano’s 40 decoder blocks use softmax attention. The other 32 use linear attention (more on that below).\nFor the softmax attention layers, Nemotron uses grouped-query attention (GQA), and Mistral uses multi-query attention (MQA). You can think of MQA as an extreme form of GQA where all query heads share a single key head and a single value head.\nIn addition, they borrowed the “sparse” part from DeepSeek Sparse Attention (DSA). That is, for each new token, an indexer selects up to 2,048 token positions, which are also shared across all query heads.\nSo, if we fill up the 1M-token context window, each query head attends to about 0.2% of the tokens. (We still have to keep the other keys and values in the KV cache since we may need them for the next token.)\nSecond, you may remember Gated DeltaNet from Qwen3-Next. In Nano’s other 32 blocks, Mistral uses a variation of Gated DeltaNet called Gated DeltaProduct. (Nemotron 3.5 uses Mamba-2 here.)\nIn Gated DeltaNet, we apply the delta rule once per token to update a fixed-size memory matrix. In Mistral 5, we update the same matrix 3 times in a row, each time with a different key, value, and update strength. We then read from the matrix once. If we write out the 3 updates as a single equation, we get a product of 3 state transition matrices (hence the name DeltaProduct).\nThird, they modify the Latent MoE from Nemotron and add a shortcut connection (hence the name Shortcut Latent MoE). As in Nemotron, the routed experts operate in a lower-dimensional space (1,536 instead of 5,632 dimensions in Mistral 5 Flash).\nThe interesting part here is that the router and the routed experts get their input before the attention module (see the orange arrow in Figure 5). So, we can run 10 of the 11 active experts in parallel with the attention module. Only the shared expert has to wait for the attention output.\nHow do the two Flash models compare?\nThe Mistral 5 models just came out, so I can’t comment on their real-world performance yet. But we already have the independent benchmark results from Artificial Analysis (AA).\nI added both models to the plots from my previous note. As you can see in Figure 6, Mistral 5 Flash and DeepSeek V4.1 Flash 1214 are pretty much tied on the Intelligence Index (40.38 vs. 40.64). The much smaller Mistral 5 Nano scores 35.64.\nHowever, there’s one caveat here, at least for DeepSeek. As I mentioned in the update to my previous note, AA ran mini-swe-agent without context compaction on Terminal-Bench-Science. DeepSeek ran out of context in about 41% of its attempts, and AA counted those as failures. How many of these tasks would DeepSeek have solved with compaction? We don’t know.\nNow, how do the two Flash models compare if we use them in their respective coding harnesses? On AA’s Coding Agent Index, the gap widens to almost 6 points. DeepSeek V4.1 Flash 1214 in DeepSeek Harness scores 48.99 vs. 43.07 for Mistral 5 Flash in Mistral Vibe.\nMistral 5 Nano on my DGX Spark\nHardware requirement-wise, Mistral 5 Nano runs comfortably on my DGX Spark. Using llama.cpp and this text-only GGUF version (4-bit MXFP4 expert weights and a BF16 backbone), I’m getting about 22 tokens/sec.\nFor comparison, I dug up the numbers from my Qwen4 experiments two weeks ago. I ran the same 4-bit version of Qwen4-35B-A3B (Q4_K_M) with and without its 20B-parameter n-gram table offloaded to the Spark’s SSD. With --lazy-mode on, llama.cpp loads the rows as needed. With --lazy-mode off, it keeps the entire table in RAM.\nSo, even with the n-gram table offloaded to the SSD, Qwen4 generated tokens about 2.5× as fast as Nano and used 34.4 GiB less RAM at peak.\nAnd how much RAM does Nano use if we set the context length to 1 million tokens? I measured 77.5 GiB with the context window set to 1,048,576 tokens vs. 56.2 GiB at 8,192 tokens.\nBy the way, I didn’t feed it a million tokens. My longest prompt was 30,720 tokens. I ran that same prompt with a 32k context window, and peak RAM usage dropped to 56.8 GiB. Of the 20.7 GiB I saved, about half came from the smaller KV cache and the other half from smaller compute buffers in llama.cpp.",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "AutoCV-Bench Tests Frontier Models as Vision Engineers Rather Than Predictors",
+      "summary": "Instead of relying on VLMs to eyeball pixel-level coordinates, AutoCV-Bench benchmarks whether frontier models can autonomously architect and code deployable computer vision systems across 46 real-world tasks. The results show that frontier models match human reference baselines, but the operational topology dictates which model wins: Claude Fable 5.2 dominates when running as an independent end-to-end agent, while Gemini 4 Neon performs best as a high-level specialist directing a secondary coding agent. Notably, delegating down to a coding sub-agent improved Gemini's performance from 68.9 to 69.5 while slashing token expenditure by 59%. Failure cases revealed that while models routinely picked viable model architectures, they struggled with problem decomposition and handling noisy training labels.",
+      "why_it_matters": "Demonstrates that delegating pipeline synthesis and visual verification to sub-agents often outperforms directly querying VLMs for precision-critical perception tasks.",
+      "reason": "This benchmark evaluates whether frontier models can operate as autonomous computer vision engineers rather than mere zero-shot visual predictors, testing tool use and iterative code generation.",
+      "item": {
+        "key": "arxiv:2612.29408",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "AutoCV-Bench: Can Frontier Models Autonomously Solve Computer Vision Problems?",
+        "url": "https://huggingface.co/papers/2612.29408",
+        "discussion_url": null,
+        "published": "2026-12-18T00:00:00Z",
+        "summary": "Frontier models show strong semantic understanding, yet direct visual inference remains unreliable on precision-demanding tasks and costly at scale. Instead of using them as predictors, we study autonomous computer vision engineering, where frontier models build deployable vision systems. We introduce AutoCV-Bench , 46 application-level computer vision problems across six domains, diverse visual inputs, and practical challenges, each with a human expert reference and compute budget. We evaluate four frontier models as an Independent CV Agent handling end-to-end development and as a CV Expert guiding a fixed coding agent. Across the benchmark, frontier models surpass the coding-agent baseline and reach human references on average, yet rankings depend on the setting: Claude Fable 5.2 leads Independent CV Agent, whereas Gemini 4 Neon performs best in CV Expert, with delegation lifting scores from 68.9 to 69.5 at 59% lower token cost. Although 75% of lower-performing runs select a suitable specialist family, quality hinges on problem formulation, visual representations, spatial decomposition, and adaptation, leaving hidden shifts, noisy labels, and trained multi-model pipelines hard…",
+        "content": "AutoCV-Bench: Can Frontier Models Autonomously Solve Computer Vision Problems?\nAbstract\nFrontier models show strong semantic understanding, yet direct visual inference remains unreliable on precision-demanding tasks and costly at scale. Instead of using them as predictors, we study autonomous computer vision engineering, where frontier models build deployable vision systems. We introduce AutoCV-Bench , 46 application-level computer vision problems across six domains, diverse visual inputs, and practical challenges, each with a human expert reference and compute budget. We evaluate four frontier models as an Independent CV Agent handling end-to-end development and as a CV Expert guiding a fixed coding agent. Across the benchmark, frontier models surpass the coding-agent baseline and reach human references on average, yet rankings depend on the setting: Claude Fable 5.2 leads Independent CV Agent, whereas Gemini 4 Neon performs best in CV Expert, with delegation lifting scores from 68.9 to 69.5 at 59% lower token cost. Although 75% of lower-performing runs select a suitable specialist family, quality hinges on problem formulation, visual representations, spatial decomposition, and adaptation, leaving hidden shifts, noisy labels, and trained multi-model pipelines hard. Models also use direct vision to inspect data, masks, and error overlays to refine pipelines, showing a new role: not replacing dedicated vision models, but autonomously building better ones.\nCommunity\nCan a frontier model build a vision system that outperforms the model itself?\nWhile frontier models struggle with precision-demanding vision tasks, they may possess the visual reasoning and computer vision knowledge needed to develop specialized solutions for these very tasks. With AutoCV-Bench, we explore this shift from frontier models as visual predictors to autonomous computer vision engineers across 46 real-world CV problems.\nWe welcome your thoughts and feedback!\nProject page: https://mbzuai-oryx.github.io/autocv-bench/\nInteresting framing — using the frontier model as an engineer rather than as the vision system itself sidesteps its precision weaknesses. The open question for me is verification: if the model can't reliably do the visual task, how does it judge whether the pipeline it built actually works, rather than overfitting to the validation split? Curious how the benchmark guards against that.\nHaving the frontier model build the vision system instead of acting as the predictor is the right split. It fits assessor sketches too: the sketch pipeline at ML Systems checks its areas against the recorded ones instead of trusting a model to eyeball a number. The finding that quality hinges on problem formulation and spatial decomposition matches what I'd expect from that work.\nThis is an automated message from the Librarian Bot. I found the following papers similar to this paper.\nThe following papers were recommended by the Semantic Scholar API\n- MarrBench: Can Multimodal Agents Solve Classic Vision Tasks? (2026)\n- Grasp Any Region v2: Generalist Multimodal Region Experts at Scale (2026)\n- Solve Vision with Code: Coding Agents Are Stronger Visual Reasoners Than Video Models (2026)\n- AgentVQA: A Unified Benchmark for Agentic Visual Understanding (2026)\n- Fail to See or Fail to Reason? Probing VLMs on Driving VQA with Tool-Derived Scene Text (2026)\n- MKA: Evaluating Multimodal Knowledge Agents on end-to-end professional tasks (2026)\n- Code-Native Visual Intelligence (2026)\nPlease give a thumbs up to this comment if you found it helpful!\nIf you want recommendations for any Paper on Hugging Face checkout this Space\n You can directly ask Librarian Bot for paper recommendations by tagging it in a comment: @librarian-bot recommend\nGet this paper in your agent:\nhf papers read 2612.29408 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 48.0,
+        "comments": 4,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Recurva Imposes Audit Loops on Recursive Self-Improvement",
+      "summary": "Recursive self-improvement (RSI) often suffers from attribution ambiguity, where task-level performance gains are mistaken for legitimate upgrades to the underlying harness. Recurva addresses this with an algorithm-independent nested-loop protocol that strictly segregates method-visible feedback from sealed, held-out evaluation sets while enforcing resource accounting and immutable snapshots. In a case study running the two-layer Harness^2 harness-improver, the framework raised CyberGym reproduction from 28.47% to 42.87% but completely stalled on Harvey LAB. Audit logging revealed that inner-loop iterations quickly overfit visible feedback signals, failing to beat noise floors when held-out retention rules were enforced.",
+      "why_it_matters": "Provides a disciplined testing harness to determine whether an agent framework is truly optimizing its reasoning mechanisms or merely gaming its own intermediate reward signals.",
+      "reason": "The paper tackles explicit recursive self-improvement in agent harnesses using nested loops to differentiate true system optimization from task-level dataset gains.",
+      "item": {
+        "key": "arxiv:2612.29132",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Recurva: Explicit Recursive Self-Improvement via Nested Loops",
+        "url": "https://huggingface.co/papers/2612.29132",
+        "discussion_url": null,
+        "published": "2026-12-18T00:00:00Z",
+        "summary": "Recursive self-improvement (RSI) promises AI systems that strengthen not only their task performance, but also the mechanism that produces subsequent improvements. In practice, however, this recursive effect is rarely explicit: task gains alone cannot distinguish a better system from a better improver, gains are hard to attribute when system states, tasks, and budgets vary, and feedback consumed during optimization can mask poor generalization. We introduce Recurva, an infrastructure for designing, executing, debugging, and auditing RSI algorithms. At its core is an algorithm-independent nested-loops protocol: each layer encapsulates a self-contained self-improvement loop, while an outer layer optimizes the improvement mechanism beneath it and evaluates each candidate by executing that inner loop. Recurva realizes this protocol through modular loop layers that separate method-visible feedback (X) from sealed held-out evaluation (Y), paired with cross-layer nesting policies, hierarchical resource accounting, immutable snapshots, and persistent event logs. As a case study, we instantiate Harness^2, a two-layer harness-improvement algorithm, on Recurva: it raises the reproduction…",
+        "content": "Abstract\nRecursive self-improvement (RSI) promises AI systems that strengthen not only their task performance, but also the mechanism that produces subsequent improvements. In practice, however, this recursive effect is rarely explicit: task gains alone cannot distinguish a better system from a better improver, gains are hard to attribute when system states, tasks, and budgets vary, and feedback consumed during optimization can mask poor generalization. We introduce Recurva, an infrastructure for designing, executing, debugging, and auditing RSI algorithms. At its core is an algorithm-independent nested-loops protocol: each layer encapsulates a self-contained self-improvement loop, while an outer layer optimizes the improvement mechanism beneath it and evaluates each candidate by executing that inner loop. Recurva realizes this protocol through modular loop layers that separate method-visible feedback (X) from sealed held-out evaluation (Y), paired with cross-layer nesting policies, hierarchical resource accounting, immutable snapshots, and persistent event logs. As a case study, we instantiate Harness^2, a two-layer harness-improvement algorithm, on Recurva: it raises the reproduction rate on CyberGym from 28.47% to 42.87%, yet yields no significant gain on Harvey LAB, where objective online feedback is absent and baseline headroom is scarce. A/B testing a held-out retention rule reveals that the filtering threshold falls within measurement noise and inner-loop updates overfit visible feedback without generalizing to held-out tasks, illustrating how Recurva turns RSI from an implicit aspiration into an explicit, diagnosable experiment. Recurva will be open-sourced to support systematic and transparent RSI research.\nCommunity\nRepo Link: https://github.com/LARK-AI-Lab/Recurva\nArXiv Link: https://arxiv.org/abs/2612.29132\nDocument Link: https://recurva.readthedocs.io/en/latest/\nThis is an automated message from the Librarian Bot. I found the following papers similar to this paper.\nThe following papers were recommended by the Semantic Scholar API\nPlease give a thumbs up to this comment if you found it helpful!\nIf you want recommendations for any Paper on Hugging Face checkout this Space\n You can directly ask Librarian Bot for paper recommendations by tagging it in a comment: @librarian-bot recommend\nGet this paper in your agent:\nhf papers read 2612.29132 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper",
+        "score": 51.0,
+        "comments": 2,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "CodeVerifier Delivers Dense Intermediate Rewards Without Test-Suite Latency",
+      "summary": "Waiting for complete test suites or frontier-model rollouts creates severe feedback bottlenecks for code-generation agents navigating intermediate repository edits. CodeVerifier solves this by training a 9B generative model on execution and repair evidence to inspect work-in-progress code states and emit rationales, predicted fault lines, and verification labels. The 9B model outperformed scale-matched prompting judges by 3.2 points, beat near-scale scalar reward models by 12 points, and surpassed its 397B teacher model. When utilized as an RL reward signal, a single inference judgment matched the signal of eight extra test cases on LiveCodeBench while sidestepping a 6.5x execution delay.",
+      "why_it_matters": "Supplies coding agent loops with cheap, reliable step-level verifier feedback on unrunnable intermediate diffs without incurring the latency tails of sandbox execution.",
+      "reason": "Explores intermediate generative verification over mutating code states to provide dense reinforcement learning rewards for repository-level coding agents.",
+      "item": {
+        "key": "arxiv:2612.29253",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Generative Verification of Evolving Code States for Early Feedback and RL Rewards",
+        "url": "https://huggingface.co/papers/2612.29253",
+        "discussion_url": null,
+        "published": "2026-12-18T00:00:00Z",
+        "summary": "Code generation in competitive programming and repository-level engineering is a sequence of decisions over code states: complete programs, ongoing edits, and repository patches. Reinforcement learning with verifiable rewards improves these decisions beyond demonstrations when the policy gets reliable feedback before acting. At scale, short test prefixes leave candidates tied, deeper suites incur long latency tails, intermediate edits lack runnable entry points, and querying frontier models at every step is too costly. We turn this missing feedback into a reusable signal with CodeVerifier, a generative verifier that judges code states before final testing, outputting a rationale, repair-relevant line regions, and a verdict. Execution outcomes show whether a state succeeds, and successful repairs show where a failed state must change; a two-stage procedure projects this evidence into structured targets and optimizes verdicts and regions with separate field-wise signals. CodeVerifier beats size-matched prompting judges by 3.2 points, exceeds near-scale scalar reward models by over 12 points, and surpasses its 397B teacher at 9B. On LiveCodeBench residual errors, one 9B judgment…",
+        "content": "Generative Verification of Evolving Code States for Early Feedback and RL Rewards\nAbstract\nA generative verifier judges code states with rationales and repair regions, supplying reusable reward feedback that improves code-generation decisions and final task success while reducing reliance on repeated execution.\nCode generation in competitive programming and repository-level engineering is a sequence of decisions over code states: complete programs, ongoing edits, and repository patches. Reinforcement learning with verifiable rewards improves these decisions beyond demonstrations when the policy gets reliable feedback before acting. At scale, short test prefixes leave candidates tied, deeper suites incur long latency tails, intermediate edits lack runnable entry points, and querying frontier models at every step is too costly. We turn this missing feedback into a reusable signal with CodeVerifier, a generative verifier that judges code states before final testing, outputting a rationale, repair-relevant line regions, and a verdict. Execution outcomes show whether a state succeeds, and successful repairs show where a failed state must change; a two-stage procedure projects this evidence into structured targets and optimizes verdicts and regions with separate field-wise signals. CodeVerifier beats size-matched prompting judges by 3.2 points, exceeds near-scale scalar reward models by over 12 points, and surpasses its 397B teacher at 9B. On LiveCodeBench residual errors, one 9B judgment matches eight extra tests; on the hardest TACO slice, matched-recall execution is 6.5x slower even with idealized 64-way parallelism. Used as a reward, it improves candidate selection, distinguishes successful edits, and raises final task success, filling the feedback vacuum and replacing repeated executions.\nCommunity\nCodeVerifier\nThis is an automated message from the Librarian Bot. I found the following papers similar to this paper.\nThe following papers were recommended by the Semantic Scholar API\nPlease give a thumbs up to this comment if you found it helpful!\nIf you want recommendations for any Paper on Hugging Face checkout this Space\n You can directly ask Librarian Bot for paper recommendations by tagging it in a comment: @librarian-bot recommend\nGet this paper in your agent:\nhf papers read 2612.29253 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper",
+        "score": 10.0,
+        "comments": 2,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Raschka Tracks the Complete Extinction of Pure Full Attention",
+      "summary": "Sebastian Raschka's latest architectural survey notes that pure global full-attention models have effectively vanished from new open-weight releases in late 2026. Architectures are now evenly split between hybrid setups and models featuring zero global dense attention, turning entirely to linear modules like Mamba-2 and Gated DeltaNet alongside chunked or sparse attention. These architectural compromises trade exact retrieval retention for dramatic reductions in KV cache footprint and long-context FLOPs. Raschka also underscores that base pretraining loss continues to trend downward rather than plateauing, remaining the prerequisite knowledge bed that post-training RLVR and agent harnesses convert into operational capability.",
+      "why_it_matters": "Directly impacts agent token economics, confirming that cheaper long contexts are coming via hardware-friendly hybrid attention layers rather than raw compute scaling.",
+      "reason": "Sebastian Raschka breaks down looped transformer architectures, local deployment of Qwen4, and the current benchmark gap between frontier closed and open-weight models.",
+      "item": {
+        "key": "magazine.sebastianraschka.com/p/roundup-looped-transformers-qwen4",
+        "source": "Sebastian Raschka",
+        "tags": [
+          "practitioner"
+        ],
+        "title": "Looped Transformers, Qwen4 on the DGX Spark, and the Open-Weight Gap",
+        "url": "https://magazine.sebastianraschka.com/p/roundup-looped-transformers-qwen4",
+        "discussion_url": null,
+        "published": "2026-12-19T12:51:30Z",
+        "summary": "December 2026 LLM Research Roundup",
+        "content": "In between my longer Ahead of AI articles, I often post shorter write-ups on Substack Notes and other platforms discussing or sharing relatively timely LLM- and AI-related developments. I’ve collected a few of them here, including new open-weight LLM releases and some interesting developments on the proprietary LLM front.\n\nLast weekend, I joined a book club for a Q&A about Build a Reasoning Model (From Scratch) . When the discussion turned to recent developments in LLM research, quite a few of the figures I’d shared on Substack Notes and elsewhere came in handy when answering some of the attendees’ questions.\n\nSo, it occurred to me that if you read my main, monthly Ahead of AI articles I sent via email, you may have missed most of these smaller yet (hopefully) interesting notes. And I thought I’d try sending out a roundup like this about once a month, in addition to my regular technical articles.\n\n(There’s also a quick poll at the end. I’m curious whether you’d like to receive more of these roundups in addition to the regular articles.)\n\nResearch Notes and Experiments\n\nI’ve listed the notes in chronological order since a few of them build on each other.\n\nBy the way, if you’re reading this on the Substack website view of this article , you can use the table of contents on the left to jump to the topics you’re most interested in.\n\nOpen October LLM Architecture Roundup (Nov 3)\n\nCatching up on the 10 (!) open LLM architecture releases from the past month. Quite a lot happened in October.\n\nI guess we can call it “Open October”!\n\nKolibri-1 (78B): A notable model from Germany. Features classic Grouped Query Attention (GQA) and Sliding Window Attention (SWA) attention module.\n\nLing 3.1 Flash (560B): Uses Kimi Delta Attention and the eighth uses gated Multi-head Latent Attention (MLA) inspired by DeepSeek.\n\nMuse Spark Open (816B): Besides Muse Glimmer, the first major open weight release from Meta (since Llama). Uses classic GQA + SWA but adds a LatentMoE.\n\nNemotron 3.5 Super VL (120B): Combines Mamba-2 layers with just eight attention layers. Also LatentMoE\n\nDory1.0 (4B): A looped transformer design.\n\nReflection Beam (501B): GQA+SWA architecture.\n\nRecursive Flint (40B): Note that “Recursive” is the company name; the architecture is a fairly standard MoE with GQA and SWA.\n\nMiniMax M3.1-Flash (428B): Uses their own MiniMax Sparse Attention module.\n\nLFM3 (1.7B): Hybrid architecture that mixes short convolutions and attention.\n\nMistral Large 4 (1T) combines MLA with sparse attention.\n\nFigure 1. Architecture diagrams and fact sheets for the ten October releases.\n\nFrom Full to Hybrid Attention in LLMs (Nov 10)\n\nCurrently working towards a bigger open LLM roundup. But in the meantime, just one of the interesting trends that stood out. I.e., looks like the transition from full to hybrid attention continues.\n\nIn 2025, there were still lots of full attention models, with a shift to “some full attention” hybrids.\n\nIn the first half of 2026, the trend towards “some full attention” hybrids continued.\n\nAnd now, in the second half of 2026, we have a 50/50 split between “some full attention” hybrids and models that don’t use full attention at all anymore. And yes, there are also no full attention models anymore.\n\nFigure 2. How the use of full attention changed over time in models from the LLM Architecture Gallery .\n\nThe plot legend here means,\n\nFull attention throughout = Global MHA, GQA, dense MLA, CCA in EVERY layer.\n\nSome full attention = Full global attn mixed with: sliding-window/chunked attention, Gated DeltaNet, KDA, Mamba-2, Lightning Attention, convolutions, sparse attention.\n\nNo full attention = Zero dense global layers.\n\nThe main implication is that the trend goes towards making long contexts cheaper to use. This means, it makes the architectures more suitable for long documents and conversations, large code bases, and of course agent use cases that rely on a lot of tool calls.\n\nIn particular, there are two distinct efficiency gains here:\n\nLess attention computation, since sparse attention and the like select tokens or blocks from the context and perform the expensive attention operation from only that subset. (Note that it can still retrieve information from distant positions.)\n\nLess memory for retaining context in some architectures, meaning that recurrent layers such as Gated DeltaNet maintain a fixed-size state. Of course, this saves memory, but compressing the history creates challenges for exact retrieval, so they are usually intermixed with traditional attention methods (sparse or full).\n\nThe US-China Open-Weight Feedback Loop (Nov 21)\n\nI seriously think US open-weight models wouldn’t be this good without Chinese open-weight models and vice versa. And proprietary models wouldn’t be this good (and cheap) without open-weight models.\n\nCompetition is a good thing.\n\nFigure 3. A timeline of architectural ideas shared by US and Chinese LLMs.\n\nYou can find an updated version of this plot in my recent How US and Chinese LLMs Build on Each Other article:\n\nPre-training is (still) not plateauing (Nov 22)\n\nFinally, there is some information from one of the closed labs that backs up the fact that pre-training is not plateauing. (This is great and rare transparency from OpenAI.)\n\nFigure 4. OpenAI’s base-model log-perplexity over time. From Perplexity and Intelligence .\n\nAs I kept saying last year, pre-training is not plateauing, but it’s boring. Reinforcement learning with verifiable rewards (RLVR) for reasoning and agent harness was where most of the attention was.\n\nStill, pre-training is super important to establish the foundation for later progress via RLVR and harness engineering. I.e.,\n\npre-training equips the model with knowledge,\n\nand post-training (supervised fine-tuning and RLVR) lets the model access the knowledge\n\nand the harness lets the model apply that knowledge.\n\nNote that the chart above reports log-perplexity, which is a next-token prediction metric (not a task-solving success metric). It’s fascinating how well it (still) correlates with perceived real-world performance (after rounds of post-training), though.\n\nLet’s say I write “I really like chocolate”. Now, given “I really like”, what probability does the LLM assign to “chocolate”? If it’s 10%, for example, the loss for this particular token is -ln(0.1) ≈ 2.3.\n\nIf we average these losses over all the target tokens, we get the good old cross-entropy loss, i.e., the log-perplexity in the plot above. And to get the perplexity itself, we simply exponentiate the loss ( torch.exp(loss) in PyTorch).\n\nI work through the calculation in PyTorch in section 5.1.2 of the LLMs from Scratch notebook . I also cover it in Build a Reasoning Model (From Scratch) .\n\nNow, I’d still love to see the same plot with training FLOPs on the x-axis.\n\nAnyways, I expect the big labs to keep investing in pre-training. It won’t be the flashy and sexy work people will talk about (like RLVR in 2025 & 2026), but some of the gains may still come from this fairly boring work, like figuring out how much code to put in the training mix.\n\nPacing the Frontier or Pulling Up the Ladder? (Dec 1)\n\nAnthropic has benefited enormously from publicly available research, including the original Transformer architecture, scaling laws, and many advances in training and post-training.\n\nSo, I was a bit skeptical when I read Dario Amodei’s call to protect “algorithmic secrets” alongside model weights in his We Must Pace the Frontier, Part 2 essay.\n\nProtect your weights from theft. Of course. But would the original Transformer architecture, for instance, have qualified as an “algorithmic secret” back in 2017?\n\nI’d argue that sharing this type of research is what allows other labs and independent researchers to keep up (and what made labs like Anthropic possible in the first place).\n\nAnthropic has kept Claude’s weights private. Other US labs have shared weights for some of their models, including Google’s Gemma , OpenAI’s gpt-oss , xAI’s Grok-1 , and Meta’s…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "OpenAI Claims Birch and Swinnerton-Dyer Solution via Internal Model and Lean",
+      "summary": "OpenAI published an unreviewed 900-page manuscript and accompanying Lean formalization claiming to have solved the Birch and Swinnerton-Dyer conjecture, a 60-year-old Millennium Prize problem regarding elliptic curves. The milestone follows similar claims by OpenAI on Navier-Stokes and Anthropic on the Riemann hypothesis, establishing a new pattern of rapid AI-driven math disclosures. However, the Clay Mathematics Institute maintains a strict two-year community scrutiny rule before considering solutions, and doubts persist regarding whether AI-generated proofs are even eligible under pre-AI prize charters. The quiet release reflects growing friction with the mathematical community, which faces an unceasing flood of unvetted, AI-authored proof artifacts to deconstruct.",
+      "why_it_matters": "Highlights the accelerating deployment of frontier reasoning agents integrated with formal proof checkers like Lean to tackle extreme-horizon theorem proving.",
+      "reason": "OpenAI claims a frontier reasoning model has solved the Birch and Swinnerton-Dyer conjecture, a major benchmark milestone for autonomous formal mathematical discovery.",
+      "item": {
+        "key": "theverge.com/ai-artificial-intelligence/1059950/openai-solves-another-millennium-prize-mathematics-problem",
+        "source": "The Verge (AI)",
+        "tags": [
+          "press"
+        ],
+        "title": "OpenAI claims to have solved another prestigious Millennium Prize problem in mathematics",
+        "url": "https://www.theverge.com/ai-artificial-intelligence/1059950/openai-solves-another-millennium-prize-mathematics-problem",
+        "discussion_url": null,
+        "published": "2026-12-20T11:59:15Z",
+        "summary": "OpenAI says it has solved one of mathematics' most fiendish open problems, overcoming a challenge that has eluded some of the world's best mathematicians for decades. If verified, it would add to a growing series of groundbreaking AI achievements that has rapidly upended the field and left mathematicians struggling to keep up. In a casually […]",
+        "content": "OpenAI says it has solved one of mathematics’ most fiendish open problems, overcoming a challenge that has eluded some of the world’s best mathematicians for decades. If verified, it would add to a growing series of groundbreaking AI achievements that has rapidly upended the field and left mathematicians struggling to keep up.\nOpenAI claims to have solved another prestigious Millennium Prize problem in mathematics\nOpenAI’s claimed Birch and Swinnerton-Dyer solution comes weeks after Anthropic claimed to crack the Riemann hypothesis.\nIn a casually worded X post, OpenAI scientist Dan Roberts said the company had made a “millennial update” to its online repository of mathematics results, claiming to have found a solution to the Birch and Swinnerton-Dyer conjecture. The conjecture is one of seven Millennium Prize problems that are widely considered some of the most formidable open challenges in the field. The Birch and Swinnerton-Dyer conjecture has stood for roughly 60 years and concerns the solutions to equations describing elliptic curves.\nAs with many scientific announcements from AI labs, OpenAI’s claimed solution has yet to be independently verified. It includes a 900 page manuscript that credits an unnamed internal OpenAI model and computational proof written in the Lean programming language, which allows results to be checked without following the underlying mathematical reasoning.\nThe result has yet to be publicly accepted by the Clay Mathematics Institute, which administers the Millennium Prize and offers a $1 million bounty for each problem solved. Under the institute’s rules, a proposed solution must be published and withstand at least two years of scrutiny before it can be considered for the prize, during which time it must have “received general acceptance in the global mathematics community.”\nThe conjecture could be the third Millennium Prize Problem to fall with the help of an unreleased frontier AI model in nearly as many months. In September, OpenAI claimed to have cracked the Navier-Stokes problem, which concerns the flow of fluids. In November, Anthropic mathematician Levent Alpöge claimed to have solved the Riemann hypothesis with the help of Claude. The Riemann hypothesis, which was first proposed in 1859, concerns the distribution of prime numbers, was widely regarded as one of the most important and difficult unsolved problems in mathematics.\nThe consensus among mathematicians I’ve spoken to, and those who have weighed in publicly, is that the earlier results appear to hold up. Whether AI-assisted solutions qualify for the Millennium Prize, however, remains to be seen. The Clay Institute’s president Martin Bridson previously told BBC News that it was unclear whether mathematicians who used AI tools to solve the problems would be eligible to claim the prize. The rules “were drawn up in a pre-AI era,” he said.\nIn the quarter-century since the prize was established, only one of the problems has been officially solved: The Poincaré conjecture, a problem in topology concerning three-dimensional spaces. Russian mathematician Grigori Perelman, who solved the problem in the early 2000s, famously turned down the $1 million prize.\nThe relatively muted announcement, unaccompanied by a press release or detailed write up and largely leaves mathematicians to digest the results themselves, stands in stark contrast to the fanfare (and controversy) surrounding OpenAI’s previous Millennium Prize announcement and its unveiling of considerably less seismic mathematical results earlier this year. It reflects what appears to be an emerging norm among AI labs. Anthropic largely left the announcement of the Riemann hypothesis to Alpöge, whose casual language and social media posts rankled many mathematicians.\nThe shift comes amid growing criticism from mathematicians and other scientists who have described the deluge of AI-generated research coming out of AI labs as slop, with much of the burden of vetting and contextualizing results falling on the scientific community. The lack of transparency over how these results are produced, how they credit other researchers, and how much they cost remain a concern. A similar approach to announcing scientific advances is emerging in other disciplines, too, with Anthropic releasing a slew of “discoveries” in biology this week.",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": [
+        {
+          "key": "alphaxiv.org/abs/2612.birch-and-swinnerton-dyer-rank-conjecture",
+          "source": "Hacker News front page",
+          "tags": [
+            "community"
+          ],
+          "title": "The rank conjecture of Birch and Swinnerton-Dyer for elliptic curves over Q",
+          "url": "https://www.alphaxiv.org/abs/2612.birch-and-swinnerton-dyer-rank-conjecture",
+          "discussion_url": "https://news.ycombinator.com/item?id=50972208",
+          "published": "2026-12-20T00:59:15Z",
+          "summary": "Comments",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        }
+      ]
+    }
+  ],
+  "quick_hits": [
+    {
+      "line": "vLLM version 0.36.0rc1 backports runtime locks for CUDA releases and introduces PyTorch backend selection options.",
+      "item": {
+        "key": "github.com/vllm-project/vllm/releases/tag/v0.36.0rc1",
+        "source": "vLLM releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "v0.36.0rc1",
+        "url": "https://github.com/vllm-project/vllm/releases/tag/v0.36.0rc1",
+        "discussion_url": null,
+        "published": "2026-12-18T13:18:22Z",
+        "summary": "[CI/Build] Backport CUDA release runtime locks and torch backend sele…",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Amazon Bedrock added support for Z.ai's GLM 5.4 flagship model, including integration hooks for OpenCode coding agents.",
+      "item": {
+        "key": "aws.amazon.com/blogs/machine-learning/introducing-glm-5-4-on-amazon-bedrock",
+        "source": "AWS Machine Learning",
+        "tags": [
+          "infra"
+        ],
+        "title": "Introducing GLM 5.4 on Amazon Bedrock",
+        "url": "https://aws.amazon.com/blogs/machine-learning/introducing-glm-5-4-on-amazon-bedrock/",
+        "discussion_url": null,
+        "published": "2026-12-18T19:10:24Z",
+        "summary": "GLM 5.4, the latest flagship model from Z.ai, is now available on Amazon Bedrock. In this post, we show you how to try it on the Amazon Bedrock console, call it through APIs from Python, and connect it to OpenCode for AI-assisted coding.",
+        "content": "GLM 5.4 , the latest flagship model from Z.ai, is now available on Amazon Bedrock . This new model builds on the GLM 5 family and is designed with a particular focus on coding and multi-step reasoning tasks. You can now use it through managed, pay-per-token inference APIs without operating model-serving infrastructure.\n\nIn this post, we show you how to try out GLM 5.4 on the Amazon Bedrock console, invoke it through APIs from Python, and connect it to OpenCode for AI-assisted coding.\n\nWhat’s new in GLM 5.4\n\nZ.ai describes GLM 5.4 as its first flagship model built on a loop transformer architecture. The model runs a shared block of 28 layers twice so the second pass can refine the first pass’s result without duplicating those weights. Z.ai also describes a broader approach called “generalized coding”: using code generation beyond conventional software projects to produce artifacts such as designs, games, and videos. Across those tasks, a coding agent can use the model to plan changes, work with tools, and revise its output based on test results.\n\nGLM 5.4 also accepts image and video inputs, which GLM 5.3 did not support.\n\nGet started with GLM 5.4 on Amazon Bedrock\n\nOn Amazon Bedrock, GLM 5.4 inference stays entirely within the AWS data boundary. Amazon Bedrock uses a zero operator access (ZOA) data security model, subject to the model-specific abuse and CSAM detection detailed in the Amazon Bedrock documentation. Z.ai has no access to your prompts, completions, or logs, and your data is not used for model training. For more information, see the Data retention section of the Amazon Bedrock User Guide.\n\nYou can call the model through cross-Region inference profiles . The Global profile is available from a broad range of source AWS Regions and can route requests to supported commercial AWS Regions worldwide. Alternatively, use the US geographic profile if inference needs to stay within supported US AWS Regions.\n\nTo try the model without writing code:\n\nOpen the Amazon Bedrock console in a supported source Region .\n\nChoose Test > Playground .\n\nSelect provider Z.AI and model GLM 5.4 .\n\nFrom the workbench, you can send basic prompts, have multi-turn conversations, and compare responses across models.\n\nFigure 1: A conversation with GLM 5.4 on the Amazon Bedrock console playground\n\nFrom code, use the bedrock-runtime endpoint through the recommended OpenAI-compatible Chat Completions and Responses APIs. Alternatively, the Amazon Bedrock Converse and Invoke APIs are also supported.\n\nPrerequisites\n\nTo follow the usage examples, you’ll need:\n\nAn AWS account with access to GLM 5.4 on Amazon Bedrock through one of the supported source AWS Regions.\n\nThe AWS Command Line Interface (AWS CLI) installed, for the Python and OpenCode examples.\n\nPython 3.11 or later for the Python examples, with access to install the PyPI packages listed in the following section.\n\nOpenCode v2 for the coding assistant demo.\n\nAWS credentials with AWS Identity and Access Management (IAM) permissions to invoke the selected inference profile and its underlying model resources in the applicable Regions.\n\nThe following example IAM policy grants limited permissions to invoke the global.zai.glm-5.4 inference profile from a particular source Region. Replace ${AWS_REGION} with your source Region code, such as us-west-2 , and ${AWS_ACCOUNT_ID} with your 12-digit AWS account ID.\n\n{\n\"Version\": \"2012-10-17\",\n\"Statement\": [\n{\n\"Sid\": \"BedrockShortTermBearerToken\",\n\"Effect\": \"Allow\",\n\"Action\": \"bedrock:CallWithBearerToken\",\n\"Resource\": \"*\"\n},\n{\n\"Sid\": \"UseInferenceProfile\",\n\"Effect\": \"Allow\",\n\"Action\": [\n\"bedrock:GetInferenceProfile\",\n\"bedrock:InvokeModel\",\n\"bedrock:InvokeModelWithResponseStream\"\n],\n\"Resource\": \"arn:aws:bedrock:${AWS_REGION}:${AWS_ACCOUNT_ID}:inference-profile/global.zai.glm-5.4\"\n},\n{\n\"Sid\": \"InvokeModelThroughInferenceProfile\",\n\"Effect\": \"Allow\",\n\"Action\": [\n\"bedrock:InvokeModel\",\n\"bedrock:InvokeModelWithResponseStream\"\n],\n\"Resource\": [\n\"arn:aws:bedrock:${AWS_REGION}::foundation-model/zai.glm-5.4\",\n\"arn:aws:bedrock:::foundation-model/zai.glm-5.4\"\n],\n\"Condition\": {\n\"StringEquals\": {\n\"bedrock:InferenceProfileArn\": \"arn:aws:bedrock:${AWS_REGION}:${AWS_ACCOUNT_ID}:inference-profile/global.zai.glm-5.4\"\n}\n}\n},\n{\n\"Sid\": \"InvokeModelWithDefaultProject\",\n\"Effect\": \"Allow\",\n\"Action\": [\n\"bedrock:InvokeModel\"\n],\n\"Resource\": \"arn:aws:bedrock:${AWS_REGION}:${AWS_ACCOUNT_ID}:project/default\"\n}\n]\n}\n\nThe foundation-model ARN without a Region or account ID is intentional and required for global cross-Region routing. The InvokeModelWithDefaultProject statement is only required if using the OpenAI-compatible Responses API, not for other APIs.\n\nSecurity of your AWS environment is a shared responsibility . Review and grant IAM permissions according to the principle of least privilege , particularly for production environments. For additional tools to help prevent your AI agents themselves from taking unexpected or high-risk actions, explore Amazon Bedrock Guardrails , Policy in Amazon Bedrock AgentCore , and AWS Greenlight (currently in preview).\n\nCall GLM 5.4 with the Chat Completions API\n\nFor applications and OpenAI-compatible integrations that need them, you can generate API keys for Amazon Bedrock. However, we strongly recommend preferring short-lived credentials where possible.\n\nYou can use official libraries such as Amazon Bedrock token generator (in Python), or @aws/bedrock-token-generator (in JavaScript/TypeScript) to generate short-lived bearer tokens directly from your AWS credentials:\n\nIf you haven’t already, log in or set up credentials for the AWS CLI in your environment. If you use named CLI profiles to manage multiple profiles, set the AWS_PROFILE environment variable to the name of the profile you’d like to target.\n\nCreate and activate a Python virtual environment.\n\nInstall the OpenAI software development kit (SDK) for Python and Amazon Bedrock token generator :\n\npython -m pip install -U openai aws-bedrock-token-generator\n\nSave the following code as chat.py , and edit the region and model_id values if you need to target a different AWS Region or inference profile:\n\nfrom aws_bedrock_token_generator import provide_token\nfrom openai import OpenAI\n\nregion = \"us-west-2\"\nmodel_id = \"global.zai.glm-5.4\"\nprompt = \"Suggest three tests for a function that parses timestamps with time zones.\"\n\nclient = OpenAI(\nbase_url=f\"https://bedrock-runtime.{region}.amazonaws.com/openai/v1\",\napi_key=provide_token(region=region),\n)\n\ncompletion = client.chat.completions.create(\nmodel=model_id,\nmessages=[{\"role\": \"user\", \"content\": prompt}],\n)\n\nprint(completion.choices[0].message.content)\n\nRun python chat.py to print the model response.\n\nThe openai Python library also supports the Responses API, through chat.responses.create(...) .\n\nGLM 5.4 in practice: Coding with OpenCode\n\nOpenCode is an open source, model-agnostic coding agent that can edit files and run commands in your project. Connect its native amazon-bedrock provider to the same inference profile you used for the Python example.\n\nTo connect OpenCode v2 to Amazon Bedrock with project-local settings:\n\nCreate a new project directory.\n\nSave the following as opencode.jsonc in that directory. Replace <source-region> and <inference-profile-id> with your values. Either provide your AWS CLI named profile name if you have one, or remove the profile line entirely.\n\n{\n\"$schema\": \"https://opencode.ai/config.json\",\n\"providers\": {\n\"amazon-bedrock\": {\n\"settings\": {\n\"region\": \"<source-region>\",\n\"profile\": \"<optional-AWS-CLI-profile-name>\"\n}\n}\n},\n\"model\": \"amazon-bedrock/<inference-profile-id>\"\n}\n\nStart OpenCode from the project directory.\n\nEnter /models and select your target GLM 5.4 if it isn’t already active. The model should connect automatically using your AWS CLI credentials, with no need to enter an API key.\n\nAlternatively, you can edit your user-level OpenCode configuration file to make these settings general across projects.\n\nWith correct setup, OpenCode should…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "The ESPA paper proposes running trillion-parameter assistant models on local consumer hardware by chunking inputs to overcome memory constraints.",
+      "item": {
+        "key": "arxiv:2612.29160",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "ESPA: An Efficient and Secure Personal Assistant Powered by Trillion-Parameter Models on Consumer Devices",
+        "url": "https://huggingface.co/papers/2612.29160",
+        "discussion_url": null,
+        "published": "2026-12-18T00:00:00Z",
+        "summary": "Personal AI assistants boost productivity, but cloud inference raises privacy concerns. Running frontier models locally on consumer laptops and phones remains challenging. Our key insight is that the effective inference capacity of local devices can be substantially enhanced by chunking input tokens and distributing model weights across the entire memory hierarchy, rather than relying solely on memory resources conventionally allocated for large-model inference. With systematic co-optimization of computation and memory access, inference throughput can be further improved by overlapping data movement with computation and proactively predicting cache reuse patterns. Building on this insight, we introduce ESPA, an efficient and secure on-device personal assistant that minimizes redundant data movement across the entire agent stack while enforcing user-authorized access to sensitive personal data through sandboxed execution. ESPA integrates three complementary innovations: LUMI, a hierarchical expert caching engine that enables bit-exact inference for models exceeding native device memory capacity; Log-Structured Context, which eliminates redundant context processing through…",
+        "content": "",
+        "score": 68.0,
+        "comments": 3,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Manifold has open-sourced Chicane, a defense framework aimed at mitigating AI-powered attacks.",
+      "item": {
+        "key": "manifold.security/blog/chicane-open-source-web-decoy",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Manifold Open-Sources Chicane to Help Defend Against AI-Powered Attacks",
+        "url": "https://www.manifold.security/blog/chicane-open-source-web-decoy",
+        "discussion_url": "https://news.ycombinator.com/item?id=50967788",
+        "published": "2026-12-19T17:41:33Z",
+        "summary": "",
+        "content": "",
+        "score": 89.0,
+        "comments": 9,
+        "also_in": []
+      }
+    },
+    {
+      "line": "OpenAI and Etched built and optimized a Kimi-K3 kernel on Etched chips within 28 hours, reaching 97% of its hardware performance ceiling.",
+      "item": {
+        "key": "openai.com/index/faster-inference-with-etched",
+        "source": "OpenAI News",
+        "tags": [
+          "lab"
+        ],
+        "title": "From better models to faster inference with Etched",
+        "url": "https://openai.com/index/faster-inference-with-etched",
+        "discussion_url": null,
+        "published": "2026-12-18T00:00:00Z",
+        "summary": "OpenAI models sped up inference on Etched chips. In 28 hours, they built and optimized a Kimi-K3 kernel to reach 97% of its estimated performance ceiling.",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    }
+  ],
+  "sign_off": "Until tomorrow: remember to authenticate your pub/sub endpoints.",
+  "slow_day_note": "",
+  "headlines": [
+    {
+      "kicker": "Mathematics research",
+      "headline": "OpenAI claims solution to Millennium Prize problem",
+      "blurb": "OpenAI says it has solved another Millennium Prize problem, tackling an open mathematical challenge that has eluded researchers for decades.",
+      "item": {
+        "key": "theverge.com/ai-artificial-intelligence/1059950/openai-solves-another-millennium-prize-mathematics-problem",
+        "source": "The Verge (AI)",
+        "tags": [
+          "press"
+        ],
+        "title": "OpenAI claims to have solved another prestigious Millennium Prize problem in mathematics",
+        "url": "https://www.theverge.com/ai-artificial-intelligence/1059950/openai-solves-another-millennium-prize-mathematics-problem",
+        "discussion_url": null,
+        "published": "2026-12-20T11:59:15Z",
+        "summary": "OpenAI says it has solved one of mathematics' most fiendish open problems, overcoming a challenge that has eluded some of the world's best mathematicians for decades. If verified, it would add to a growing series of groundbreaking AI achievements that has rapidly upended the field and left mathematicians struggling to keep up. In a casually […]",
+        "content": "OpenAI CEO Sam Altman at the G20 Leaders' banquet. | AFP via Getty Images\n\nOpenAI says it has solved one of mathematics' most fiendish open problems, overcoming a challenge that has eluded some of the world's best mathematicians for decades. If verified, it would add to a growing series of groundbreaking AI achievements that has rapidly upended the field and left mathematicians struggling to keep up.\n\nIn a casually worded X post , OpenAI scientist Dan Roberts said the company had made a \"millennial update\" to its online repository of mathematics results , claiming to have found a solution to the Birch and Swinnerton-Dyer conjecture. The conjecture is one of seven Millennium Prize problems that are widely considered s …\n\nRead the full story at The Verge.",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "kicker": "Model release",
+      "headline": "Google unveils Gemini Helium",
+      "blurb": "Google has announced Gemini Helium, its newest model release in the Gemini family.",
+      "item": {
+        "key": "blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Gemini Helium",
+        "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/",
+        "discussion_url": "https://news.ycombinator.com/item?id=50953587",
+        "published": "2026-12-18T16:33:12Z",
+        "summary": "a hero image that reads Gemini Helium",
+        "content": "Gemini Helium brings best-in-class intelligence speed and efficiency to high-volume workloads, parallel subagents, and everyday tasks.",
+        "score": 823.0,
+        "comments": 671,
+        "also_in": [
+          "Google Gemini Blog"
+        ]
+      }
+    },
+    {
+      "kicker": "Open weights",
+      "headline": "Meta releases Muse Glimmer 1.5 multimodal model",
+      "blurb": "Meta has released Muse Glimmer 1.5, a 30B parameter vision-language model available on Hugging Face.",
+      "item": {
+        "key": "dev.meta.ai/models/muse-glimmer",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Muse Glimmer 1.5",
+        "url": "https://dev.meta.ai/models/muse-glimmer",
+        "discussion_url": "https://news.ycombinator.com/item?id=50957517",
+        "published": "2026-12-18T21:24:54Z",
+        "summary": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B",
+        "content": "",
+        "score": 762.0,
+        "comments": 244,
+        "also_in": []
+      }
+    }
+  ],
+  "sources": [
+    {
+      "name": "Hacker News (AI)",
+      "ok": true,
+      "fetched": 50,
+      "kept": 17,
+      "error": ""
+    },
+    {
+      "name": "Hacker News front page",
+      "ok": true,
+      "fetched": 30,
+      "kept": 23,
+      "error": ""
+    },
+    {
+      "name": "Lobsters (AI)",
+      "ok": true,
+      "fetched": 25,
+      "kept": 6,
+      "error": ""
+    },
+    {
+      "name": "HF Daily Papers",
+      "ok": true,
+      "fetched": 32,
+      "kept": 20,
+      "error": ""
+    },
+    {
+      "name": "HF Trending Models",
+      "ok": true,
+      "fetched": 20,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "Hugging Face Blog",
+      "ok": true,
+      "fetched": 100,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "OpenAI News",
+      "ok": true,
+      "fetched": 1481,
+      "kept": 4,
+      "error": ""
+    },
+    {
+      "name": "Google DeepMind",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google AI Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Google Gemini Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google Research",
+      "ok": true,
+      "fetched": 100,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "Anthropic News",
+      "ok": true,
+      "fetched": 298,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Anthropic Research",
+      "ok": true,
+      "fetched": 216,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Meta AI",
+      "ok": true,
+      "fetched": 88,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Mistral AI",
+      "ok": true,
+      "fetched": 101,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Microsoft Research",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "NVIDIA Developer",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "AWS Machine Learning",
+      "ok": true,
+      "fetched": 20,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "Cloudflare AI",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "PyTorch",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "vLLM releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "llama.cpp releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Ollama releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "Transformers releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Triton releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "LangChain releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "BAIR Blog",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Simon Willison",
+      "ok": true,
+      "fetched": 30,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "Lilian Weng",
+      "ok": true,
+      "fetched": 53,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Sebastian Raschka",
+      "ok": true,
+      "fetched": 20,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Eugene Yan",
+      "ok": true,
+      "fetched": 216,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Chip Huyen",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Ars Technica",
+      "ok": true,
+      "fetched": 20,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "The Verge (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 9,
+      "error": ""
+    },
+    {
+      "name": "MIT Technology Review (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    }
+  ],
+  "stats": {
+    "window_start": "2026-12-17T20:29:21.259247Z",
+    "candidates": 115,
+    "triaged": 115,
+    "enriched": 6,
+    "headline_candidates": 126,
+    "model": "gemini/gemini-3.8-flash",
+    "served_by": [
+      "gemini-3.7-flash (key 1)",
+      "gemini-3.7-flash (key 1)",
+      "gemini-3.7-flash (key 1)"
+    ],
+    "seconds": 63.4,
+    "usage": {
+      "calls": 3,
+      "input_tokens": 30653,
+      "output_tokens": 8751,
+      "cost_usd": 0.049769
+    }
+  }
+}

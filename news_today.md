@@ -1,86 +1,85 @@
-# Anthropic's Safety Handbrakes, Dynamo Sidecars, and Local 30B Models
+# Gemini Leaks Live Chat Titles, Hybrid Attention Arrives, and Verified Math
 
-*2026-12-19 · 7 stories*
+*2026-12-20 · 7 stories*
 
-![Top AI stories for 2026-12-19](https://coronring.github.io/NewsRing/today.png)
+![Top AI stories for 2026-12-20](https://coronring.github.io/NewsRing/today.png)
 
-Today's selection covers Anthropic capping its models' ability to assist in LLM pretraining research and Google using MCP code graphs to cut token spend. We also look at Rust sidecars in NVIDIA Dynamo 1.8.0, Meta's new 30B open-weight Muse Glimmer model, and benchmarking agent failures in 3D emergencies.
+Today's highlights feature a severe metadata isolation leak in Gemini's streaming architecture and a fresh teardown of Mistral 5's hybrid MoE internals. We also examine new harness evaluations covering autonomous vision engineering, recursive self-improvement loops, and dense generative code verification.
 
 ## Across AI today
 
-- **Anthropic to block pretraining research on next Opus model** Anthropic will restrict pretraining research on its next Opus model and slow Claude's rate of self-improvement in LLM development. ([anthropic.com](https://www.anthropic.com/news/expanding-safeguards-ai-research))
-- **PyTorch, vLLM, and Hugging Face launch cr.hf.co registry** PyTorch and vLLM partnered with Hugging Face to launch cr.hf.co, an open Xet-optimized container registry powering nightly and CI builds. ([pytorch.org](https://pytorch.org/blog/pytorch-and-vllm-partner-with-hugging-face-on-xet-optimized-container-images/))
-- **OpenAI details Intelligent UI architecture for ChatGPT** OpenAI detailed how Intelligent UI works using a dedicated response format, server-side compiler, client runtime, and native renderers. ([openai.com](https://openai.com/index/how-we-built-intelligent-ui))
+- **OpenAI claims solution to Millennium Prize problem** OpenAI says it has solved another Millennium Prize problem, tackling an open mathematical challenge that has eluded researchers for decades. ([theverge.com](https://www.theverge.com/ai-artificial-intelligence/1059950/openai-solves-another-millennium-prize-mathematics-problem))
+- **Google unveils Gemini Helium** Google has announced Gemini Helium, its newest model release in the Gemini family. ([blog.google](https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/))
+- **Meta releases Muse Glimmer 1.5 multimodal model** Meta has released Muse Glimmer 1.5, a 30B parameter vision-language model available on Hugging Face. ([dev.meta.ai](https://dev.meta.ai/models/muse-glimmer))
 
-## 1. Anthropic clamps down on AI models training AI models
+## 1. Gemini Streaming Architecture Leaks Live Chat Titles via Unauthenticated Watch
 
-Starting with their next Opus model, Anthropic will actively block prompt workflows involving LLM pretraining components like tokenizers, architectures, optimizers, and scaling laws. The company is also baking training-level slowdowns into public releases to prevent models from autonomously discovering compute multipliers that could be leaked or used to train unguarded models. To avoid repeating a previous incident where safeguards secretly degraded output quality, Anthropic promises these blocks will visibly fall back to an earlier model. Internal research models will remain uncapped, meaning the safety hand-wringing is primarily reserved for public API consumers.
+Security researcher Paul discovered that Google's internal Punctual update service allowed unauthenticated clients to subscribe to a live, global stream of Gemini chat titles. By establishing a standard WebChannel session without session cookies or OAuth tokens and dropping user-specific subscription filters, the service gladly pushed active task updates for arbitrary users. Gemini's per-user notification objects had their ownership flags set to `is_public`, while placing the model-generated title text and pseudonymous user IDs directly into the matched object path. The bug took Google 70 days to fix, leaving open questions about access-check regression testing on asynchronous pub/sub feeds.
 
-**Why it matters:** Anthropic's deliberate capability cap on pretraining research directly impacts automated model optimization and downstream agent developer workflows.
+**Why it matters:** A stark reminder of the isolation pitfalls in multi-tenant LLM backends, where streaming task metadata can bypass authorization long before direct conversation access is ever touched.
 
-[anthropic.com](https://www.anthropic.com/news/expanding-safeguards-ai-research) · [discussion](https://news.ycombinator.com/item?id=50960304) · [news.ycombinator.com](https://news.ycombinator.com/item?id=50968353) · [twitter.com](https://twitter.com/mark_k/status/2134189805395120497) · via Hacker News (AI)
+[paul.koeck.dev](https://paul.koeck.dev/writeups/gemini-chat-titles) · [discussion](https://news.ycombinator.com/item?id=50980867) · via Hacker News front page
 
-## 2. Google open-sources SpannerCG to shave 50% off agent token bills
+## 2. Under the Hood of Mistral 5: MQA, Gated DeltaProduct, and Shortcut Latent MoE
 
-Google has open-sourced SpannerCG, an indexer and Model Context Protocol (MCP) server that builds queryable graph representations of codebases in Cloud Spanner. Instead of letting coding agents burn context windows using grep or reading raw files across multi-turn sessions, SpannerCG lets them run deterministic graph queries to trace call chains and blast radiuses. In internal benchmarks, this structural context approach reduced input token consumption by up to 50% and slashed tool calls by 65%. Platform teams can run incremental indexing in CI/CD so agents across tools like Claude Code or Codex hit shared, pre-computed graph metadata.
+Mistral released Mistral 5 Flash (422B-A24B) and Nano (95B-A7B), developed alongside NVIDIA's Nemotron team with an aggressive push away from standard attention. Nano dedicates only 8 of its 40 decoder blocks to softmax multi-query attention with DeepSeek-style sparse indexing, handing the other 32 blocks to Gated DeltaProduct linear attention that updates its state transition matrix three times per token. The feed-forward side adopts a Shortcut Latent MoE that routes 10 of 11 active experts in parallel with the attention block rather than sequentially. While Flash roughly matches DeepSeek-V4.1-Flash-1214 on general intelligence benchmarks, it currently lags by nearly six points on coding agent benchmarks when deployed inside Mistral Vibe.
 
-**Why it matters:** Token usage and multi-turn context bloating remain primary bottlenecks for coding agents running across large enterprise repositories.
+**Why it matters:** Shows how modern open-weight architectures are rearranging expert routing and linear attention layers to optimize memory bandwidth and massive context windows for agent execution.
 
-[cloud.google.com](https://cloud.google.com/blog/products/databases/cut-ai-coding-agent-token-costs-with-code-graphs-on-spanner) · [discussion](https://news.ycombinator.com/item?id=50967147) · via Hacker News (AI)
+[sebastianraschka.com](https://sebastianraschka.com/blog/2026/mistral-5-architecture-notes.html) · [discussion](https://news.ycombinator.com/item?id=50952276) · via Hacker News front page
 
-## 3. Meta drops Muse Glimmer 1.5, a 30B dense model built for local agents
+## 3. AutoCV-Bench Tests Frontier Models as Vision Engineers Rather Than Predictors
 
-Meta has released open weights for Muse Glimmer 1.5, a 30-billion parameter dense multimodal model released under the Apache 2.0 license. Target hardware includes single consumer GPUs and Apple Silicon Macs, with official integration guides for vLLM, llama.cpp, and ExecuTorch. Meta claims best-in-class local coding and agentic performance, emphasizing long-session tool calling, state persistence, and on-screen visual interaction. It also explicitly supports speculative decoding workflows using smaller draft models for lower latency execution.
+Instead of relying on VLMs to eyeball pixel-level coordinates, AutoCV-Bench benchmarks whether frontier models can autonomously architect and code deployable computer vision systems across 46 real-world tasks. The results show that frontier models match human reference baselines, but the operational topology dictates which model wins: Claude Fable 5.2 dominates when running as an independent end-to-end agent, while Gemini 4 Neon performs best as a high-level specialist directing a secondary coding agent. Notably, delegating down to a coding sub-agent improved Gemini's performance from 68.9 to 69.5 while slashing token expenditure by 59%. Failure cases revealed that while models routinely picked viable model architectures, they struggled with problem decomposition and handling noisy training labels.
 
-**Why it matters:** A 30B open-weight multimodal model with native tool-calling and vLLM/llama.cpp support provides a compelling local backend for agent harnesses.
+**Why it matters:** Demonstrates that delegating pipeline synthesis and visual verification to sub-agents often outperforms directly querying VLMs for precision-critical perception tasks.
 
-[dev.meta.ai](https://dev.meta.ai/models/muse-glimmer) · [discussion](https://news.ycombinator.com/item?id=50957517) · [huggingface.co](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B) · via Hacker News (AI)
+[huggingface.co](https://huggingface.co/papers/2612.29408) · via HF Daily Papers
 
-## 4. OpenAI details the UI compiler powering ChatGPT's dynamic components
+## 4. Recurva Imposes Audit Loops on Recursive Self-Improvement
 
-OpenAI released an architectural breakdown of Intelligent UI, their system for generating dynamic visual components inside ChatGPT responses. The team abandoned direct HTML streaming due to heavy token overhead and sluggish WebView rendering, while hardcoded UI cards proved too rigid for complex queries. Instead, they designed a proprietary response format supported by a server-side compiler, client runtime, and platform-native renderers. The resulting setup allows the LLM to stream structured UI definitions that render smoothly across desktop and mobile without ballooning token generation counts.
+Recursive self-improvement (RSI) often suffers from attribution ambiguity, where task-level performance gains are mistaken for legitimate upgrades to the underlying harness. Recurva addresses this with an algorithm-independent nested-loop protocol that strictly segregates method-visible feedback from sealed, held-out evaluation sets while enforcing resource accounting and immutable snapshots. In a case study running the two-layer Harness^2 harness-improver, the framework raised CyberGym reproduction from 28.47% to 42.87% but completely stalled on Harvey LAB. Audit logging revealed that inner-loop iterations quickly overfit visible feedback signals, failing to beat noise floors when held-out retention rules were enforced.
 
-**Why it matters:** Dynamic UI generation by agents requires balancing structured model outputs, streaming latency, client-side rendering runtimes, and security sandboxing.
+**Why it matters:** Provides a disciplined testing harness to determine whether an agent framework is truly optimizing its reasoning mechanisms or merely gaming its own intermediate reward signals.
 
-[openai.com](https://openai.com/index/how-we-built-intelligent-ui) · via OpenAI News
+[huggingface.co](https://huggingface.co/papers/2612.29132) · via HF Daily Papers
 
-## 5. NVIDIA Dynamo 1.8.0 moves engine serving into Rust sidecars
+## 5. CodeVerifier Delivers Dense Intermediate Rewards Without Test-Suite Latency
 
-NVIDIA Dynamo 1.8.0 has introduced a sidecar architecture that decouples serving request handling from core LLM execution frameworks. Instead of running Python workers in-process with vLLM, SGLang, or TensorRT-LLM—which often hit GIL bottlenecks when streaming high-concurrency token outputs—the engine runs unmodified inside its own container. A lightweight Rust sidecar sits alongside it, registering capabilities via semantically versioned gRPC contracts and managing token distribution across CPU cores. In NVIDIA's GB200 benchmarks on high-concurrency workloads, this Rust-based process boundary delivered a 20% improvement in token throughput.
+Waiting for complete test suites or frontier-model rollouts creates severe feedback bottlenecks for code-generation agents navigating intermediate repository edits. CodeVerifier solves this by training a 9B generative model on execution and repair evidence to inspect work-in-progress code states and emit rationales, predicted fault lines, and verification labels. The 9B model outperformed scale-matched prompting judges by 3.2 points, beat near-scale scalar reward models by 12 points, and surpassed its 397B teacher model. When utilized as an RL reward signal, a single inference judgment matched the signal of eight extra test cases on LiveCodeBench while sidestepping a 6.5x execution delay.
 
-**Why it matters:** Decoupling inference engines into containerized sidecars removes Python GIL streaming bottlenecks while keeping engine optimizations intact.
+**Why it matters:** Supplies coding agent loops with cheap, reliable step-level verifier feedback on unrunnable intermediate diffs without incurring the latency tails of sandbox execution.
 
-[developer.nvidia.com](https://developer.nvidia.com/blog/run-any-inference-engine-in-its-own-container-with-a-more-modular-dynamo/) · via NVIDIA Developer
+[huggingface.co](https://huggingface.co/papers/2612.29253) · via HF Daily Papers
 
-## 6. ARC-AGI-3D benchmark shows agents folding during simulated emergencies
+## 6. Raschka Tracks the Complete Extinction of Pure Full Attention
 
-A new physics-based benchmark called ARC-AGI-3D evaluates how effectively vision-language agents convert abstract goals into spatial actions across 12 simulated 3D environments. Tested on high-level cognitive decision-making tasks, the best-performing agent achieved a 45.8% success rate compared to 88.1% for human baselines. The performance collapse was most severe during unscripted emergency scenarios, where agents managed to solve only 4 out of 240 trials while humans solved 192. The benchmark highlights severe gaps in agentic memory, rule discovery, and real-time planning when fixed execution paths break down.
+Sebastian Raschka's latest architectural survey notes that pure global full-attention models have effectively vanished from new open-weight releases in late 2026. Architectures are now evenly split between hybrid setups and models featuring zero global dense attention, turning entirely to linear modules like Mamba-2 and Gated DeltaNet alongside chunked or sparse attention. These architectural compromises trade exact retrieval retention for dramatic reductions in KV cache footprint and long-context FLOPs. Raschka also underscores that base pretraining loss continues to trend downward rather than plateauing, remaining the prerequisite knowledge bed that post-training RLVR and agent harnesses convert into operational capability.
 
-**Why it matters:** Evaluating agents on abstract goals in physical 3D spaces reveals critical failure modes in dynamic planning and unscripted emergency handling.
+**Why it matters:** Directly impacts agent token economics, confirming that cheaper long contexts are coming via hardware-friendly hybrid attention layers rather than raw compute scaling.
 
-[huggingface.co](https://huggingface.co/papers/2612.28817) · via HF Daily Papers
+[magazine.sebastianraschka.com](https://magazine.sebastianraschka.com/p/roundup-looped-transformers-qwen4) · via Sebastian Raschka
 
-## 7. llama.cpp b13524 speeds up Q2_K weights via Q8_0 on-load re-quantization
+## 7. OpenAI Claims Birch and Swinnerton-Dyer Solution via Internal Model and Lean
 
-The latest llama.cpp release (b13524) updates CUDA tensor processing by re-quantizing low-bit Q2_K weights to Q8_0 upon loading for the Matrix Multiply-Accumulate (MMA) path. The change utilizes Q8.8 fixed-point scaling and byte-permutation instructions to streamline tile loading and execution. On AMD hardware, the update forces MMQ for Q2_K on MFMA and WMMA architectures and routes larger tensor operations through hipBLAS. These changes aim to improve execution speed and scratch buffer utilization for ultra-low precision inference.
+OpenAI published an unreviewed 900-page manuscript and accompanying Lean formalization claiming to have solved the Birch and Swinnerton-Dyer conjecture, a 60-year-old Millennium Prize problem regarding elliptic curves. The milestone follows similar claims by OpenAI on Navier-Stokes and Anthropic on the Riemann hypothesis, establishing a new pattern of rapid AI-driven math disclosures. However, the Clay Mathematics Institute maintains a strict two-year community scrutiny rule before considering solutions, and doubts persist regarding whether AI-generated proofs are even eligible under pre-AI prize charters. The quiet release reflects growing friction with the mathematical community, which faces an unceasing flood of unvetted, AI-authored proof artifacts to deconstruct.
 
-**Why it matters:** Kernel-level quantization tweaks directly boost low-bit LLM throughput and efficiency on local CUDA and ROCm hardware.
+**Why it matters:** Highlights the accelerating deployment of frontier reasoning agents integrated with formal proof checkers like Lean to tackle extreme-horizon theorem proving.
 
-[github.com](https://github.com/ggml-org/llama.cpp/releases/tag/b13524) · [github.com](https://github.com/ggml-org/llama.cpp/releases/tag/b13525) · via llama.cpp releases
+[theverge.com](https://www.theverge.com/ai-artificial-intelligence/1059950/openai-solves-another-millennium-prize-mathematics-problem) · [alphaxiv.org](https://www.alphaxiv.org/abs/2612.birch-and-swinnerton-dyer-rank-conjecture) · via The Verge (AI)
 
 ## Quick hits
 
-- Ollama v0.40.25 adds quantized trunk importing for NemoChonk (Mistral 5) and skips browser sign-in prompts on headless Linux installs. ([github.com](https://github.com/ollama/ollama/releases/tag/v0.40.25-rc0))
-- PyTorch detailed lessons learned when managing torch.cuda.graph captures inside multi-threaded streaming services. ([pytorch.org](https://pytorch.org/blog/capturing-a-diffusion-trajectory-in-a-cuda-graph-inside-a-running-speech-service/))
-- The FEAL benchmark measures the ability of autonomous lab agents to detect equipment and measurement failures. ([huggingface.co](https://huggingface.co/papers/2612.25628))
-- A new paper introduces policy-guided task synthesis to post-train self-improving search agents that better combine web evidence and verify tool usage. ([huggingface.co](https://huggingface.co/papers/2612.28290))
-- Hugging Face mapped out the AI evaluation ecosystem, assessing domain expertise, infrastructure access, and benchmark openness. ([huggingface.co](https://huggingface.co/blog/mapping-evaluation-ecosystem))
-- AWS outlined building customer research workflows by pairing the Listen Labs MCP server with AWS Quick. ([aws.amazon.com](https://aws.amazon.com/blogs/machine-learning/build-agentic-customer-research-workflows-with-aws-quick-and-listen-labs/))
+- vLLM version 0.36.0rc1 backports runtime locks for CUDA releases and introduces PyTorch backend selection options. ([github.com](https://github.com/vllm-project/vllm/releases/tag/v0.36.0rc1))
+- Amazon Bedrock added support for Z.ai's GLM 5.4 flagship model, including integration hooks for OpenCode coding agents. ([aws.amazon.com](https://aws.amazon.com/blogs/machine-learning/introducing-glm-5-4-on-amazon-bedrock/))
+- The ESPA paper proposes running trillion-parameter assistant models on local consumer hardware by chunking inputs to overcome memory constraints. ([huggingface.co](https://huggingface.co/papers/2612.29160))
+- Manifold has open-sourced Chicane, a defense framework aimed at mitigating AI-powered attacks. ([manifold.security](https://www.manifold.security/blog/chicane-open-source-web-decoy))
+- OpenAI and Etched built and optimized a Kimi-K3 kernel on Etched chips within 28 hours, reaching 97% of its hardware performance ceiling. ([openai.com](https://openai.com/index/faster-inference-with-etched))
 
-May your context windows stay tight and your sidecars stay off the GIL today.
+Until tomorrow: remember to authenticate your pub/sub endpoints.
 
 ---
 
 Written by [NewsRing](https://github.com/CoronRing/NewsRing). Get your own feed, in your own tone.
 
-<sub>35 of 35 sources read. 137 candidates, 137 reviewed, gemini/gemini-3.8-flash, 290s, 3 model calls, $0.1059.</sub>
+<sub>35 of 35 sources read. 115 candidates, 115 reviewed, gemini/gemini-3.8-flash, 63s, 3 model calls, $0.0498.</sub>
