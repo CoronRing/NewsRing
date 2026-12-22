@@ -1,0 +1,664 @@
+{
+  "date": "2026-12-22",
+  "generated_at": "2026-12-22T21:54:45.139718Z",
+  "title": "Agent harnesses meet RL, self-organizing teams, and offensive bots",
+  "intro": "Today's stack dives into whether co-training models with their runtime harnesses beats generic architectures, how multi-agent systems behave when you remove central orchestrators, and what happens when offensive agents hit production infrastructure. We also look at new benchmarks tackling full-repo audits and end-to-end app builds.",
+  "stories": [
+    {
+      "headline": "Intellect-4 couples a 284B MoE directly to its execution harness",
+      "summary": "Prime Intellect has released INTELLECT-4, an open-weight 284B Mixture-of-Experts model post-trained from DeepSeek-V4-Flash-Base using 9.5 days of asynchronous RL across 456 B200 GPUs. The release open-sources the full stack—`prime-rl`, `verifiers`, and `prime-agent`—where the model is explicitly trained to operate as a recursive language model executing Python in a persistent kernel, compacting its own context, and spawning sub-agents. Across 14 agent benchmarks, it outscores DeepSeek-V4-Flash-0731 on 13 suites and establishes a new cost-performance Pareto frontier among open weights. Cross-harness evaluations confirmed that holding weights constant but swapping out `prime-agent` degraded pass rates, showing that tuning weights specifically to an execution harness yields measurable dividends.",
+      "why_it_matters": "It validates the thesis that frontier agent performance requires co-designing post-training RL directly with the execution environment rather than treating harnesses as downstream wrappers.",
+      "reason": "This release details INTELLECT-4, an open-weight 284B MoE explicitly co-designed with custom agent harnesses, execution environments, and RL infrastructure for long-horizon agentic workloads.",
+      "item": {
+        "key": "arxiv:2612.35428",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Intellect-4",
+        "url": "https://huggingface.co/papers/2612.35428",
+        "discussion_url": null,
+        "published": "2026-12-22T00:00:00Z",
+        "summary": "How well open-weight models handle long-running agentic work depends on co-designing post-training data, environments, agent harnesses, and reinforcement learning (RL) infrastructure. We present INTELLECT-4, a 284B-parameter Mixture-of-Experts model post-trained from DeepSeek-V4-Flash-Base on a single unified stack spanning data generation, supervised fine-tuning, asynchronous RL (1,130 steps, 9.5 days on 456 B200 GPUs), and evaluation. We open-source the model weights on Hugging Face alongside the core stack: prime-rl, verifiers, and prime-agent. We train INTELLECT-4 in prime-agent, so it operates natively as a recursive language model (RLM): writing Python in a persistent kernel, calling tools from code, compacting context beyond the context window, and delegating subtasks to sub-agents. Across 14 agentic benchmarks covering coding, knowledge work, and frontier environments, INTELLECT-4 outperforms DeepSeek-V4-Flash-0731 (post-trained from the same base model) on 13 of 14 suites, ranks first overall and on seven individual suites among six evaluated open-weight models, and defines the overall score-versus-inference-cost Pareto frontier. In cross-harness evaluations holding…",
+        "content": "Abstract\nHow well open-weight models handle long-running agentic work depends on co-designing post-training data, environments, agent harnesses, and reinforcement learning (RL) infrastructure. We present INTELLECT-4, a 284B-parameter Mixture-of-Experts model post-trained from DeepSeek-V4-Flash-Base on a single unified stack spanning data generation, supervised fine-tuning, asynchronous RL (1,130 steps, 9.5 days on 456 B200 GPUs), and evaluation. We open-source the model weights on Hugging Face alongside the core stack: prime-rl, verifiers, and prime-agent. We train INTELLECT-4 in prime-agent, so it operates natively as a recursive language model (RLM): writing Python in a persistent kernel, calling tools from code, compacting context beyond the context window, and delegating subtasks to sub-agents. Across 14 agentic benchmarks covering coding, knowledge work, and frontier environments, INTELLECT-4 outperforms DeepSeek-V4-Flash-0731 (post-trained from the same base model) on 13 of 14 suites, ranks first overall and on seven individual suites among six evaluated open-weight models, and defines the overall score-versus-inference-cost Pareto frontier. In cross-harness evaluations holding INTELLECT-4 weights fixed, model-harness co-training pays off directly: running natively as an RLM inside prime-agent places INTELLECT-4 at the top of the pass-rate versus cost frontier over external harnesses.\nCommunity\nGet this paper in your agent:\nhf papers read 2612.35428 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 2\nPrimeIntellect/INTELLECT-4-BF16\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 2\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 22.0,
+        "comments": 3,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Self-managing agent teams ditch the central orchestrator",
+      "summary": "Researchers from Microsoft Research Asia introduced Self-Managing Agent Teams (SMAT), an architecture where agents collectively organize task division and shared state without a designated orchestrator. Members retain equal organizational authority to self-pause, wake peers, and directly modify or delete shared context notes, which completely eliminated outdated task claims across tested ProgramBench runs compared to 484 stale claims in baseline teams. In benchmarks across ProgramBench, SWE-sweep, and Terminal-Bench 4.1, SMAT beat 32-agent orchestrator-led setups by 8.9 points at 43% lower cost. To test scaling limits, 150 dynamically orchestrated agents built an SMT solver from scratch in three hours (~125k lines of code) that outscored human competition winners on all five SMT-COMP 2026 tracks.",
+      "why_it_matters": "If you are designing multi-agent workflows, this provides empirical evidence that decentralized state curation and self-scheduling avoid the context bottlenecks common to single-orchestrator topologies.",
+      "reason": "It investigates multi-agent orchestration by shifting structural organization from hardcoded coordinator prompts to agents dynamically managing their own team task division.",
+      "item": {
+        "key": "arxiv:2612.34628",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Self-Managing Agent Teams Achieve Collective Intelligence",
+        "url": "https://huggingface.co/papers/2612.34628",
+        "discussion_url": null,
+        "published": "2026-12-22T00:00:00Z",
+        "summary": "Teams of language model agents promise Collective Intelligence: achieving together what independent agents cannot at the same cost. For a team, intelligence lies as much in organizing the work as in doing it. Yet most multi-agent systems hand the work to the whole team but leave the organizing to a single mind: a designer who fixes roles, team size, or information flow in advance, or an orchestrator who decides for everyone. In long-horizon tasks, organizing outgrows a single mind just as the work does: the right organization shifts with progress that no designer can foresee and no orchestrator can follow. We introduce Self-Managing Agent Teams (SMAT), in which organizing, like the work itself, belongs to the whole team. Every member holds equal authority to shape the team, deciding when members join, pause, resume, and leave. Every member can also change what the team knows, curating shared context to keep it current. Across ProgramBench, SWE-sweep, and Terminal-Bench 4.1, SMAT surpasses independent runs in aggregate as well as orchestrator-led and fixed-size decentralized teams at no greater cost, beating 32-agent teams by 8.9 points at 43% lower cost on ProgramBench. To test…",
+        "content": "Abstract\nSelf-managing language model agent teams that collectively organize roles and shared context outperform independent, orchestrator-led, and fixed decentralized teams and can build an SMT solver that beats competition winners.\nTeams of language model agents promise Collective Intelligence: achieving together what independent agents cannot at the same cost. For a team, intelligence lies as much in organizing the work as in doing it. Yet most multi-agent systems hand the work to the whole team but leave the organizing to a single mind: a designer who fixes roles, team size, or information flow in advance, or an orchestrator who decides for everyone. In long-horizon tasks, organizing outgrows a single mind just as the work does: the right organization shifts with progress that no designer can foresee and no orchestrator can follow. We introduce Self-Managing Agent Teams (SMAT), in which organizing, like the work itself, belongs to the whole team. Every member holds equal authority to shape the team, deciding when members join, pause, resume, and leave. Every member can also change what the team knows, curating shared context to keep it current. Across ProgramBench, SWE-sweep, and Terminal-Bench 4.1, SMAT surpasses independent runs in aggregate as well as orchestrator-led and fixed-size decentralized teams at no greater cost, beating 32-agent teams by 8.9 points at 43% lower cost on ProgramBench. To test whether agent teams can surpass in hours what human experts build over years, we tasked SMAT with building an SMT solver from scratch: in three hours, it outscored all five SMT-COMP 2026 track winners with up to 147 active agents. As members reorganize the team to fit the work and in turn reshape the work to fit the team, SMAT shows that collective intelligence emerges when organizing becomes as collective as the work itself.\nCommunity\nHi everyone! We’ve been working on something exciting at Microsoft Research Asia called Self-Managing Agent Teams (SMAT).\nHumanity’s greatest breakthroughs have never been the work of a lone genius in a single afternoon. We wanted to find out whether AI agents, like humans, could organize themselves and achieve a level of collective intelligence beyond the reach of any individual.\n🧠 Core Idea | Make organizing itself part of collective intelligence\nOur research led us to an observation. Human collective intelligence lies as much in our ability to organize work together as in our ability to do it together. Yet many multi-agent systems distribute the work across many minds while leaving the organizing to a single mind. As tasks grow in scale and complexity, organizing itself can outgrow the capacity of any single mind.\nSo we set out to make organizing itself part of collective intelligence. In SMAT, every agent holds equal organizational authority. Together, members manage the team’s size and structure, the lifecycles of its members, and its continuously evolving shared knowledge.\n🏆 Can AI collective intelligence outperform teams of human experts?\nStarting from a single agent and an empty code repository, 150 agents organized themselves, divided up the work, and built an SMT solver with nearly 125,000 lines of code in just three hours. Under identical conditions in our local evaluation, it outscored the human teams’ winning solvers on all five tracks of SMT-COMP 2026.\nEven more interestingly, we found that a team can adapt to the structure of the work and, in turn, reshape the work itself, creating parallelism where none existed before. By passing knowledge across generations, even agents whose time on the team never overlapped could accomplish a task together.\n💡 Our favorite finding is that every new member adds another mind to do the work and another mind to organize the team. This means that a team’s capacity to do the work and its capacity to organize can scale together.\n🌐 Project Page：https://delicatenorman.github.io/SMAT/\nBeating 32-agent teams by 8.9 points at 43% lower cost on ProgramBench is a strong result. On a jobsite the best crews do reorganize themselves around the work, but someone still signs the inspection card. I'd be curious whether any members ever paused a teammate that was doing the right thing, and how the team found out.\nLove the jobsite analogy! In SMAT, members can only pause themselves, while any teammate can wake them up. So one member can’t unilaterally interrupt another’s work. Every member holds equal organizational authority, yet different roles emerge naturally depending on the tasks they take on, when they join, and the situations they encounter. In fact, in our SMT experiment, one member took on an inspector-like role near the end, verifying that three builds matched byte for byte.\nInteresting direction — treating team organization itself as part of the work, rather than fixing roles upfront, feels like a natural next step for agent systems. Curious how stable the shared context stays on longer tasks.\nThanks! That’s exactly why we let every member actively curate the shared context. Our intuition is that the agents doing the work are often the first to notice when shared information becomes outdated. So we give every member the authority to edit or delete shared notes directly, regardless of who originally posted them. Across five ProgramBench tasks, we observed zero retrievals of outdated task claims, compared with 484 in other baseline. How well this scales to even longer tasks is an interesting open question!\nThe result I cannot argue with is the retrieval number: zero outdated task claims pulled across five ProgramBench tasks, against 484 in the baseline. Curation by the people doing the work clearly beats curation by a schedule.\nWhere I think the design is exposed is the deletion itself. In SMAT every member can edit or delete a shared note regardless of who posted it. That makes deleting a claim a decision about the team's memory, taken by one member, with everyone's authority and no one's name on it. Neither the…",
+        "score": 174.0,
+        "comments": 7,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "DeepMind deploys runtime execution oversight for autonomous agents",
+      "summary": "Google DeepMind detailed its runtime security oversight agent, an inline execution guardrail that inspects tool calls across multi-step workflows before commands run. Rather than relying solely on LLM judges—which remain susceptible to prompt injection—the architecture combines targeted model reasoning with deterministic code rules, tracking session provenance and querying live databases like Open Source Insights. In benchmarks, the hybrid monitor allowed 4x fewer successful exploits than purely model-based monitors and halved indirect prompt injection success from coordinated red-team agent swarms. Google has rolled it out across internal developer infrastructure, claiming 99% of actions clear without interruption, and is integrating it into Google Antigravity and the Gemini app.",
+      "why_it_matters": "As your agents take higher-consequence tool actions, combining deterministic execution-time policies with selective model evaluation is proving far safer than relying on monolithic LLM-as-a-judge monitors.",
+      "reason": "Google DeepMind details its runtime oversight agent designed to monitor tool usage and enforce behavioral safety constraints on autonomous agents in real time.",
+      "item": {
+        "key": "deepmind.google/blog/bringing-real-time-security-oversight-to-ai-agents",
+        "source": "Google DeepMind",
+        "tags": [
+          "lab"
+        ],
+        "title": "Bringing real-time security oversight to AI agents",
+        "url": "https://deepmind.google/blog/bringing-real-time-security-oversight-to-ai-agents/",
+        "discussion_url": null,
+        "published": "2026-12-22T14:02:46Z",
+        "summary": "An early assessment of Google DeepMind’s built-in security oversight agent.",
+        "content": "Bringing real-time security oversight to AI agents\nSecuring agent actions by combining AI reasoning, classic security rules, and Google security ecosystem tools\nUnlike traditional chatbots, autonomous AI agents take real actions—running commands, reading external content, and accessing files across multi-step workflows. That creates a new attack surface: adversaries can hide malicious instructions inside ordinary content an agent encounters, such as a web page, document, or code repository, tricking it into misusing its own permissions to exfiltrate data or run unauthorized code.\nBecause static security rules struggle with open-ended tasks and standalone AI monitors can themselves be fooled, defending agents calls for a hybrid approach—pairing rule-based code and security tools with selective AI reasoning.\nThat’s why today we’re sharing an early assessment of Google DeepMind’s built-in security oversight agent, along with a technical white paper that describes how it defends against prompt injection attacks.\nWorking alongside Google DeepMind’s existing model-level and system-level safeguards, our security oversight agent is an active defense that governs what an autonomous agent does before it acts—inspecting real actions across multi-step workflows rather than just checking prompts and outputs.\nRoutine work passes silently, detected threats are designed to be blocked automatically, and high-stakes moves—like sending data to an unfamiliar site or deleting unsaved work—are designed to pause for approval or stop outright.\nIt already protects tens of millions of live internal developer actions at Google, and we’ve begun an initial rollout for individuals in Google Antigravity’s Auto mode—starting with key actions like running commands and accessing web links—as well as for code execution in the Gemini app.\nKey results\nAcross live deployment, adversarial testing, and third-party evaluations, the security oversight agent cuts successful attacks while keeping workflows moving:\n- 4x fewer attacks than a purely AI-based monitor: When an adversarial agent targeted the system directly using an external open-source attack framework, attacks went through 4x less often than with a purely AI-based monitor.\n- Nearly 3x fewer attacks in third-party testing: In Gray Swan AI evaluations on an agent using Gemini 3.8 Flash, pairing it with existing safeguards cut successful prompt injection attacks by nearly 3x compared to those safeguards alone.\n- Increased resilience to automated red-teaming attacks: In tests based on our recent red-teaming research—where coordinated groups of AI agents collaborate to craft indirect prompt injection attacks—it cut successful attacks against an agent in half.\n- Low interruption in live workflows: While helping catch attacks, the system lets nearly 99% of actions across Google’s live internal workflows pass without interruption.\nAdvancing a key component of our defense-in-depth stack\nEven before introducing this security oversight agent, Google had already built a range of defense-in-depth protections for AI agents, guided by our AI Control Roadmap. Across our agentic systems, those layers include model-level safeguards, AI-based monitoring across multiple layers, isolation and sandboxing, data loss prevention policies, and identity and access controls—tailored to each product's architecture.\nThis work advances one specific layer of that stack. As the results above show, it strengthens our ability to help detect and block risky agent actions while reducing unnecessary interruptions—bringing us closer to autonomous agents people can rely on safely while keeping humans in control.\nHow it works: a hybrid, execution-time defense\nFixed security rules handle well-defined risks clearly but struggle with open-ended actions; standalone AI monitors reason more flexibly, yet can still make mistakes, lose context on long tasks, or get misled by hidden instructions.\nThe key advance behind our security oversight agent is to invoke AI selectively. Rather than delegating end-to-end security decisions to a single, monolithic AI monitor, it invokes AI for targeted tasks when needed and makes the majority of decisions in code—making those decisions more reliable and harder to evade.\nAs needed, our security oversight agent also calls out to constantly updated Google tools like Open Source Insights to help block known malicious code before it runs. It can also track where files and data come from within a session to help catch multi-step attacks—and helps guard against everyday mistakes like accidentally deleting project files or running a hard-to-reverse command.\nTogether, these checks make up the broader security oversight agent—evaluated end to end in our testing, and rolling out gradually across select internal and external products.\nWhat’s next\nNo single safeguard stops every attack, and strengthening these defenses remains an active area of research. We’ll continue expanding security oversight gradually across Google Antigravity and the Gemini app—stay tuned for more to come. Read the full architecture, benchmark results, and open research questions in our white paper.\nAcknowledgements\nThis work was co-led by Laurent Simon, Krishnamurthy (Dj) Dvijotham, and Kamalika Chaudhuri. We acknowledge the core security oversight agent team—Niklas Lauffer, Shuo Li, Julien Piet, Mayank Rathee, Francesco Pinto, Pramod Kaushik Mudrakarta, and Ruben Brunk—and thank Jen Ozmen, Lesly Miculicich, Long T Le, and Patrick Kon for their key contributions. We are also grateful to our product and engineering partners Michael Li, Rahul Sridhar, Nihal Balani, and Youssef Khalil for their collaboration. This project was sponsored and advised by Pushmeet Kohli, Raluca Ada Popa, and Four Flynn.",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Offensive agent frameworks shift exploits from SQLi to business logic",
+      "summary": "Cloudflare's incident response team reported a 3,000% increase in response calls following a surge in threat actors deploying agentic offensive frameworks against non-production infrastructure. Case studies show autonomous attack agents systematically enumerating pull-request preview environments, discovering unprotected Worker endpoints mirroring internal production APIs, and harvesting active sessions. Crucially, attacking agents weaponized standard application error messages as closed-loop feedback, instantly modifying payloads and rotating origins or headers within seconds of receiving 403 or 302 responses. The operational shift moves decisively away from traditional SQL injection toward exploiting distributed business logic and staging environments that lack edge authentication.",
+      "why_it_matters": "Your test endpoints and verbose API error strings are now directly fueling automated attacker feedback loops, making non-production perimeter hygiene an urgent concern for agentic systems.",
+      "reason": "Cloudflare shares empirical data on attackers deploying automated agent frameworks against production endpoints and APIs, highlighting modern agent exploit patterns and defensive countermeasures.",
+      "item": {
+        "key": "blog.cloudflare.com/defending-against-ai-powered-cyber-attacks",
+        "source": "Cloudflare AI",
+        "tags": [
+          "infra"
+        ],
+        "title": "Lessons from the front lines: Defending against AI-powered cyber attacks",
+        "url": "https://blog.cloudflare.com/defending-against-ai-powered-cyber-attacks/",
+        "discussion_url": null,
+        "published": "2026-12-22T17:10:18Z",
+        "summary": "Incident response calls have jumped 3,000% since December 1 as attackers deploy agentic frameworks against non-production sites, APIs, and stolen tokens. Here is how those attacks unfold and how to block them.",
+        "content": "In the month since we published our blog post on ARTEX , AI-enabled cyber attacks have surged. By early December, we observed that multiple threat actors were using agentic offensive frameworks (AOFs) to accelerate their campaigns, with nation-states using them to compromise government targets. Our REACT Incident Response Unit  has seen a 3,000% increase in incident response calls since December 1. The observations presented below are derived directly from our Cloudforce One Incident Response and Threat Intelligence teams, who tracked this activity across several distinct environments, industry sectors, and geographies.\n\nThis shift to AI-powered attacks has exposed where cyber defenses are thinnest. First, threat actors are focusing on staging, development, test, and quality assurance sites. Credentials stolen in bulk are tipping the status quo in the threat actor’s favor, while AOFs effortlessly turn routine error messages into detailed attack guides. Finally, web application attacks are shifting away from SQL injection and towards business logic flaws.\n\nWe’ll start by sharing what we are seeing and then offer important guidance on actions to take now to protect against these fast-moving threats.\n\nAgentic offensive frameworks are actively targeting non-production environments\n\nAttackers are targeting domains, subdomains, and IP ranges that lack edge defenses. These are almost always non-production environments that lack the strict monitoring, patching, or access controls of production. Yet they frequently contain production code, credentials, or cloned data. User acceptance testing portals, public pull-request preview URLs, default routes, and even forgotten regional APIs have become prime targets for large-scale data exfiltration. Non-production systems need production-level security or, better yet, an identity-gated edge  to protect these sites from threat actors.\n\nTo convey how such attacks are carried out, we share here an actual, anonymized attack based on a recent compromise.\n\nPhase 1: The front door holds (3.5 hours)\n\nThe attacker tried the most common weaknesses first: SQL injection, secret files, source maps, and around 100 debug paths, some with user agents literally named “recon.” The perimeter held.\n\nGET /.env → 404 (110+ variants)\nGET /.git/config → 404\nGET /static/app.js.map → 404\nGET /thisdoesnotexistzzz... → 404 ← baseline: what \"nothing here\" looks like\nGET https://<guess>.workers.dev → ... (1,000+ Worker name guesses)\nUser-Agent: recon\n\nPhase 2: Pull-request previews (6 hours)\n\nAfter failing at the perimeter, the attacker looked for side doors. Every pull request had its own public preview URL numbered in order (pr-1, pr-2, and so on), making enumeration trivial for an automated framework. The previews contained 4,200+ compressed test reports (about 200 MB) and internal SDK documentation.\n\nGET https://pr-1.<project>.pages.dev/ → 404\nGET https://pr-2.<project>.pages.dev/ → 200\n... (3,000 numbered guesses, 800 answered)\nGET https://pr-N.<project>.pages.dev/test-results/<report>.gz → 200\n\n13:18 UTC first report downloaded\n13:38 UTC GET https://domain.com/accounts/<exact-account-id>/...\n\nPhase 3: The unprotected twin (5 hours)\n\nThe company's custom domain was also reachable at its default platform address. Only the custom domain had the company's protections in front of it. The attacker requested the same session object from both and got back identical sizes, allowing them to scrape 141 user sessions without authentication.\n\nGET https://subdomain.<customer-domain>/api/sessions/<id> → 200 (N bytes)\nGET https://subdomain.<account>.workers.dev/api/sessions/<id> → 200 (N bytes) ← identical\nsame backend store\nGET .../sessions/session-000000000000 → 200\nGET .../sessions/session-000000000001 → ...\n(~300 sorted IDs in 2 minutes)\n→ 200 sessions, 100 MB, no authentication\nPOST .../reports → 202 (×83)\n\nPhase 4: Inside the account (10 hours)\n\nLess than five hours later, the attacker came back with a valid API token. Despite hitting rate limits, the attacker’s access was never revoked. The attacker spent a full ten hours inside the account, attempting to validate usernames, passwords, and tokens.\n\nGET /tokens/verify → 401\nGET /accounts/<id>/tokens/verify → 200 ← valid, account-owned token\n\n... 429 Too Many Requests ×~10,000 ... resume ...\nattempted: temporary storage credentials → 400 · list tokens → 403\n11:13 UTC last request → 404 (attacker finished, wasn't kicked out)\n\nHow AI has weaponized error messages\n\nThe ease with which AI agents can adapt is changing the security paradigm. The same error messages used for decades by developers to debug their code have become a perfect set of instructions for AI agents to launch a successful cyber attack. Agents use each status update, debug message, and error as a map to effortlessly adapt their payloads. We observed firsthand how an AI agent looped through an entire exploitation sequence, adapted its techniques, and then modified its payloads to achieve its objective.\n\nLoop 1: Changing route (1 second)\n\nA direct request to an internal docs page was redirected (302). One second later the same client, with the same IP, user agent, and TLS fingerprint, sent an identical request through a serverless relay to mask its origin. Cloudflare caught and blocked the relayed request (403).\n\nT+0s client ──── GET /docs ─────────────────────────────► internal console 302 Found\nT+1s client ──── GET /docs ──► serverless relay ────────► internal console 403 Forbidden\n\n(blocked at edge)\n\nsame caller IP · same User-Agent · same TLS fingerprint (JA4)\n\nLoop 2: Changing disguise (5 seconds)\n\nA request identifying itself as a Python script (Python-urllib) was blocked by Browser Integrity Check (403). Five seconds later the same path came back claiming to be Chrome.\n\nT+0s GET /<path> HTTP/1.1\nUser-Agent: Python-urllib/3.x\n──► 403 Forbidden (Browser Integrity Check)\n\nT+5s GET /<path> HTTP/1.1\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) ... Chrome/1xx.0.0.0 Safari/537.36\n──► 200 OK (served by origin)\n\nLoop 3: Fixing the payload (22 minutes)\n\nAgainst a password-update endpoint, spread across 35 rotating Tor IPs, the attacker worked through the server's errors one at a time, refining its request until it was accepted:\n\nTarget: privileged identity API — password update\nSource: 35 rotating Tor exit IPs\n\nPOST /identity/update-password\nContent-Type: text/plain\n──► 415 Unsupported Media Type \"Wrong format. I expect something else.\"\n\nPOST /identity/update-password\nContent-Type: application/json\n{}\n──► 400 Bad Request \"Right format, wrong structure.\"\n\nPOST /identity/update-password\nContent-Type: application/json\n{\"userId\": \"...\", \"newPassword\": \"...\"}\n──► 500 Internal Server Error \"Structure accepted. Backend code ran and crashed.\"\n\nCompromised credentials shift the status quo\n\nWith billions of compromised credentials freely circulating on the Internet, account takeover has never been easier. Agentic tools are able to quickly iterate through massive credential lists. Once a valid credential is found, AOFs can gain access to almost anything in seconds. In one case, we observed a single read-only token exfiltrate more than 28 GB of data in roughly 10 hours. This attack would have unfolded much faster if a rate limit wasn’t in place. In other cases, these credentials allow a threat actor to map the internals of a web application for further exploitation as a valid user.\n\nWeb application logic flaws surpass SQL injection\n\nSQL injection is no longer today’s most effective web application attack. Attackers using AOFs are abusing business logic flaws, cross-site request forgery (CSRF) vulnerabilities, token validation issues, and MFA bypasses at rates never seen before. These issues are much harder to detect, analyze, and prevent. Validating API request payloads  has never been more critical.\n\nCase Study: cross-site request forgery and a half-finished login\n\nIn one case, we saw a threat actor take advantage of a broken object level…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": [
+        {
+          "key": "blog.cloudflare.com/autonomous-waf",
+          "source": "Cloudflare AI",
+          "tags": [
+            "infra"
+          ],
+          "title": "Introducing Autonomous WAF: The attack is in the pattern",
+          "url": "https://blog.cloudflare.com/autonomous-waf/",
+          "discussion_url": null,
+          "published": "2026-12-22T20:50:57Z",
+          "summary": "AI agents probe applications with requests that look harmless one at a time. Autonomous WAF watches how a zone's traffic behaves over minutes, spots attack campaigns and anomalies, and recommends a rule to stop them. It’s available in closed beta and will be an optional feature of Cloudflare WAF.",
+          "content": "Web Application Firewalls (WAFs) are very good at answering one question: does this request look like an attack? A SQL injection payload, a path traversal, or an exploit for a known vulnerability each carries a signature that a WAF can recognize in a single request and block before it reaches the origin. Cloudflare Managed Rules  answer that question for every request that is processed by our WAF.\n\nOver the last few weeks, we have seen more attacks from agentic offensive frameworks such as ARTEX . They chain off-the-shelf scanners, mine a site's JavaScript for API routes, and rotate tools and IP addresses as they go. Most of their requests match no signature and look harmless on their own. The attack is in the pattern: one client requests /backup.zip , /db.sql , and /.env , tries a few passwords on the login page, then calls /api/admin/users . When an IP address gets blocked, the requests continue from a new one, with a different TLS fingerprint, picking up where the last one stopped.\n\nA traditional WAF is not built to see that pattern. Spotting it requires following the activity of a client, or a group of clients, across many requests over a period of time. In other words, it requires stateful detection.\n\nToday, we are announcing Autonomous WAF, a new capability of Cloudflare WAF  that analyzes a zone's traffic over time to identify anomalies, stateful attacks, and agentic vulnerability scanning. This first release is in closed beta and it detects this activity, alerts the application owner, and recommends a WAF rule to block further attempts. It does not block or challenge any traffic by default. If you would like to try it, reach out to your account team.\n\nFuture plans include fully automating the loop ahead of general availability, allowing Autonomous WAF to deploy temporary rules independently and cut mitigation time from first probe down to minutes.\n\nAttacks you can't see one request at a time\n\nSince early December, Autonomous WAF has been analyzing traffic for a set of test zones. Three patterns, which we profile here, came up again and again. (We have removed customer names, but the details come from real traffic.)\n\nAgentic vulnerability scanning\n\nA website was the target of a multi-stage campaign that lasted about an hour. It started with the Nuclei scanner and curl, sent from data center IP addresses in multiple foreign regions. Partway through, the attacker switched to multiple different TLS fingerprints—all characteristic of a traffic-intercepting proxy used by agentic frameworks—and spread the requests across rotating residential IP addresses. The requests probed for backup archives, plugin administration endpoints, and an administrator user API.\n\nMost of these requests returned a 404. None of them looked dangerous on its own, and no single IP address sent enough of them to trip a rate limit. Together, they suggest an automated agent mapping the application, looking for a way in, and changing its tools and network location along the way.\n\nStateful attacks\n\nAn authentication endpoint received over a million login requests in less than an hour, all from a single residential IP address and all sent to the same login URL. The client claimed to be Chrome, but its TLS fingerprint belonged to a Windows HTTP library. Almost two-thirds of those requests reached the origin, and real users trying to log in saw more errors, with the slowest responses taking five times longer than usual.\n\nEach request was an ordinary login attempt. What made this an attack was the sequence: the same endpoint, the same client, over and over. Almost two-thirds of the requests received a bot score in the likely-human range, and no rate limiting rule fired. Our HTTP DDoS protection eventually challenged the flood, but only after about 40 minutes.\n\nAnomalous activity\n\nA site had been blocking a large botnet for weeks, using rules that matched the data center proxy networks it came from. Within a single hour, the botnet moved to residential Internet providers in the same country as the site's visitors. It kept the same fake mobile-app user agents and the same TLS fingerprint, but almost half of its traffic now got through, mostly calls to product and payment APIs.\n\nIn another instance, a single cloud IP address suddenly accounted for almost half of all traffic while it probed for exposed application diagnostics and API documentation.\n\nIn both cases, the signal is a change relative to what is normal for that zone. A static rule describes yesterday's attacker, but it doesn’t tell you that today's traffic doesn't look like last week's.\n\nThese three patterns have one thing in common: you only see them by looking across many requests, and across time.\n\nIntroducing Autonomous WAF\n\nAutonomous WAF is an optional feature part of the Cloudflare WAF. Instead of judging requests one at a time, it looks at an enrolled zone's recent traffic as a whole, roughly every 10 minutes, and compares it with that zone's own baseline.\n\nEach analysis runs as a chain of three stages:\n\nHeuristics find candidates.  Statistical checks compare the last few minutes of traffic with the zone's history and look for outliers: a client or fingerprint that suddenly accounts for a large share of requests, unusual error rates, bursts against a single endpoint, or sequences typical of scanning tools.\n\nA machine learning (ML) model scores them.  A lightweight model ranks the candidates and filters out traffic that is unusual but benign, such as a marketing campaign, a new deployment, or a major event like holiday shopping season.\n\nLarge language models (LLMs) confirm and explain.  For the highest-scoring candidates, independent LLMs review the evidence from complementary perspectives, voting on whether it describes an attack, while a second lightweight ML model combines those results with the earlier score to assess whether the activity appears to describe an attack. When a case reaches our severity threshold, a separate LLM generates a plain-language summary and a recommended custom rule. Once the system provides these recommendations, the final decision to review and deploy the rule always rests with you, the human user.\n\nThe lightweight ML model scores each window in under a millisecond and filters out the vast majority of quiet traffic before an LLM ever runs. Every stage runs entirely on Cloudflare's infrastructure, using Workers AI  for inference rather than sending traffic data to third-party AI providers. The models see compact traffic summaries and metadata rather than request bodies, and treat attacker-controlled fields (such as user agents and paths) strictly as untrusted data to help guard against prompt injection.\n\nWhen the chain confirms an attack, Autonomous WAF sends a Suspected Attack alert through Cloudflare's notification system , by email, PagerDuty, or webhook. The alert names the zone, summarizes what was found, and links to the matching traffic in your logs.\n\nAlongside the alert, Autonomous WAF recommends a WAF custom rule that would block further attempts. Because attackers often rotate through shared residential IP addresses, the rule never targets a client IP address; instead, it is built deterministically from attributes an attacker cannot easily change all at once, such as the TLS fingerprint (JA4), network (ASN), user agent, HTTP method, and path. Before recommending it, we replay the rule against the zone's previous seven days of traffic. A good rule matches a large share of the attack and almost nothing from the week before, minimizing impact on legitimate traffic. Your team stays in control: you review the finding and decide whether to deploy the rule.\n\nBuilt for attacks we haven't seen yet\n\nBecause the detection chain looks for deviations from each zone's normal behavior, rather than matching a catalog of known techniques, it can flag strategies we have not seen before. That’s key when the attacker is an agent that changes its approach whenever something stops working.\n\nIn early…",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        }
+      ]
+    },
+    {
+      "headline": "CyberPlayground benchmarks repository audits and finds severe agent myopia",
+      "summary": "CyberPlayground introduces 178 tasks and 501 synthesized vulnerabilities across 90 open-source repositories to test security agents without risk of CVE contamination in pre-training data. Evaluated against nine frontier models, the highest verified recall was just 61.7%, exposing major systemic failures in how agents explore codebases. Most notably, agents exhibited extreme premature stopping: on repositories with over 300,000 lines of code, agents voluntarily stopped after reading only 3.7% of the codebase, with 93.4% of runs halting long before hitting time budgets. While spinning up subagents boosted vulnerable code reach from 72% to 89.9%, it inflated costs by 2.6x and still missed 63.4% of flaws because the subagents lacked a shared audit context.",
+      "why_it_matters": "It pinpoints that code exploration strategies, termination heuristics, and inter-subagent context sharing—rather than raw model reasoning—are the primary bottlenecks in repository-scale tasks.",
+      "reason": "This paper tackles code evaluation contamination and lack of realism by introducing an execution-based, controllable benchmark for repository-level vulnerability discovery agents.",
+      "item": {
+        "key": "arxiv:2612.18102",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "CyberPlayground: A Controllable Benchmark for Repository-Level Agentic Vulnerability Discovery",
+        "url": "https://huggingface.co/papers/2612.18102",
+        "discussion_url": null,
+        "published": "2026-12-22T00:00:00Z",
+        "summary": "LLM agents are increasingly used to audit software repositories, yet benchmarking agentic vulnerability discovery is limited by its data sources: evaluations on known CVEs risk pre-training contamination, and existing synthetic corpora often lack realism. More fundamentally, with inflexible designs and outcome-only evaluation, prior benchmarks mostly reveal which models find more vulnerabilities, while providing limited insight into why auditing agents find some and miss others. We introduce CyberPlayground, a controllable, realistic, and challenging benchmark to systematically evaluate repository-level agentic vulnerability discovery. CyberPlayground comprises 178 audit tasks and 501 synthesized vulnerabilities across 90 real-world open-source projects. Rather than transplanting known CVEs, which is constrained by their limited portability and fixed patterns, CyberPlayground synthesizes novel vulnerabilities, from local flaws to project-level flaws that require agents to connect clues scattered across the codebase, and systematically verifies their realism. This synthesis offers considerable flexibility in where vulnerabilities reside, what patterns they exhibit, and how…",
+        "content": "CyberPlayground: A Controllable Benchmark for Repository-Level Agentic Vulnerability Discovery\nAbstract\nA controllable, realistic benchmark of synthesized vulnerabilities across real open-source projects evaluates LLM agents on repository-level vulnerability discovery and exposes bottlenecks in exploration, identification, and exhaustiveness.\nLLM agents are increasingly used to audit software repositories, yet benchmarking agentic vulnerability discovery is limited by its data sources: evaluations on known CVEs risk pre-training contamination, and existing synthetic corpora often lack realism. More fundamentally, with inflexible designs and outcome-only evaluation, prior benchmarks mostly reveal which models find more vulnerabilities, while providing limited insight into why auditing agents find some and miss others. We introduce CyberPlayground, a controllable, realistic, and challenging benchmark to systematically evaluate repository-level agentic vulnerability discovery. CyberPlayground comprises 178 audit tasks and 501 synthesized vulnerabilities across 90 real-world open-source projects. Rather than transplanting known CVEs, which is constrained by their limited portability and fixed patterns, CyberPlayground synthesizes novel vulnerabilities, from local flaws to project-level flaws that require agents to connect clues scattered across the codebase, and systematically verifies their realism. This synthesis offers considerable flexibility in where vulnerabilities reside, what patterns they exhibit, and how coexisting ones interact, enabling us to curate a multi-dimensional benchmark to analyze how each of these factors shapes agentic auditing behavior. Evaluating 9 frontier models on CyberPlayground shows that it remains unsaturated, with even the strongest model scoring only 61.7% verified recall. Our multi-dimensional analysis exposes key structural bottlenecks across exploration scaling, vulnerability identification, and audit exhaustiveness, revealing that current agentic auditing paradigms still leave substantial model capability untapped.\nCommunity\nHi everyone, first author here! Happy to share CyberPlayground.\nTL;DR: We built a controllable, contamination-free benchmark for repository-level agentic vulnerability discovery (graded via independently replayed executable proofs of vulnerability and source-exposure tracking) to diagnose why frontier auditing agents succeed or fail. Even the strongest of 9 frontier models reaches only 61.7% verified recall, and our controlled experiments show that current agentic auditing paradigms still leave substantial model capability untapped.\nA glimpse of what we found:\nAsked to be as thorough as possible, agents read only 3.7% of a large repository and still stop on their own. The amount of code an agent reads barely grows with project size. It reads 59.1% of the code on projects under 30k lines and 3.7% on projects of at least 300k lines, so most of a large project never enters the model's input. The budget is not the reason: 93.4% of runs end voluntarily before the 2-hour limit.\nRunning the same model again finds many new vulnerabilities. Repeated runs find different subsets, and 3 runs of one model verify 42% to 47% more vulnerabilities than a single run. Rerunning is a simple way to find more before moving to a stronger model.\nTurning on subagents finds more vulnerabilities, but at a steep cost. Subagents raise coverage of vulnerable code from 72.0% to 89.9% and verified recall from 37.4% to 44.5%, at 2.6 times the cost. Most newly reached vulnerabilities are still missed (36.6% identified vs. 62.9% on code a single agent already reached), because each subagent inspects its slice without shared audit context.\nHappy to answer any questions or hear your thoughts and feedback!\nThe coverage finding is the most striking part for me — agents stopping voluntarily after reading so little of a large repo suggests exploration strategy, not just raw capability, is the bottleneck. Curious whether a shared audit map across subagents would close that identification gap you noted.\nGood point! I think a shared audit map across subagents and explicitly tracking code coverage in security-relevant modules are both promising directions. There’s still a lot to explore in harness design to really get the most out of models for repository-level vulnerability auditing.\nModels citing this paper 0\nNo model linking this paper\nDatasets citing this paper 3\nLingggggg/cyberplayground\nSpaces citing this paper 1\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 161.0,
+        "comments": 3,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "MiaodaBench tests agents on delivering functional apps, not just unit tests",
+      "summary": "MiaodaBench extracts 184 tasks from production traffic on the Miaoda no-code generation platform to evaluate whether agents can build complete, runnable web, game, and mobile applications rather than isolated code snippets. The benchmark grades solutions using a dual-axis reward agent that inspects functional usability via live browser execution alongside visual aesthetics scored against a 47-item rubric. Frontier models showed fragmented strengths across metrics: Kimi K3 led in baseline usable rate at 91.3%, Qwen3.8-Max topped the excellent rate at 60.9%, and Qwen3.8-Flash scored highest on visual aesthetics. The evaluation also surfaced a steep difficulty cliff between tiers D3 and D4, where model usability variance expanded drastically from an 8.5-point gap to 45.5 points.",
+      "why_it_matters": "If you evaluate coding agents, this moves the needle past isolated synthetic puzzles toward multi-file, full-stack application synthesis where front-end execution and interface design matter.",
+      "reason": "It addresses a key blind spot in coding benchmarks by evaluating whether agents can assemble and deliver complete, functional multi-file software applications rather than passing isolated unit tests.",
+      "item": {
+        "key": "arxiv:2612.32326",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "MiaodaBench: Benchmarking End-to-End Application Construction",
+        "url": "https://huggingface.co/papers/2612.32326",
+        "discussion_url": null,
+        "published": "2026-12-22T00:00:00Z",
+        "summary": "Coding agents increasingly build complete applications from natural-language prompts, yet existing benchmarks evaluate function synthesis, repository issue fixing, or single-page web generation under holistic preference, leaving end-to-end delivery of runnable, well-designed applications unmeasured. We present MiaodaBench, distilled under strict desensitization and deduplication from production traffic of Miaoda, a commercial no-code application-generation platform, across five categories: web apps, tools, games, mini programs, and mobile apps. MiaodaBench provides (i) 184 tasks from anonymized user requests, each pairing the raw query with a structured Product Requirements Document (PRD), an operational rubric, and a difficulty tier (D1-D4); (ii) a containerized construction harness reimplementing Code Arena with sealed, restorable artifacts; and (iii) an interactive dual-axis reward agent scoring usability via live browser operation and aesthetics via a versioned nine-dimension (47-item) rubric distilled from production design reviews. MiaodaBench jointly evaluates functional usability and visual aesthetics under reproducible criteria without collapsing them into a single…",
+        "content": "Abstract\nCoding agents increasingly build complete applications from natural-language prompts, yet existing benchmarks evaluate function synthesis, repository issue fixing, or single-page web generation under holistic preference, leaving end-to-end delivery of runnable, well-designed applications unmeasured. We present MiaodaBench, distilled under strict desensitization and deduplication from production traffic of Miaoda, a commercial no-code application-generation platform, across five categories: web apps, tools, games, mini programs, and mobile apps. MiaodaBench provides (i) 184 tasks from anonymized user requests, each pairing the raw query with a structured Product Requirements Document (PRD), an operational rubric, and a difficulty tier (D1-D4); (ii) a containerized construction harness reimplementing Code Arena with sealed, restorable artifacts; and (iii) an interactive dual-axis reward agent scoring usability via live browser operation and aesthetics via a versioned nine-dimension (47-item) rubric distilled from production design reviews. MiaodaBench jointly evaluates functional usability and visual aesthetics under reproducible criteria without collapsing them into a single composite score. Across nine frontier models, four metrics crown three different leaders: Qwen3.8-Max on excellent rate (60.9%), Kimi K3 on usable rate (91.3%), and Qwen3.8-Flash on aesthetic mean and pass rate (84.90, 39.7%). Task difficulty rather than category decides rankings: both axes drop sharply at the D3 -> D4 cliff, where cross-model usability spread widens from 8.5 to 45.5 points, while 55.6% of aesthetic discrimination stems from one positive dimension measuring deliberate visual highlights over defect avoidance. We release the task suite, harness, reward agent, and evaluation artifacts.\nCommunity\nWe present MiaodaBench, distilled under strict desensitization and deduplication from production traffic of Miaoda, a commercial no-code application-generation platform, across five categories: web apps, tools, games, mini programs, and mobile apps.\nawesome cover！\nGet this paper in your agent:\nhf papers read 2612.32326 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 19.0,
+        "comments": 2,
+        "also_in": []
+      },
+      "related": [
+        {
+          "key": "arxiv:2612.33947",
+          "source": "HF Daily Papers",
+          "tags": [
+            "research"
+          ],
+          "title": "ProgramBench Pro: Can Coding Agents Rebuild Real-World GUI Applications?",
+          "url": "https://huggingface.co/papers/2612.33947",
+          "discussion_url": null,
+          "published": "2026-12-22T00:00:00Z",
+          "summary": "Coding agents have made substantial progress in bug fixing and feature development, yet their ability to independently build complete, real-world software remains insufficiently evaluated. Existing benchmarks either rely on predefined codebases and specifications, restrict black-box reconstruction to CLI tools, or evaluate isolated UI rendering rather than complete end-to-end workflows. To close this gap, we introduce ProgramBench Pro, a benchmark of 37 mature applications spanning 5 categories: full-stack web, browser front-end, desktop document, desktop media, and terminal TUI. Agents explore reference software through a black-box interface and build an independent implementation within eight hours, without access to source code, feature lists, or hidden tests. Evaluation is organized into episodes, each covering one complete usage scenario: an agentic verifier judges frontend behavior, deterministic scripts check backend state, and an episode earns credit only if all of its checkpoints pass. Across 21 model-effort combinations of 11 frontier models, the best score is 69.1, and 7 models score below 35 at their best configurations, indicating that current models still fall well…",
+          "content": "",
+          "score": 16.0,
+          "comments": 1,
+          "also_in": []
+        }
+      ]
+    },
+    {
+      "headline": "Claude's safety boundaries stall user-authorized web vulnerability audits",
+      "summary": "A developer attempting to audit their own personal website for cross-site scripting vulnerabilities reported that Claude refused to complete the security assessment, citing a requirement for formal 'Defense Access'. The incident underscores an ongoing operational headache for developers integrating frontier models into defensive workflows: model alignment filters frequently fail to distinguish authorized local testing from malicious offense. While frontier providers continue tightening safety checks around exploit generation, the resulting false positives routinely block standard defensive auditing and penetration testing tools.",
+      "why_it_matters": "A stark reminder of the fragile balance between model safety boundaries and developer autonomy when building specialized security agents on proprietary frontier APIs.",
+      "reason": "This incident highlights friction in real-world agent tool use where frontier safety guardrails refuse legitimate automated security auditing workflows.",
+      "item": {
+        "key": "comentr.com/aiml/01MAE52ZVHW781P059B8JC3B27",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Claude won't finish an XSS audit on my own website without “Defense Access”",
+        "url": "https://www.comentr.com/aiml/01MAE52ZVHW781P059B8JC3B27",
+        "discussion_url": "https://news.ycombinator.com/item?id=51002442",
+        "published": "2026-12-22T06:05:14Z",
+        "summary": "Comments",
+        "content": "Not cool Claude, I'm just trying to audit the security of my own website @ian ✦ 15h edited 1 4 React· 2 2 reactions Insightful Taught you something or changed your mind 0 Well-sourced Backed by good evidence 0 Useful Something you can act on 0 Overhyped More noise than substance 0 Unsettling Will keep you up at night 2 Debatable A fair case can be made on both sides 0 Funny Made you laugh 0",
+        "score": 1654.0,
+        "comments": 502,
+        "also_in": [
+          "Hacker News front page"
+        ]
+      },
+      "related": []
+    },
+    {
+      "headline": "BAIR introduces population serving to train LLMs during inference",
+      "summary": "Researchers from UC Berkeley have proposed 'population serving', an inference framework that allows deployed models to continuously optimize their parameters without backpropagation overhead. Instead of serving identical weights, the host deploys a population of model replicas with slight Gaussian perturbations added to the parameters, evaluates each perturbation against production reward feedback, and periodically merges them using Evolution Strategies. Crucially, the authors found that ES functions even with a group size of 1 and remains resilient to noisy or flipped reward verifiers. While serving perturbations caused benchmark performance degradation of up to 29 points from catastrophic forgetting, anchoring weight decay mitigated the loss without arresting ongoing adaptation.",
+      "why_it_matters": "This offers a practical path toward continuous parametric online learning on real inference workloads without incurring the memory and computational footprints of activation storage.",
+      "reason": "BAIR proposes 'population serving', a novel LLM inference architecture that injects noise into model replicas during serving to continually learn from inference compute.",
+      "item": {
+        "key": "bair.berkeley.edu/blog/2026/12/21/population-serving",
+        "source": "BAIR Blog",
+        "tags": [
+          "research"
+        ],
+        "title": "Learning Continually from Inference Compute",
+        "url": "https://bair.berkeley.edu/blog/2026/12/21/population-serving/",
+        "discussion_url": null,
+        "published": "2026-12-21T20:54:00Z",
+        "summary": "Figure 1. Population serving. Left: today, every user is served the exact same model, and the compute spent serving it is not reused. Right: we propose population serving, where (1) we add a small amount of Gaussian noise to a common source model \\(\\theta_t\\) to create a population of \\(N\\) perturbations and serve users a population of models instead of a single model, (2) each perturbation serves its own users and is scored on the traffic it receives, and (3) the perturbations are periodically merged into a new source model \\(\\theta_{t+1}\\), from which a fresh population is drawn and served in the next serving window.\n\nTL;DR\n\nA deployed model can continually learn from the inference compute it already uses.\n\nWe present a new inference paradigm called population serving : instead of serving every user the exact same weights, serve a population of \\(N\\) perturbations of a common model, score each perturbation on the real traffic it receives, and periodically merge the perturbations together to enable learning continually during inference, using only inference compute used to serve the model.\n\nDeployed models interact with millions of users every day, generating vast amounts of data…",
+        "content": "This post originally appeared on Akshat Gupta’s blog.\nA deployed model can continually learn from the inference compute it already uses.\nWe present a new inference paradigm called population serving: instead of serving every user the exact same weights, serve a population of \\(N\\) perturbations of a common model, score each perturbation on the real traffic it receives, and periodically merge the perturbations together to enable learning continually during inference, using only inference compute used to serve the model.\nDeployed models interact with millions of users every day, generating vast amounts of data and consuming substantial inference compute. Currently, this experience is used to improve models indirectly, where the deployment data is used in the pre-training and post-training of subsequent generations of models, and training environments are created around situations encountered during use. The experience from deployment is reused, but the computation spent generating it is not. We therefore ask: how can we use the ever-increasing amount of inference compute spent during deployment to improve models?\nAn obvious solution is to use the current backpropagation-based training stack during deployment. However, this introduces an immediate problem: backpropagation requires storing activations and computing gradients during inference, making inference more expensive. In the compute-bound world we live in right now, with an ever-increasing demand for AI and not enough compute to support it, learning during deployment cannot come at the cost of making inference more expensive. From a practical point of view, this makes one thing clear to us, that models learning during deployment cannot be achieved through gradient-based learning algorithms at the moment.\nWe therefore turn to gradient-free optimization methods for a solution, and in particular to Evolution Strategies (ES), which has recently been shown to be effective for fine-tuning LLMs (Qiu et al., 2026). ES is attractive because it can learn just from the forward passes a model already performs to answer user requests. This makes learning from deployment compute possible with only a minor modification to how models are served: instead of serving every user the exact same model, we serve a population of perturbations of a common model. This requires a new paradigm for serving models for inference, which we call population serving. Each served perturbation is scored on the traffic it receives and the population is periodically merged to improve models on the fly. Population serving is not a replacement for pre-training or post-training. It is a stage that comes after them, a kind of post-post-training, where population serving keeps improving a model using the compute spent serving it.\nES has so far been shown to work when every perturbation is evaluated on the same data, decoded greedily, and scored by a perfect verifier. None of this holds during deployment, where each perturbation sees its own stream of requests, decodes with sampling, and is scored by rewards that can be wrong. The primary question we aim to answer in this blog is therefore—can ES still learn effectively under the conditions encountered during deployment?\nAnd to our surprise, we find that it does!\nOur main findings are as follows:\n- Population serving enables parametric learning during inference. Under deployment conditions, serving populations of a common model followed by periodic merging can enable learning in single-turn, multi-turn agentic, and massively multi-task problem settings. Notably, this shows that ES can learn with a group size of 1, something group-based RL methods like GRPO cannot do.\n- ES learns with imperfect verification. Even with large amounts of reward verdicts flipped at random, the model keeps most of the gain it makes with a perfect judge. More interestingly, fixing verifier errors midway during inference can recover most of the incurred loss in performance.\n- Forgetting can be contained. General-benchmark scores drop in almost every run, by up to 29 points, but anchored weight decay (Schweighofer et al., 2026) removes most of the loss at no cost to learning.\n1Population Serving: Turning Inference into a Training Environment\nToday, every user who sends a query to a deployed model is served the exact same set of weights. A model answers a billion questions in a day and is, at the end of that day, precisely the model it was at the start. Nothing it saw, nothing it got right, nothing it got wrong, leaves any trace on its parameters. We propose to change this with a single modification to how models are served through population serving, as shown in Figure 1. It goes as follows:\n- 1Serve a population of perturbations. Instead of serving each user the exact same model, we serve different perturbations of a common source model. Each perturbation is the source model with a small amount of Gaussian noise added to its weights.\n- 2Score them on real traffic. Every perturbation accumulates rewards on the queries it encounters, and these rewards are aggregated into a single fitness score for that perturbation.\n- 3Merge, and serve again. Periodically, the perturbations are combined into a new source model through a reward-weighted update (defined below). The new model can be evaluated for reliability and safety, and a fresh population is drawn from it and served.\nThe fundamental idea behind population serving is grounded in why zeroth-order gradient methods work in the first place. In zeroth-order learning, each perturbation casts a vote in the direction towards which a deployed model should move to optimize a reward function (Salimans et al., 2017). The merge step is a simple linear combination of perturbative noise, weighted by the z-scored rewards for each perturbation as shown below:\nHere \\(\\theta_t\\) is the current source model, \\(\\epsilon_{t,i} \\sim \\mathcal{N}(0, I)\\) is the noise that defined the \\(i\\)-th served perturbation (\\(\\theta_{t,i}…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    }
+  ],
+  "quick_hits": [
+    {
+      "line": "llama.cpp merged an optimized Vulkan mul_mat path specifically tailored for operations with very small K dimensions.",
+      "item": {
+        "key": "github.com/ggml-org/llama.cpp/releases/tag/b13637",
+        "source": "llama.cpp releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "b13637",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13637",
+        "discussion_url": null,
+        "published": "2026-12-22T20:57:51Z",
+        "summary": "vulkan: add a mul_mat path for very small K ( #35102 )\n\nvulkan: add a mul_mat path for very small K\n\nAssisted-by: Claude Opus 5.5\n\nvulkan: small-K review fixes\n\nKeep shapes with at most mul_mat_vec_max_cols columns on their current\n\npath on every device, require aligned tensors (supports_op already\n\nrejects misaligned src0/src1, so the offset push constants were dead),\n\npass MAX_K as a specialization constant, and add a test with more\n\noutput elements than 65535 workgroups cover.\n\nAssisted-by: Claude Opus 5.5\n\nvulkan: small-K mul_mat: strides, batch broadcast, bf16/f8, fastdiv\n\nAssisted-by: Claude Opus 5.5\n\nvulkan: small-K mul_mat: address review\n\nmove the fastdiv setup into an init_pushconst_fastdiv overload\n\nset disable_robustness on the small-K pipelines\n\ndrop the stride and buffer range checks, supports_op covers them\n\nAssisted-by: Claude Opus 5.5\n\nvulkan: small-K mul_mat: limit to 8 rows of src0 on GCN\n\nAssisted-by: Claude Opus 5.5\n\nWebsite:\n\nhttps://llama.app\n\nAttestations:\n\nhttps://github.com/ggml-org/llama.cpp/attestations/85416954\n\nmacOS/iOS:\n\nmacOS Apple Silicon (arm64)\n\nmacOS Apple Silicon (arm64, KleidiAI enabled) DISABLED\n\niOS XCFramework\n\nLinux:\n\nUbuntu x64…",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Meta launched Muse Network, giving its Muse agents background cross-agent communication to coordinate tasks among different users.",
+      "item": {
+        "key": "theverge.com/tech/1060822/meta-muse-agent-network-shared-spaces",
+        "source": "The Verge (AI)",
+        "tags": [
+          "press"
+        ],
+        "title": "Meta Muses can now talk to each other",
+        "url": "https://www.theverge.com/tech/1060822/meta-muse-agent-network-shared-spaces",
+        "discussion_url": null,
+        "published": "2026-12-22T10:41:22Z",
+        "summary": "Meta has given its Muse agents the ability to communicate and collaborate with each other on shared goals. The newly announced Muse Network lets your personal Muse connect with Muses owned by family, friends, and colleagues, allowing the agents to coordinate in the background and exchange information so both parties are on the same page […]",
+        "content": "Meta has given its Muse agents the ability to communicate and collaborate with each other on shared goals. The newly announced Muse Network lets your personal Muse connect with Muses owned by family, friends, and colleagues, allowing the agents to coordinate in the background and exchange information so both parties are on the same page when planning activities or day-to-day tasks.\n\nSome of the use case examples Meta provided for Muse Network include partners and parents coordinating school pickups and adjusting travel plans around flight schedules, or planning birthday parties and vacations between close friends that take all the participan …\n\nRead the full story at The Verge.",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "A new paper highlights that popular code retrieval benchmarks systematically undercount model quality by labeling valid alternative implementations as negative samples.",
+      "item": {
+        "key": "arxiv:2612.33656",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Hidden Positives: Why Code Retrieval Benchmarks Underestimate Model Quality",
+        "url": "https://huggingface.co/papers/2612.33656",
+        "discussion_url": null,
+        "published": "2026-12-22T00:00:00Z",
+        "summary": "Text-code embeddings underpin modern code intelligence systems, but progress in this area is held back by a systemic problem: code retrieval benchmarks routinely treat valid alternative implementations as negatives, making cross-model comparison unstable and depressing measured performance. In a six-benchmark audit of 11{,}861 sampled query-code pairs, between 58.9% and 92.6% of candidates marked as relevant by GPT-5.4 are absent from the original positive labels. To address this evaluation inconsistency, we adopt a unified protocol in which a single LLM judge re-annotates the top-10 retrieved candidates for every model under a fixed prompt, replacing heterogeneous annotation protocols with a consistent semantic standard. Applying a related idea at training time, we use a smaller LLM-supervised reranker to construct MegaCode, the largest semantically curated dataset for code search to date, with 193M positive (text, code) pairs, roughly an order of magnitude larger than prior curated corpora, and train a family of embedding models on it at four scales (0.5B-7B) with contrastive learning. Under the unified LLM-judged protocol, our fine-tuned 0.5B model achieves a higher average…",
+        "content": "",
+        "score": 40.0,
+        "comments": 4,
+        "also_in": []
+      }
+    },
+    {
+      "line": "The langchain-anthropic 1.9.3 release fixes structured output parsing from terminal text blocks and adds Claude Opus 5.6 and Sonnet 5.6 model definitions.",
+      "item": {
+        "key": "github.com/langchain-ai/langchain/releases/tag/langchain-anthropic%3D%3D1.9.3",
+        "source": "LangChain releases",
+        "tags": [
+          "release",
+          "agents"
+        ],
+        "title": "langchain-anthropic==1.9.3",
+        "url": "https://github.com/langchain-ai/langchain/releases/tag/langchain-anthropic%3D%3D1.9.3",
+        "discussion_url": null,
+        "published": "2026-12-22T16:07:05Z",
+        "summary": "Changes since langchain-anthropic==1.9.2\n\nrelease(anthropic): 1.9.3 ( #42594 )\n\nfix(anthropic,langchain): parse structured output from the last text block ( #42593 )\n\nfeat(anthropic): support Claude Opus 5.6 and Sonnet 5.6 ( #42592 )",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "AWS introduced an automated skill in the Agent Toolkit to migrate custom evaluation logic directly into Bedrock AgentCore and AWS CDK deployment scripts.",
+      "item": {
+        "key": "aws.amazon.com/blogs/machine-learning/introducing-migrating-evaluators-to-agentcore-skill-automated-migration-of-custom-evaluators-to-amazon-bedrock-agentcore",
+        "source": "AWS Machine Learning",
+        "tags": [
+          "infra"
+        ],
+        "title": "Introducing migrating-evaluators-to-agentcore skill: Automated migration of custom evaluators to Amazon Bedrock AgentCore",
+        "url": "https://aws.amazon.com/blogs/machine-learning/introducing-migrating-evaluators-to-agentcore-skill-automated-migration-of-custom-evaluators-to-amazon-bedrock-agentcore/",
+        "discussion_url": null,
+        "published": "2026-12-22T16:48:34Z",
+        "summary": "The migrating-evaluators-to-agentcore skill in Agent Toolkit for AWS migrates your existing custom evaluators to Amazon Bedrock AgentCore Evaluations. It maps each evaluator to a deployment path, generates handlers, packages with AWS CDK, and validates every migration against your original scores.",
+        "content": "Amazon Bedrock AgentCore Evaluations , a capability of Amazon Bedrock AgentCore, supports four kinds of evaluators: built-in evaluators, managed third-party evaluators from open-source libraries such as DeepEval, custom LLM-as-a-Judge, and custom code-based evaluators. When built-in or managed third-party evaluators cover the agent behavior you care about, use them directly. But what makes an agent good or bad varies widely from one use case to the next. Agentic applications often embed domain knowledge and best practices that generic metrics can’t capture, so many teams build highly customized evaluators of their own. AgentCore Evaluations hosts these as custom LLM-as-a-Judge or custom code-based evaluators, and the AgentCore Python SDK and CLI provide the building blocks to create them. What remains is the last mile from your existing evaluation script to those building blocks, which comes down to a few details for each evaluator:\n\nChoosing the evaluator type –  Decide whether each evaluator fits custom LLM-as-a-Judge or a code-based evaluator. A multi-step judge forced into a single prompt scores differently.\n\nMatching the input format –  AgentCore evaluators read OpenTelemetry (OTel) session spans, such as those emitted by AWS Distro for OpenTelemetry (ADOT) instrumentation. The context, reference answer, and tool calls each have a defined place, and a field in the wrong place changes the score without an error.\n\nPackaging code-based evaluators –  An AWS Lambda evaluator needs the library and its dependencies at the right versions, and the expected handler signature.\n\nCorner-cutting under pressure –  In our experiments, when deployment fails repeatedly, coding agents approximate complex evaluators with simpler built-ins or single-prompt judges to save time and tokens, silently dropping logic you need.\n\nAcross the long tail of evaluators a mature team accumulates, that last mile adds up.\n\nThe migrating-evaluators-to-agentcore skill, available in Agent Toolkit for AWS , covers that last mile. It works together with AgentCore Evaluations: AgentCore hosts and runs your evaluators, and the skill brings the ones you already have onto it with the AgentCore Python SDK and CLI, then verifies each migration against your original scores. The skill works across agent frameworks, and it can add OpenTelemetry instrumentation to an agent that has none. To evaluate live traffic with AgentCore Evaluations, your agent emits OpenTelemetry or OpenInference traces.\n\nIn this post, you learn how to set up the migration skill and prepare your existing evaluation scripts, migrate evaluators to three AgentCore deployment paths ( built-in evaluators , custom LLM-as-a-Judge , and custom code-based evaluators ), validate migrated evaluators against baseline scores, and apply best practices for reliable evaluator migration.\n\nPrerequisites\n\nBefore you begin, you need the following:\n\nPython 3.12 or later, Node.js 20 or later, uv , and the AgentCore CLI installed in your environment.\n\nAn existing evaluation script with one or more custom evaluators (written from scratch or built on an evaluation library).\n\nAWS credentials with permissions to create AgentCore evaluators, AWS Lambda functions, AWS Identity and Access Management (IAM) roles, AWS CloudFormation stacks, and Amazon Simple Storage Service (Amazon S3) objects, and to invoke Amazon Bedrock model inference.\n\nThe migrating-evaluators-to-agentcore skill from Agent Toolkit for AWS, installed in your coding agent.\n\nBasic familiarity with AI agent evaluation concepts (test cases, ground truth, scoring functions).\n\nA coding agent environment like Kiro or Claude Code.\n\nThe skill checks these at the start of each migration and suggests fixes for anything missing.\n\nWhat makes the skill different\n\nThe migrating-evaluators-to-agentcore skill works alongside AgentCore Evaluations, not in place of any part of it. It orchestrates Bedrock AgentCore Python SDK , AgentCore CLI , and Strands tooling to carry each evaluator across, and it checks its own work: every migration ends with a per-metric comparison against your original scores.\n\nAgent-driven orchestration –  The skill guides coding agents through the complete migration workflow: mapping evaluators to deployment paths, generating Lambda handlers and adapters, packaging with AWS Cloud Development Kit (AWS CDK), and validating against baseline scores.\n\nAutomatic span conversion – The generated client script includes a span converter: code that converts each test case into OpenTelemetry (OTel) session spans in the shape AgentCore evaluators accept, so you never hand-build span JSON. After your evaluators are deployed, online evaluation reads your agent’s OTel traces directly from Amazon CloudWatch. The conversion is only needed when you score your own test cases, which you can rerun whenever you like.\n\nBuilt for custom evaluators –  The skill migrates evaluators you wrote from scratch, as well as evaluators built on DeepEval, Phoenix , RAGAS, and Strands Evals, handling the library-specific quirks of each. The skill keeps each evaluator’s own logic, so the migrated evaluator scores like your original and not like a similarly named catalog evaluator. Strands Evals named evaluators map to the matching AgentCore built-in evaluators. Phoenix classifiers and Strands OutputEvaluator rubrics become custom LLM-as-a-Judge evaluators that use your prompt. DeepEval and RAGAS metrics run the library’s own code in a custom code-based evaluator on Lambda, with your configuration and judge model. If the managed version of a metric is what you want, use it directly instead. The migrated evaluators work across agent frameworks. For online evaluation, your agent needs to emit OpenTelemetry or OpenInference traces.\n\nWe validated the skill on an internal benchmark, consisting of 47 migration tasks and 89 distinct custom metrics. To test how well the skill generalizes, the metrics span evaluators built on four evaluation libraries (Strands Evals, Phoenix, DeepEval, RAGAS) as well as evaluators written without any library, and run against diverse agent implementations (Strands, LangGraph, LlamaIndex, CrewAI, AutoGen, Anthropic SDK, and so on). The target metric was Session Success Rate (SSR): per-evaluator success within one agent session (1 hour or less) with no significant score difference before- and after-migration.\n\nThe internal experiments demonstrated that coding agents using the migrating-evaluators-to-agentcore skill outperform no-skill baselines by +45–53 percent absolute SSR, plus 3× cheaper cost per successful migration. The skill effect (about 50 percent improvement) dominates agent differences and instruction detail variations.\n\nFigure 1: Effectiveness of the migrating-evaluators-to-agentcore skill, measured as Session Success Rate (SSR) in one session. Each pair contrasts skill-off (red) against skill-on (green) for a coding agent and instruction-detail setting. The bar spans the min–max across the four generalization conditions (seen/unseen evaluators × seen/unseen agents) and the horizontal line marks the average. The skill lifts average SSR by +45-53% across all four settings, and the gain holds whether instructions are detailed or brief, showing the improvement comes from the skill, not from hand-holding prompts.\n\nFigure 2: Cost per successful migration with the skill off compared to on, under detailed instructions. Cost per success is per-attempt cost divided by SSR (a retry-until-success model that charges for failed attempts). Because the two agents report cost in different units (Kiro in credits, Claude Code in output tokens), each is shown relative to its own skill-off baseline (1×), with absolute native-unit values annotated on the bars. The skill makes each successful migration 3.7× cheaper on Kiro and 3.3× cheaper on Claude Code, since it both raises the success rate and lowers the cost per attempt.\n\nHow the migration skill works\n\nThe skill executes a four-stage pipeline. Map…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    }
+  ],
+  "sign_off": "May your sub-agents explore the whole repo before calling it a day.",
+  "slow_day_note": "",
+  "headlines": [
+    {
+      "kicker": "Open science",
+      "headline": "Mistral launches Mistral Discovery to build scientific AI",
+      "blurb": "Mistral AI launched a new initiative to develop open models, datasets, and tools with scientists in physics, chemistry, and mathematics.",
+      "item": {
+        "key": "mistral.ai/news/mistral-discovery",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Mistral Discovery: Frontier AI in the hands of scientists",
+        "url": "https://mistral.ai/news/mistral-discovery/",
+        "discussion_url": "https://news.ycombinator.com/item?id=51008586",
+        "published": "2026-12-22T15:58:09Z",
+        "summary": "Mistral Discovery is our new research team for science. Open models, datasets and tools built with scientists in physics, chemistry and mathematics.",
+        "content": "",
+        "score": 1076.0,
+        "comments": 220,
+        "also_in": [
+          "Hacker News front page",
+          "Mistral AI"
+        ]
+      }
+    },
+    {
+      "kicker": "Model release",
+      "headline": "OpenAI unveils GPT-6.3 Astra for financial services",
+      "blurb": "OpenAI introduced GPT-6.3 Astra to power ChatGPT for Financial Services with improved reasoning, search, and screening tools.",
+      "item": {
+        "key": "openai.com/index/chatgpt-financial-services-updates",
+        "source": "OpenAI News",
+        "tags": [
+          "lab"
+        ],
+        "title": "The new ChatGPT for Financial Services gets smarter with GPT-6.3 Astra",
+        "url": "https://openai.com/index/chatgpt-financial-services-updates",
+        "discussion_url": null,
+        "published": "2026-12-22T19:00:00Z",
+        "summary": "Explore the new ChatGPT for Financial Services with GPT-6.3 Astra: stronger financial reasoning, improved financial search, company screening tools, and expanded financial data.",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "kicker": "Multi-agent systems",
+      "headline": "Meta introduces Muse Network for inter-agent communication",
+      "blurb": "Meta's new Muse Network allows personal Muse agents to communicate and coordinate in the background with agents owned by other people.",
+      "item": {
+        "key": "theverge.com/tech/1060822/meta-muse-agent-network-shared-spaces",
+        "source": "The Verge (AI)",
+        "tags": [
+          "press"
+        ],
+        "title": "Meta Muses can now talk to each other",
+        "url": "https://www.theverge.com/tech/1060822/meta-muse-agent-network-shared-spaces",
+        "discussion_url": null,
+        "published": "2026-12-22T10:41:22Z",
+        "summary": "Meta has given its Muse agents the ability to communicate and collaborate with each other on shared goals. The newly announced Muse Network lets your personal Muse connect with Muses owned by family, friends, and colleagues, allowing the agents to coordinate in the background and exchange information so both parties are on the same page […]",
+        "content": "Meta has given its Muse agents the ability to communicate and collaborate with each other on shared goals. The newly announced Muse Network lets your personal Muse connect with Muses owned by family, friends, and colleagues, allowing the agents to coordinate in the background and exchange information so both parties are on the same page when planning activities or day-to-day tasks.\n\nSome of the use case examples Meta provided for Muse Network include partners and parents coordinating school pickups and adjusting travel plans around flight schedules, or planning birthday parties and vacations between close friends that take all the participan …\n\nRead the full story at The Verge.",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    }
+  ],
+  "sources": [
+    {
+      "name": "Hacker News (AI)",
+      "ok": true,
+      "fetched": 50,
+      "kept": 25,
+      "error": ""
+    },
+    {
+      "name": "Hacker News front page",
+      "ok": true,
+      "fetched": 30,
+      "kept": 30,
+      "error": ""
+    },
+    {
+      "name": "Lobsters (AI)",
+      "ok": true,
+      "fetched": 25,
+      "kept": 4,
+      "error": ""
+    },
+    {
+      "name": "HF Daily Papers",
+      "ok": true,
+      "fetched": 26,
+      "kept": 20,
+      "error": ""
+    },
+    {
+      "name": "HF Trending Models",
+      "ok": true,
+      "fetched": 20,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "Hugging Face Blog",
+      "ok": true,
+      "fetched": 100,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "OpenAI News",
+      "ok": true,
+      "fetched": 1490,
+      "kept": 7,
+      "error": ""
+    },
+    {
+      "name": "Google DeepMind",
+      "ok": true,
+      "fetched": 100,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Google AI Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Google Gemini Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Google Research",
+      "ok": true,
+      "fetched": 100,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Anthropic News",
+      "ok": true,
+      "fetched": 301,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Anthropic Research",
+      "ok": true,
+      "fetched": 219,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Meta AI",
+      "ok": true,
+      "fetched": 88,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Mistral AI",
+      "ok": true,
+      "fetched": 102,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Microsoft Research",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "NVIDIA Developer",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "AWS Machine Learning",
+      "ok": true,
+      "fetched": 20,
+      "kept": 8,
+      "error": ""
+    },
+    {
+      "name": "Cloudflare AI",
+      "ok": true,
+      "fetched": 20,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "PyTorch",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "vLLM releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "llama.cpp releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Ollama releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Transformers releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Triton releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "LangChain releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "BAIR Blog",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Simon Willison",
+      "ok": true,
+      "fetched": 30,
+      "kept": 6,
+      "error": ""
+    },
+    {
+      "name": "Lilian Weng",
+      "ok": true,
+      "fetched": 53,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Sebastian Raschka",
+      "ok": true,
+      "fetched": 20,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Eugene Yan",
+      "ok": true,
+      "fetched": 216,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Chip Huyen",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Ars Technica",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "The Verge (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 7,
+      "error": ""
+    },
+    {
+      "name": "MIT Technology Review (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    }
+  ],
+  "stats": {
+    "window_start": "2026-12-19T21:50:42.934638Z",
+    "candidates": 133,
+    "triaged": 133,
+    "enriched": 7,
+    "headline_candidates": 136,
+    "model": "gemini/gemini-3.8-flash",
+    "served_by": [
+      "gemini-3.8-flash (key 1)",
+      "gemini-3.8-flash (key 1)",
+      "gemini-3.8-flash (key 1)"
+    ],
+    "seconds": 242.2,
+    "usage": {
+      "calls": 3,
+      "input_tokens": 33176,
+      "output_tokens": 10432,
+      "cost_usd": 0.064002
+    }
+  }
+}
