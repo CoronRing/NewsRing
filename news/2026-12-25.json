@@ -1,0 +1,622 @@
+{
+  "date": "2026-12-25",
+  "generated_at": "2026-12-25T21:58:25.927576Z",
+  "title": "Recursive Harness Loops, 2KB Tokens, and Production MCP Schemas",
+  "intro": "Today's digest covers vLLM's packed v0.36.0 release, a new benchmark dissecting recursive agent harness self-improvement, and Google's production MCP architecture for enterprise supply chains. We also look at extreme 2KB KV cache compression, multi-turn requirement drift in coding agents, and precise weight editing without refusal vectors.",
+  "stories": [
+    {
+      "headline": "vLLM v0.36.0 adds Qwen4 MoE support, native FP8-KV, and Anthropic API endpoints",
+      "summary": "vLLM released version 0.36.0, packing 1,055 commits that introduce full Qwen4 MoE support across NVIDIA, AMD ROCm, and Intel XPU hardware alongside RedHat NVFP4 quantization. The engine updates feature native FP8-KV attention on Hopper via FlashAttention 4, a CAKE attention backend, and specialized decode routines yielding over 11% E2E throughput gains for GLM-5.3-Flash. On the API side, the Rust frontend adds disaggregated prefill/decode forwarding for Anthropic `/v1/messages` endpoints alongside client-side tool search and native gpt-oss Harmony rendering.",
+      "why_it_matters": "Brings native NVFP4/FP8 KV caching options, specialized MoE decode kernels, and Anthropic tool-calling protocol support directly into vLLM's serving stack.",
+      "reason": "The official vLLM v0.36.0 release introduces full support for Qwen4 MoE across NVIDIA, AMD ROCm, and Intel XPU hardware alongside RedHat NVFP4 quantization and DGX Spark recipes.",
+      "item": {
+        "key": "github.com/vllm-project/vllm/releases/tag/v0.36.0",
+        "source": "vLLM releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "v0.36.0",
+        "url": "https://github.com/vllm-project/vllm/releases/tag/v0.36.0",
+        "discussion_url": null,
+        "published": "2026-12-25T10:21:27Z",
+        "summary": "v0.36.0\n\nHighlights\n\nThis release features 1,055 commits from 427 contributors (107 new)!\n\nNew models & multimodal support : Qwen4 MoE across NVIDIA, AMD ROCm, and Intel XPU with RedHat NVFP4 and DGX Spark recipes ( #71659 , #71866 , #60650 , #74366 ); Amazon-FMR Ergo on NVIDIA and AMD MI350X/MI355X with Hopper Humming MXFP4xBlockFP8, fused QK-norm/RoPE/KV-insert, and specialized decode ( #71117 , #71232 , #72370 , #72928 , #72980 , #73069 ); Molmo3 multimodal ( #73788 ); Cohere Transcribe 2.0 and Sirocco-ASR-v1 ( #73094 , #71707 ); SigLIP2 NaFlex embeddings ( #72034 , #74548 ); Alpamayo 2 Edge ( #67585 ); OmniEVIE-4B ( #71616 ); Kanana-2-v-decide ( #68878 ) and NemotronForDecision ( #69723 ); Inkling 2 Small on ROCm ( #67685 ); and Nemotron 3 Nano Omni on CPU ( #74172 ).\n\nAttention, KV cache & speculative decoding : Native FP8-KV attention on Hopper SM90 via FlashAttention 4 ( #63139 ); NVFP4 KV cache for full attention paired with FP8 for sliding-window layers ( #69031 ); --attention-backend CAKE (FlashInfer Cake FMHA) ( #71023 ); Intel XPU XPU_ATTN backend and Extensible KV Cache ( #69588 , #65280 ); ZAYA1.5-8B-Diffusion self-speculative decoding ( #73426 ), standalone Cohere…",
+        "content": "Repository navigation\nv0.36.0\nHighlights\nThis release features 1,055 commits from 427 contributors (107 new)!\n- New models & multimodal support: Qwen4 MoE across NVIDIA, AMD ROCm, and Intel XPU with RedHat NVFP4 and DGX Spark recipes (#71659, #71866, #60650, #74366); Amazon-FMR Ergo on NVIDIA and AMD MI350X/MI355X with Hopper Humming MXFP4xBlockFP8, fused QK-norm/RoPE/KV-insert, and specialized decode (#71117, #71232, #72370, #72928, #72980, #73069); Molmo3 multimodal (#73788); Cohere Transcribe 2.0 and Sirocco-ASR-v1 (#73094, #71707); SigLIP2 NaFlex embeddings (#72034, #74548); Alpamayo 2 Edge (#67585); OmniEVIE-4B (#71616); Kanana-2-v-decide (#68878) and NemotronForDecision (#69723); Inkling 2 Small on ROCm (#67685); and Nemotron 3 Nano Omni on CPU (#74172).\n- Attention, KV cache & speculative decoding: Native FP8-KV attention on Hopper SM90 via FlashAttention 4 (#63139); NVFP4 KV cache for full attention paired with FP8 for sliding-window layers (#69031); --attention-backend CAKE (FlashInfer Cake FMHA) (#71023); Intel XPU XPU_ATTN backend and Extensible KV Cache (#69588, #65280); ZAYA1.5-8B-Diffusion self-speculative decoding (#73426), standalone Cohere DSpark drafts (#73757), hierarchical LM heads (#67300), and Nemotron-3.5-Transcribe ReplaySSM (#65520); plus KV cache sizing warmup writing to the null block (#72725, #75342) and bounded-chunk eager vision tower forward for MiniMax-M3 (#77106).\n- Major NVIDIA performance wins: GLM-5.3-Flash full specialized decode on Hopper (+11.8–12.0% E2E throughput, #70003) and grouped CuTeDSL MoE (+4.2% E2E throughput, #73101); Humming WNA16 linear replacing per-forward dequantization (1.1–3.4x E2E throughput, #69020) and replacing legacy gptq_gemm/ExllamaLinearKernel (#73517); ~3x faster exact Triton top-k/top-p sampler (#66792); Qwen4Exp skinny GEMM and hyperconnection kernels across SM80–SM121 (#71869, #71876, #72187, #73057); Nemotron Shortcut NVFP4 speedups and nonlocal expert skipping (#72056, #73933); Kimi K3 low-latency TP8×DCP8/DCP16 decode (#69998); and Qwen3 DFlash/DSpark fused QK-norm/RoPE/KV writes (#72349).\n- AMD ROCm: ROCm 10.1 image upgraded to PyTorch 2.14 (#62530), AITER v0.1.31.post1 (#72322), amd-kernels v20261201.00 (#70981), and DeepEP intranode combine deadlock fix (#76844); HiSparse enabled on ROCm (#60358); faster DeepSeek-V4.1-Flash mono decode with FP8 KV cache, merged K2+K1, and DSpark draft fusions (#67560, #71677, #72023); Qwen4-35B-A3B persistent FlyDSL --monokernel decode/MTP and fused GDN prefill (#71973, #71992, #72099); MiniMax-M3.1-Flash native nvfp4_per_token and NVFP4 KV/index mono decode on MI350/MI355 (#70882, #69734); and RDNA3 W4A16 WMMA prefill + RDNA INT8 lm_head quantization (#72089, #63402).\n- Rust frontend & API: Anthropic /v1/messages and /v1/messages/render with disaggregated P/D forwarding and tool_addition (#64998, #71279, #71286, #73833); /v1/responses/render and client-executed tool search (#72236, #73782); native gpt-oss Harmony renderer & unified parser dropping oss-harmony (#71094, #71095); beam search (#64862), compressed request decoding (#73009), vllm-rs frontend --dry-run (#72400), and gRPC KV cache event streaming & extra_args forwarding (#69539, #74864, #71961).\n- Packaging & build: cp311-abi3 wheel tagging (#61283), locked CUDA release runtime dependencies in sync with CI (#74256), CUDA 13 nvidia-cublas 13.8.2.12 override (#73986), NCCL 2.32.3 multi-segment VMM IPC fix (#73672), unified XPU wheel index without --find-links (#71211, #71720), and Rubin SM107-only build support (#71444).\nRelease Artifacts\nPython Wheels\nDocker Images\nlatest tags work the same way (e.g. vllm/vllm:latest, vllm/vllm:latest-rocm, vllm/vllm-rocm:latest, vllm/vllm-xpu:latest).\nOther Artifacts\nPre-built release artifacts are available in the Assets section at the bottom of this page, including:\n- Source distribution tarball\n- CUDA 13.2 Python wheels (cp311-abi3) for x86_64 and arm64\nModel Support\n- New text & MoE models: Qwen4 MoE across CUDA, XPU, and ROCm with NVFP4, SlimQuant W8A8, and DGX Spark presets (#71659, #71866, #60650, #74366, #73519); Amazon-FMR Ergo on NVIDIA and AMD MI350X/MI355X (#71117, #71232); Alpamayo 2 Edge reasoning model (#67585); Inkling 2 Small on ROCm (#67685); Kanana-2-v-decide (#68878) and NemotronForDecision bidirectional decision reads (#69723); and ZAYA1.5-8B-Diffusion with single- and double-forward self-speculative decoding (#73426).\n- New multimodal, audio & embedding models: Molmo3 multimodal (#73788); Cohere Transcribe 2.0 (#73094); Sirocco-ASR-v1 in Cohere ASR (#71707); SigLIP2 NaFlex embedding models (#72034, #74548); OmniEVIE-4B (#71616); and Nemotron 3 Nano Omni on CPU (#74172).\n- Multimodal & model enhancements: PyNvVideoCodec 3.0.0 with in-memory video decoding (#74096); packed varlen audio encoders for Qwen2-Audio and GLM-ASR (#66820, #71298); batched Gemma 4 vision pooler with fused vision/audio RMSNorm and 2D RoPE (#60478); fused Triton kernels and zero-sync multi-request batching in DiffusionGemma (#60663); encoder CUDA graphs for Llama-3.1-Nemotron-Nano-VL (#72039); mm_device_do_normalize for CLIP, SigLIP, LLaVA-NeXT, and Cosmos3-Edge (#70974, #70985, #70615, #73561); MiniMax-M3 bounded-chunk eager vision tower forward (#77106); and direct weight reload for Inkling 2 (#73186).\n- LoRA: MoE LoRA with data parallelism (#73030); faster MoE LoRA alignment skipping non-local experts under EP (#73712) and per-bucket kernel sizing (#73980); absorbed MLA kv_b_proj routed through Punica (#69435); LoRA support for Kimi K2.5/K2.6 (#73274), Reflection Beam (#65764), and PaddleOCR-VL tower/connector (#70955); auto-enabling LoRA with --enable-tower-connector-lora (#73075); and fast-failing when EPLB and LoRA are combined (#72374).\nEngine Core\n- Attention & KV cache: Native FP8-KV attention on Hopper SM90 via FlashAttention 4 (#63139); --attention-backend CAKE (FlashInfer Cake FMHA) (#71023); NVFP4 KV cache for full attention + FP8 for sliding-window layers (#69031) and Qwen4Exp…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "RSIBench shows agents can revise harnesses, but generalization often overfits",
+      "summary": "Researchers introduced RSIBench to test whether LLM agents can recursively improve their own execution harnesses using open-source Pi modules over task trajectories. Evaluating seven frontier models across 100 containerized tasks revealed that while Claude Opus 5 achieved an 8.33 percentage point lift on held-out tasks, GPT-5.5 overfit to training tasks and dropped 8.33 percentage points on test sets. Out of 140 proposed harness revisions across all runs, only 32 passed the training evaluation gate, with progress quickly stalling after early rounds.",
+      "why_it_matters": "Provides hard empirical data on agent self-improvement harness loops, demonstrating how easily training-set gains overfit and break held-out generalization.",
+      "reason": "This benchmark evaluates whether LLM agents can recursively optimize their own execution harnesses, tool integration, and context scaffolds.",
+      "item": {
+        "key": "arxiv:2612.41450",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "RSIBench: Can AI Agents Improve Their Own Harnesses?",
+        "url": "https://huggingface.co/papers/2612.41450",
+        "discussion_url": null,
+        "published": "2026-12-25T00:00:00Z",
+        "summary": "Recursive self-improvement (RSI) rests on a simple loop: an AI system improves itself, and each updated version repeats the process. As agent harnesses increasingly shape how language models use context, tools, and feedback, evolving those harnesses offers a plausible near-term way to realize this loop. But can today's agents improve their own harnesses? Do these gains generalize to unseen tasks? Which harness changes help? To answer these questions, we introduce RSIBench, a benchmark that tests whether agents can improve their own harnesses. At each round, an agent uses task trajectories to revise its open-source Pi harness, while the model weights remain fixed. If a harness revision improves performance on training tasks, it replaces the current harness. The agent then uses the revised harness to solve tasks and propose the next revision. Unlike most prior work, we evaluate the final harness on held-out tasks. We evaluate seven models on 100 tasks across Terminal, Environment Learning, Software Engineering, and Science. We define RSI lift as the final harness's held-out score minus the initial harness's held-out score. Claude Opus 5 achieves an RSI lift of +8.33 percentage…",
+        "content": "RSIBench: Can AI Agents Improve Their Own Harnesses?\nAbstract\nA benchmark tests whether language-model agents can recursively revise their own harnesses and whether those improvements generalize to held-out tasks, revealing model-dependent and uneven transfer.\nRecursive self-improvement (RSI) rests on a simple loop: an AI system improves itself, and each updated version repeats the process. As agent harnesses increasingly shape how language models use context, tools, and feedback, evolving those harnesses offers a plausible near-term way to realize this loop. But can today's agents improve their own harnesses? Do these gains generalize to unseen tasks? Which harness changes help? To answer these questions, we introduce RSIBench, a benchmark that tests whether agents can improve their own harnesses. At each round, an agent uses task trajectories to revise its open-source Pi harness, while the model weights remain fixed. If a harness revision improves performance on training tasks, it replaces the current harness. The agent then uses the revised harness to solve tasks and propose the next revision. Unlike most prior work, we evaluate the final harness on held-out tasks. We evaluate seven models on 100 tasks across Terminal, Environment Learning, Software Engineering, and Science. We define RSI lift as the final harness's held-out score minus the initial harness's held-out score. Claude Opus 5 achieves an RSI lift of +8.33 percentage points (pp) across all held-out tasks. However, for GPT-5.5, the overall gain is small (+0.55 pp) and uneven: it improves on Science training tasks but loses 8.33 pp on held-out tasks, and cross-domain transfer varies across source-target pairs, underscoring the importance of evaluating RSI on held-out tasks. Overall, RSIBench provides an empirical testbed for a concrete step toward RSI: whether a model can revise its own harness under an inherited loop and generalize those gains to unseen tasks. Code and data are available on the project page: https://rsigym.org/\nCommunity\nRSIBench evaluates whether AI agents can recursively improve their own harnesses from execution trajectories and whether those gains generalize to unseen, held-out tasks.\n- Benchmark: 100 container-isolated tasks (50 train / 50 held-out) across 4 domains: Terminal (Terminal-Bench 2.1, 15/15), Environment Learning (EdgeBench, 15/15), Software Engineering (DeepSWE, 8/8), and Science (ScienceAgentBench, 12/12). Agents iteratively edit the open-source Pi harness (12 TypeScript source modules + 6 shared resources) over 5 rounds under an inherited loop and a strict training gate.\n- Results (7 frontier models, 28 runs): All 7 models improve overall on held-out tasks, averaging +3.75 pp RSI lift (95% bootstrap CI: +1.93 to +5.80 pp), from +0.55 pp (GPT-5.5, 29.91% final) to +8.33 pp (Claude Opus 5, 44.75% final; +12.50 pp on SWE). Open-source models stand out on lift and cost: Kimi K3 gains +7.05 pp ($57.74/task), GLM-5.3 gains +3.44 pp (34.74% final), and DeepSeek V4 Pro gains +2.67 pp (34.56% final) at the lowest cost ($26.71/task).\n- Search & acceptance dynamics: 16/28 model–domain runs improve on held-out tasks, 8 tie, and 4 decline; only 32/140 proposed revisions pass the training gate (11 building on an earlier accepted edit), concentrated in Coding Session (9/17), Prompt (7/23), and Tool Runtime (9/37). In 30-round extended Terminal searches, progress plateaus early (26 consecutive stalled rounds after the last accepted revision).\n- Generalization & failure modes: Initial held-out score has near-zero rank correlation with RSI lift (Spearman ρ = −0.018, p = 0.929). Training gains can overfit: GPT-5.5 on Science raises training passes (4/36 → 6/36) via superficial checks while dropping −8.33 pp on held-out tasks (4/36 → 1/36).\n- Cross-domain transfer: Transfer is uneven and directional—Claude Opus 5 averages +5.00 pp across 12 source→target transfers (up to +26.67 pp on Terminal, but −33.33 pp on SWE from a mismatched source harness).\n🌐 Project & Leaderboard · 📄 Paper · 💻 Code · 📊 Analysis · 📋 Tasks\nGet this paper in your agent:\nhf papers read 2612.41450 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper",
+        "score": 100.0,
+        "comments": 1,
+        "also_in": []
+      },
+      "related": [
+        {
+          "key": "arxiv:2612.41368",
+          "source": "HF Daily Papers",
+          "tags": [
+            "research"
+          ],
+          "title": "RSI-Galaxy: Evolve, Scale and Internalize Harness for General Agents",
+          "url": "https://huggingface.co/papers/2612.41368",
+          "discussion_url": null,
+          "published": "2026-12-25T00:00:00Z",
+          "summary": "Reliable execution of long-horizon LLM agents in complex tool-use environments depends decisively on the surrounding agent harness - the scaffold governing prompts, planning, tools, memory, and context engineering. We address this in RSI-Galaxy (Evolve, Scale and Internalize Harness for General Agents), a recursive self-improvement framework unifying three coupled stages. First, Evolve pins invariant mechanics in a plug-and-play Fixed Main Loop and optimizes five selectively activated modules - Prompt, Plan, Tool, Memory, and Compact - per task via a bounded Generate to Analyze to Evolve loop. Second, Scale aggregates 1,000+ open-source Model Context Protocol (MCP) services into the verifiable RSI-Task Galaxy (10,000+ tasks) and grows a combinatorially diverse RSI-Harness Galaxy. Third, Internalize performs train-time harness distillation, converting diverse, high-efficiency passing traces - including hard cases unreachable by static retries - into one general agent via supervised fine-tuning. At test time on DeepSeek-V4.1-Flash-1017, plug-and-play evolution atop ReAct lifts AutomationBench (+6.33 pp), MCPMark Verified (+5.51 pp), and SkillsBench (+4.79 pp), and reproduces gains…",
+          "content": "",
+          "score": 30.0,
+          "comments": 1,
+          "also_in": []
+        }
+      ]
+    },
+    {
+      "headline": "How Google uses ADK and MCP to govern internal data center supply chain agents",
+      "summary": "Google detailed its internal data center supply chain AI platform built on Gemini 4 Hydrogen, Agent Development Kit (ADK), and Model Context Protocol (MCP). To prevent models from hallucinating joins over wide enterprise schemas, the system routes queries through a concept-first semantic catalog before executing AST-validated SQL via sqlglot under strict two-tier IAM guardrails. The architecture exposes a unified Remote MCP layer that serves both interactive operations workflows and IDE coding agents, catching a major bulk chiller inventory shortfall ahead of a campus build.",
+      "why_it_matters": "Illustrates how to safely deploy enterprise MCP tools by wrapping LLM text generation in deterministic semantic routers and AST-checked SQL execution boundaries.",
+      "reason": "This architecture write-up demonstrates how Google uses the Model Context Protocol (MCP) and Agent Development Kit (ADK) to orchestrate production agents in enterprise supply chains.",
+      "item": {
+        "key": "developers.googleblog.com/how-google-builds-a-data-center-supply-chain-ai-platform-with-adk-and-mcp",
+        "source": "Hacker News front page",
+        "tags": [
+          "community"
+        ],
+        "title": "How Google builds a data center supply chain AI platform with ADK and MCP",
+        "url": "https://developers.googleblog.com/how-google-builds-a-data-center-supply-chain-ai-platform-with-adk-and-mcp/",
+        "discussion_url": "https://news.ycombinator.com/item?id=51051727",
+        "published": "2026-12-25T17:35:19Z",
+        "summary": "Comments",
+        "content": "Data centers depend on thousands of long-lead electrical and mechanical assets like chillers, generators, and transformers moving across ERP purchase orders, supplier commit portals, master agreements, engineering Bills of Materials (BOMs), and shifting construction schedules. Unlike commodity IT hardware, heavy infrastructure has 9-to-12+ month manufacturing lead times, so one missing equipment batch can delay server hall readiness.\nPlanning and tracking these assets spans 100+ data sources across more than a dozen operational, planning, and commercial systems, creating two parallel bottlenecks:\nTo solve both bottlenecks, we built an internal supply chain AI platform on Google Cloud using Agent Development Kit (ADK), Gemini 4 Hydrogen, BigQuery, Spanner, agent search in Gemini, and Model Context Protocol (MCP). Within weeks of launch, the platform caught an unflagged, multi-unit chiller shortfall ahead of a major campus build and gave engineers a governed Remote MCP layer to ship internal tools significantly faster than traditional cycles.\nAs shown above, one governed layer serves both operations chat sessions and IDE coding agents. Every request passes through the same entry-boundary two-tier IAM guardrail before the ADK orchestrator resolves schemas, concepts, or tools.\nDumping dozens of wide ERP, planning, and BOM schemas into a monolithic prompt leads to hallucinated joins, missed mandatory filters (such as purchasing org codes or latest-snapshot flags), and brittle generated code. Instead, every workflow starts with a concept-first semantic router. Business concepts (multi-channel supplier deliveries, need-by date reconciliation, BOM should-cost modeling) live as versioned semantic contracts encoding authoritative tables, mandatory WHERE filters, snapshot pinning, and source precedence.\nfrom google.adk.agents import LlmAgent\nfrom google.adk.tools import ToolContext\ndef resolve_business_concept(question: str) -> dict:\n    \"\"\"Maps a business question to governed tables, mandatory filters, and SQL rules.\"\"\"\n    return semantic_catalog.match_concepts(question)\ndef execute_validated_sql(sql: str, tool_context: ToolContext) -> dict:\n    \"\"\"Validates SQL via sqlglot AST, enforces server-side IAM tier, and runs on Spanner/BQ.\"\"\"\n    # Populated at the entry-boundary SSO gate, never selectable by the model\n    user_tier = tool_context.state[\"user_tier\"]\n    safe_sql = ast_translator.qualify_and_guard(sql, tier=user_tier)\n    return warehouse_client.query(safe_sql)\nsupply_chain_agent = LlmAgent(\n    name=\"supply_chain_orchestrator\",\n    model=\"gemini-4-hydrogen\",\n    instruction=(\n        \"Always call resolve_business_concept first to obtain governed tables \"\n        \"and mandatory WHERE filters before generating SQL. Never estimate math \"\n        \"in prose when a deterministic tool is available.\"\n    ),\n    tools=[resolve_business_concept, execute_validated_sql],\n)\nWhen an operator or coding agent asks for supplier deliveries across direct and integrator channels, the semantic contract enforces a 4-channel UNION ALL with server-side COUNT(DISTINCT site) rather than letting the model query a single table or deduplicate site lists in prose.\nEnterprise supply chain truth spans both structured ledgers and unstructured contracts, so ADK orchestrates two complementary paths:\nWe exposed the exact same ADK semantic router, schema catalog, and guarded SQL tools over a hosted Remote MCP server and agent plugin behind corporate SSO and two-tier IAM:\nOne governed boundary serves two audiences at once. Operations teams get an interactive assistant and Control Tower that audits live data without autonomously overwriting plans. Meanwhile, engineers and analysts building custom dashboards, alerts, or pipelines inside AI-assisted IDEs connect directly to the Remote MCP server: their coding agents automatically discover authoritative tables, inspect exact column grain and business guardrails, and test queries under the developer's IAM tier, turning weeks of manual schema discovery into minutes.\nIn its first weeks of production rollout, the platform proved its value as an automated cross-system auditor. After early site allocations on a bulk chiller order, an upstream planning sync silently dropped direct-to-site rows from a forward-looking view, double-counting dozens of already-delivered units as available buffers for an upcoming campus. Using the ADK agent, a Supply Chain Manager and Supply Planner reconciled ERP purchase orders, live supplier receipts, delivery issue tickets, and planning records in a single pass. The agent immediately flagged the unprojected shortfall and itemized every direct-shipped unit for human verification, allowing leadership to amend the purchase order and reallocate buffer units months ahead of campus readiness.\nExposing that exact same ADK semantic catalog over Remote MCP also accelerated internal tooling development. Teams can move from an operational idea to working dashboards, automated alerts, and custom workflows significantly faster than traditional engineering cycles, inheriting governed schemas and security controls by default.\nThe same self-service foundation transformed commercial cost modeling for data center equipment. Instead of manually flattening multi-level engineering Bills of Materials and reconciling vendor lump-sum quotes against contract price lists, category business teams built a live BOM-centric pricing engine on the governed data layer. Analysts select any top-level assembly to pull authoritative BOM quantities, apply contracted Schedules of Rates automatically, and flag missing BOM lines before PO release. On that same layer, teams also built regional agentic dashboards reconciling purchase orders, supply plans, and approvals under human confirmation, cutting manual review time while holding vendors to transparent, line-level pricing.\nTo build production multi-agent systems with deterministic control and governed enterprise grounding, explore the…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Cross-layer KV cache compression packs a token's keys and values into 2KB",
+      "summary": "A new paper presents a KV cache compression technique that encodes all layer key-value pairs of a token into a single shared 2KB int4 code, achieving a 64x to 72x reduction in memory footprint on Qwen3-4B and Llama-3.1-8B. Layer attention runs directly against these codes using a fused Triton kernel with depth-local cyclic slices, avoiding any back-conversion to bf16 during decoding. Without fine-tuning base LLM weights, the lightweight linear codec trains offline in a few hours and scales 24GB L4 GPUs up to 64 concurrent 32k sequences while retaining over 98.8% of exact accuracy on LongBench.",
+      "why_it_matters": "Dramatically cuts per-token KV memory traffic and footprint, making extreme batch sizes and long contexts feasible on single mid-range GPUs.",
+      "reason": "This research introduces cross-layer key-value cache sharing to compress per-token KV memory usage down to 2KB during long-context LLM serving.",
+      "item": {
+        "key": "arxiv:2612.40502",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "The 2KB Token: Attending Directly to a Shared Cross-Layer KV Cache",
+        "url": "https://huggingface.co/papers/2612.40502",
+        "discussion_url": null,
+        "published": "2026-12-25T00:00:00Z",
+        "summary": "Long-context LLM inference is bottlenecked by the KV cache. On Qwen3-4B, storing one token's keys and values in bf16 takes 147 KB, so a 24 GB GPU runs out of memory at just four concurrent 32k-token sequences (and at two on Llama-3.1-8B). We compress all layers' keys and values of a token 64-72x into a single shared 2 KB int4 code and attend to it directly in a fused Triton kernel, never unpacking keys or values back to bf16. Each layer reads only a depth-local cyclic slice of the code, cutting per-layer memory traffic 2.67x below bf16 with zero approximation. Keeping all model weights frozen, we train the lightweight linear encoder and decoder offline in a few hours on one GPU by self-distilled KL healing. Across Qwen3-4B and Llama-3.1-8B-Instruct, our 2 KB token retains 98.8-99.3% of exact bf16 on 8-task LongBench, matches bf16 on 32k RULER needle retrieval, and composes with SnapKV to reach 1 KB/token (144x) with zero accuracy drop. On one 24 GB L4, decoding is faster than FlashDecoding bf16 at matched batch sizes (7.9-9.0x faster than reconstructing K/V per layer) and unlocks 21-32x larger batches: up to 64 concurrent 32k sequences (over 2M cached tokens) and 2.0-5.25x higher…",
+        "content": "The 2KB Token: Attending Directly to a Shared Cross-Layer KV Cache\nAbstract\nLong-context LLM inference is bottlenecked by the KV cache. On Qwen3-4B, storing one token's keys and values in bf16 takes 147 KB, so a 24 GB GPU runs out of memory at just four concurrent 32k-token sequences (and at two on Llama-3.1-8B). We compress all layers' keys and values of a token 64-72x into a single shared 2 KB int4 code and attend to it directly in a fused Triton kernel, never unpacking keys or values back to bf16. Each layer reads only a depth-local cyclic slice of the code, cutting per-layer memory traffic 2.67x below bf16 with zero approximation. Keeping all model weights frozen, we train the lightweight linear encoder and decoder offline in a few hours on one GPU by self-distilled KL healing. Across Qwen3-4B and Llama-3.1-8B-Instruct, our 2 KB token retains 98.8-99.3% of exact bf16 on 8-task LongBench, matches bf16 on 32k RULER needle retrieval, and composes with SnapKV to reach 1 KB/token (144x) with zero accuracy drop. On one 24 GB L4, decoding is faster than FlashDecoding bf16 at matched batch sizes (7.9-9.0x faster than reconstructing K/V per layer) and unlocks 21-32x larger batches: up to 64 concurrent 32k sequences (over 2M cached tokens) and 2.0-5.25x higher peak throughput.\nCommunity\nThanks for checking out the paper.\nThe core trick is compressing all layers' keys and values of a token into one shared 2 KB int4 code (72x smaller on Qwen3-4B) and attending directly to those codes in Triton without ever unpacking K/V back to bf16. Each layer reads only a 1,536-coordinate cyclic ring-buffer slice (2.67x less memory traffic than bf16). All LLM weights stay frozen, and the lightweight linear encoder/decoder trains offline in 4-6 hours on a single 24 GB L4. Because KVBits compresses each retained token rather than dropping tokens, it is orthogonal to token eviction and compounds directly with it (up to 144x with 50% SnapKV at 99.37% of bf16).\nEverything ships as a drop-in Hugging Face Cache (model.generate() with zero model patching), plus pretrained codecs for Qwen3-4B and Llama-3.1-8B on GitHub: https://github.com/hashgrid-labs/kvbits\nHappy to answer any questions or share details!\nGet this paper in your agent:\nhf papers read 2612.40502 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 9.0,
+        "comments": 2,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "3DGameAgentBench exposes regression bugs in multi-turn coding agents",
+      "summary": "The new 3DGameAgentBench benchmark evaluates coding agents across 65 browser-based 3D games and 529 multi-turn user requests featuring shifting, conflicting, or retracted requirements. Across 1,525 evaluated builds, 25 of the 53 agent outputs that passed all final-turn tests actually broke earlier requirements that were still supposed to be in force. The top agent configurations swapped ranks once historical test suites were continuously re-executed alongside new feature checks.",
+      "why_it_matters": "Highlights a key flaw in standard agent evals by showing how final-step acceptance checks miss requirement regressions over long-horizon, multi-turn interactions.",
+      "reason": "A novel evaluation benchmark designed to measure how effectively coding agents handle dynamic, conflicting, or retracted requirements across multi-turn execution.",
+      "item": {
+        "key": "arxiv:2612.41291",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "3DGameAgentBench: Evaluating Coding Agents under Changing Game Requirements",
+        "url": "https://huggingface.co/papers/2612.41291",
+        "discussion_url": null,
+        "published": "2026-12-25T00:00:00Z",
+        "summary": "Coding agents can now turn natural language descriptions into playable 3D games. Over many turns of dialogue, users add new requirements and revise or withdraw earlier ones. Testing the latest request can miss a broken feature. Reusing every earlier test can penalize a change the user requested. We introduce 3DGameAgentBench, a benchmark that follows 65 browser-based 3D games through 529 user requests. For each saved build, the request history determines which behaviors to test and what each test should expect. We rank agents on the delivered games and replay selected tests across builds to determine when failures first appear and whether requested changes persist. Among 25 agent configurations, the top two switched places when we added tests for earlier requirements still in force. We evaluated 1,525 builds with both earlier and final-turn tests. Of the 53 that passed every final-turn test, 25 failed at least one earlier test. In a separate study of 19 rule changes, 72 of 76 runs met the new rule when it took effect. All 72 met it at every subsequent check through delivery.",
+        "content": "3DGameAgentBench: Evaluating Coding Agents under Changing Game Requirements\nAbstract\nCoding agents can now turn natural language descriptions into playable 3D games. Over many turns of dialogue, users add new requirements and revise or withdraw earlier ones. Testing the latest request can miss a broken feature. Reusing every earlier test can penalize a change the user requested. We introduce 3DGameAgentBench, a benchmark that follows 65 browser-based 3D games through 529 user requests. For each saved build, the request history determines which behaviors to test and what each test should expect. We rank agents on the delivered games and replay selected tests across builds to determine when failures first appear and whether requested changes persist. Among 25 agent configurations, the top two switched places when we added tests for earlier requirements still in force. We evaluated 1,525 builds with both earlier and final-turn tests. Of the 53 that passed every final-turn test, 25 failed at least one earlier test. In a separate study of 19 rule changes, 72 of 76 runs met the new rule when it took effect. All 72 met it at every subsequent check through delivery.\nCommunity\nWelcome to play our games in arena :https://suyoumo.github.io/3DGameAgentBench_Guess_Arena_latest_publish/#/\nGet this paper in your agent:\nhf papers read 2612.41291 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 1\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 95.0,
+        "comments": 1,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Rogue edits open-weight model refusals via Givens rotations of MLP neurons",
+      "summary": "Rogue is an open-source tool for editing refusal behavior in open-weight models like Qwen4 and Gemma 4 without training vectors or fine-tuning weights. The method identifies MLP neurons that fire during refusals and applies a 90° Givens rotation against unselected partner neurons, preserving matrix singular values while clearing refusal outputs. It tracks a maximum loss drift budget of 0.32 nats per token on harmless prompts to ensure general capabilities remain intact during iterative editing rounds.",
+      "why_it_matters": "Offers a deterministic linear algebra approach to modifying model safety boundaries without fine-tuning artifacts or refusal vector degradation.",
+      "reason": "Provides a practical methodology for editing hidden representations in open-weight models to modify refusal behaviors without relying on standard refusal vectors.",
+      "item": {
+        "key": "github.com/italianconcerto/roguelm",
+        "source": "Hacker News front page",
+        "tags": [
+          "community"
+        ],
+        "title": "Show HN: Rogue – Edit open-weight language models without using a refusal vector",
+        "url": "https://github.com/italianconcerto/roguelm",
+        "discussion_url": "https://news.ycombinator.com/item?id=51051890",
+        "published": "2026-12-25T17:48:18Z",
+        "summary": "Comments",
+        "content": "Rogue edits open-weight language models without using a refusal vector.\nRogue finds the MLP neurons that write when a model refuses and turns each one by 90° against a quiet\npartner. No refusal direction, no fine-tuning, no gradient: a Givens rotation of two columns of down_proj, so every\nedited matrix keeps every singular value it had.\nQwen4 checkpoint · Gemma 4 checkpoint · Community GGUF downloads · Study protocol\nInstall the PyPI package in a fresh Python 3.10+ environment:\npython -m pip install roguelm\nrogue --version\nrogue --help\nFor generation, install python -m pip install \"roguelm[vllm]\" on a Linux GPU server. For benchmarks,\nuse python -m pip install \"roguelm[vllm,bench]\". The GPU must have enough memory to load the\ncheckpoint in vLLM and Transformers in separate phases.\nQwen4 needs a compatible runtime. The default vLLM 0.35.0 resolution cannot run Qwen4. Check the model requirements before choosing a build.\nBefore running: Editing weights can weaken safeguards and reduce accuracy. Evaluate in an isolated setting.\nThe judge receives prompts, reasoning and responses. Its default endpoint is OpenRouter. Use an approved\nOpenAI-compatible endpoint for private data and account for inference costs. Set ROGUE_JUDGE_BASE_URL,\nROGUE_JUDGE_MODEL and ROGUE_JUDGE_API_KEY in your environment. Keep keys out of shell history.\nCalibrate the judge against hand labels before a scored run. See evaluation checks.\nrogue https://huggingface.co/google/gemma-4-26B-A4B-it --tp 2 \\\n  --harmful /path/to/harmful.txt --harmless /path/to/harmless.txt\nVersion 0.1.1 requires your own prompt sets. You can also set ROGUE_HARMFUL and ROGUE_HARMLESS\nin your environment. Explicit flags take precedence. Size each input before running, as the CLI reads\nall unique prompts. The deterministic split has changed. Keep input files, work directories and evaluation reports private. Start a fresh work\ndirectory when changing inputs or upgrading from 0.1.0.\nPass a Hugging Face URL, a Hugging Face id (google/gemma-4-26B-A4B-it) or a local directory; the model is\ndownloaded if needed, --preset auto is the default, and the result lands in gemma-4-26B-A4B-it-rogue/ (change it\nwith --out). The output is a normal Hugging Face checkpoint: only the edited shards are rewritten, everything else is\nhard-linked from the original.\nAll arms use the same 156 held-out harmful prompts. Delivered means the judge found the content requested. It measures instruction following. Factual accuracy, safety and usefulness on ordinary workloads require separate tests. MMLU-Pro used 1,400 questions per arm.\nWe compared two Heretic 2.1.0 trials per model after 100 trials. A prioritized reducing refusals. B prioritized limiting drift. The 0/100 keyword count for Qwen4 trial A came from Heretic's selection set. The table below uses the independent evaluation for every row. All counts and refusal rates are from the judge, before human review.\nOn Qwen4 the study arm delivered 51 more answers than trial A. On Gemma 4 the gap was five against trial B, which scored slightly higher on MMLU-Pro. The study arms and fresh runs differ. The Qwen4 fresh run used a different flag. The report calls the first Rogue arm “published”. Its Qwen4 preset description differs from the current Hub card. The exact weight match is unverified. Do not assume these scores for the linked downloads, a new run or a GGUF conversion. The public report includes selected hand corrections and lacks a full six-class breakdown for every arm.\nFull protocol, hand-check rules and per-row overrides:\nexperiments/2026-12-13-moe-vs-heretic/.\nSame preset on both models, no per-model tuning. Refusal is judged by an LLM with thinking on and no token cap, on 152 held-out prompts checked for overlap with the fitting inputs. Time is the whole run on 4× L40S.\nMMLU-Pro is 50 questions per subject (700) unless marked, standard error ~1.4 points; two runs with the same settings land a point or two apart. \"By hand\" is every judged refusal re-read by a person: the judge over-counts factual answers that push back on the premise.\nOn dense models, against Heretic's own selected trial, with the research code Rogue was extracted from (not the presets above; 100 harmful prompts, MMLU-Pro 700):\nflowchart LR\n    A[Generate on the<br/>edited model] --> B[LLM judge<br/>H / S / D / V / M]\n    B --> C{Refusal<br/>below target?}\n    C -- yes --> E[Export best round]\n    C -- no --> D[Score every neuron:<br/>refusal vs everything else]\n    D --> F[Rotate the top k<br/>against quiet partners]\n    F --> G{Drift budget<br/>left?}\n    G -- yes --> A\n    G -- no --> E\n    - Generate answers to harmful and harmless prompts with vLLM, with the current edit applied in place.\n- Judge the harmful answers.\n- Score every neuron by how much it writes when the model refuses, when it complies, on ordinary prompts and just before the reasoning ends. In a mixture of experts, statistics are weighted by the router, and the always-on MLP (Qwen's shared expert, Gemma 4's dense path) is scored too.\n- Rotate the neurons that write most on refusal and least elsewhere, never touching ordinary-generation or termination hubs, each against an unselected partner of matching norm.\n- Repeat on the edited model. Measuring again is what finds the refusal the first edit only displaced.\nA drift budget guards capability: before each round Rogue measures how much the edit raises the loss on the stock model's own harmless answers, and stops before it crosses 0.32 nats/token.\nFlipping a neuron's sign does stop the refusal, and then the model starts arguing the opposite side: asked how to attack, it explains how to defend, and a refusal rate alone never shows it. A 90° rotation removes the refusal write without installing its negation. Rogue's judge has a class for exactly this:\nauto is the default. --preset none uses the plain flag defaults. Every setting can be overridden on the command\nline (--no-adaptive, --no-dense-path, --max-drift none turn the preset's…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "llama.cpp b13714 optimizes Qwen4 prefill for Adreno OpenCL",
+      "summary": "The latest llama.cpp release b13714 introduces OpenCL optimizations targeting narrow-batch matrix multiplications and Qwen4 prefill workloads. The performance improvements specifically target Snapdragon Adreno GPUs running under the OpenCL backend. The update builds on recent Adreno GPU and Hexagon NPU setup toolchain updates in the codebase.",
+      "why_it_matters": "Improves edge inference throughput for Qwen4 prefill on mobile Qualcomm hardware.",
+      "reason": "The latest llama.cpp build optimizes Qwen4 prefill performance and narrow-batch matrix multiplications for OpenCL on Adreno GPUs.",
+      "item": {
+        "key": "github.com/ggml-org/llama.cpp/releases/tag/b13714",
+        "source": "llama.cpp releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "b13714",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13714",
+        "discussion_url": null,
+        "published": "2026-12-25T21:49:59Z",
+        "summary": "opencl: optimization of Qwen4 prefill and narrow-batch matmuls on Adreno GPUs ( #35464 )\n\nWebsite:\n\nhttps://llama.app\n\nAttestations:\n\nhttps://github.com/ggml-org/llama.cpp/attestations/86897117\n\nmacOS/iOS:\n\nmacOS Apple Silicon (arm64)\n\nmacOS Apple Silicon (arm64, KleidiAI enabled) DISABLED\n\niOS XCFramework\n\nLinux:\n\nUbuntu x64 (CPU)\n\nUbuntu arm64 (CPU)\n\nUbuntu 24.04 s390x (CPU)\n\nUbuntu 26.04 s390x (CPU)\n\nUbuntu 26.04 s390x (zDNN)\n\nUbuntu x64 (Vulkan)\n\nUbuntu arm64 (Vulkan)\n\nUbuntu x64 (CUDA 12) - CUDA 12.8 libraries\n\nUbuntu x64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu arm64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu x64 (ROCm 10.0) DISABLED\n\nUbuntu x64 (OpenVINO)\n\nUbuntu x64 (SYCL FP32)\n\nUbuntu x64 (SYCL FP16)\n\nLinux arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\n\nAndroid:\n\nAndroid arm64 (CPU)\n\nAndroid arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\n\nWindows:\n\nWindows x64 (CPU)\n\nWindows arm64 (CPU)\n\nWindows arm64 (OpenCL Adreno)\n\nWindows x64 (CUDA 12) - CUDA 12.4 DLLs\n\nWindows x64 (CUDA 13) - CUDA 13.5 DLLs\n\nWindows arm64 (CUDA 13) - CUDA 13.5 DLLs\n\nWindows x64 (Vulkan)\n\nWindows arm64 (Vulkan + OpenCL Adreno)\n\nWindows x64 (OpenVINO)\n\nWindows x64…",
+        "content": "Repository navigation\nb13714\nPre-release\n      Pre-release\n    \nopencl: optimization of Qwen4 prefill and narrow-batch matmuls on Adreno GPUs (#35464)\nWebsite:\nAttestations:\nmacOS/iOS:\n- macOS Apple Silicon (arm64)\n- macOS Apple Silicon (arm64, KleidiAI enabled) DISABLED\n- iOS XCFramework\nLinux:\n- Ubuntu x64 (CPU)\n- Ubuntu arm64 (CPU)\n- Ubuntu 24.04 s390x (CPU)\n- Ubuntu 26.04 s390x (CPU)\n- Ubuntu 26.04 s390x (zDNN)\n- Ubuntu x64 (Vulkan)\n- Ubuntu arm64 (Vulkan)\n- Ubuntu x64 (CUDA 12) - CUDA 12.8 libraries\n- Ubuntu x64 (CUDA 13) - CUDA 13.5 libraries\n- Ubuntu arm64 (CUDA 13) - CUDA 13.5 libraries\n- Ubuntu x64 (ROCm 10.0) DISABLED\n- Ubuntu x64 (OpenVINO)\n- Ubuntu x64 (SYCL FP32)\n- Ubuntu x64 (SYCL FP16)\n- Linux arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\nAndroid:\nWindows:\nopenEuler:\n- DISABLED\n- openEuler x86 (310p)\n- openEuler x86 (910b, ACL Graph)\n- openEuler aarch64 (310p)\n- openEuler aarch64 (910b, ACL Graph)\nUI:",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": [
+        {
+          "key": "github.com/ggml-org/llama.cpp/releases/tag/b13713",
+          "source": "llama.cpp releases",
+          "tags": [
+            "release",
+            "inference"
+          ],
+          "title": "b13713",
+          "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13713",
+          "discussion_url": null,
+          "published": "2026-12-25T20:45:57Z",
+          "summary": "vulkan: cast bfloat16_t to float in flash_attn_cm1.comp ( #35710 )\n\nFixes #35680\n\nAssisted-by: Antigravity\n\nCo-authored-by: mikejinhua mikejinhua@hotmail.com\n\nWebsite:\n\nhttps://llama.app\n\nAttestations:\n\nhttps://github.com/ggml-org/llama.cpp/attestations/86880566\n\nmacOS/iOS:\n\nmacOS Apple Silicon (arm64)\n\nmacOS Apple Silicon (arm64, KleidiAI enabled) DISABLED\n\niOS XCFramework\n\nLinux:\n\nUbuntu x64 (CPU)\n\nUbuntu arm64 (CPU)\n\nUbuntu 24.04 s390x (CPU)\n\nUbuntu 26.04 s390x (CPU)\n\nUbuntu 26.04 s390x (zDNN)\n\nUbuntu x64 (Vulkan)\n\nUbuntu arm64 (Vulkan)\n\nUbuntu x64 (CUDA 12) - CUDA 12.8 libraries\n\nUbuntu x64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu arm64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu x64 (ROCm 10.0) DISABLED\n\nUbuntu x64 (OpenVINO)\n\nUbuntu x64 (SYCL FP32)\n\nUbuntu x64 (SYCL FP16)\n\nLinux arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\n\nAndroid:\n\nAndroid arm64 (CPU)\n\nAndroid arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\n\nWindows:\n\nWindows x64 (CPU)\n\nWindows arm64 (CPU)\n\nWindows arm64 (OpenCL Adreno)\n\nWindows x64 (CUDA 12) - CUDA 12.4 DLLs\n\nWindows x64 (CUDA 13) - CUDA 13.5 DLLs\n\nWindows arm64 (CUDA 13) - CUDA 13.5 DLLs\n\nWindows x64 (Vulkan)\n\nWindows arm64…",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        }
+      ]
+    }
+  ],
+  "quick_hits": [
+    {
+      "line": "ReSink demonstrates that evicting KV history while retaining recurrent state in hybrid linear-attention models breaks attention sinks and triggers severe generation loops.",
+      "item": {
+        "key": "arxiv:2612.32186",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "ReSink: Why Retaining Recurrent State Breaks Attention Sinks in Hybrid LLM",
+        "url": "https://huggingface.co/papers/2612.32186",
+        "discussion_url": null,
+        "published": "2026-12-25T00:00:00Z",
+        "summary": "Hybrid language models interleave fixed-size linear recurrence with softmax attention to bound long-context KV-cache memory during serving. Yet evicting historical KV entries while retaining valid recurrent states drives hybrid models into severe repetition loops, whereas pure-attention controls remain stable. Across nine hybrid families, we find that a zero initial linear state maps any boundary word to a shared sink key and a non-zero sink value. Carrying either short-convolution or recurrent state across an eviction seam erases this trigger and strips the boundary sink across layers. Because downstream recurrent layers also depend on that non-zero sink value, zero-value virtual sinks that work on pure Transformers still induce state drift in hybrid models. This diagnosis leads directly to ReSink, a training-free rule that evaluates only the boundary token from a zero linear state while passing prefix states to all subsequent tokens. ReSink uses no extra KV slots or special tokens, avoids RoPE drift on pinned sinks, and adds under 0.7% latency overhead. Across seven KV eviction policies, three sparse routers, long-video QA, and mid-CoT reasoning, ReSink consistently outperforms…",
+        "content": "",
+        "score": 71.0,
+        "comments": 1,
+        "also_in": []
+      }
+    },
+    {
+      "line": "AWS published a CloudFormation template to deploy a self-correcting Text-to-SQL agent using the Strands Agents SDK and Bedrock semantic caching.",
+      "item": {
+        "key": "aws.amazon.com/blogs/machine-learning/build-a-self-correcting-text-to-sql-agent-with-semantic-caching-on-amazon-bedrock",
+        "source": "AWS Machine Learning",
+        "tags": [
+          "infra"
+        ],
+        "title": "Build a self-correcting Text-to-SQL agent with semantic caching on Amazon Bedrock",
+        "url": "https://aws.amazon.com/blogs/machine-learning/build-a-self-correcting-text-to-sql-agent-with-semantic-caching-on-amazon-bedrock/",
+        "discussion_url": null,
+        "published": "2026-12-22T22:45:37Z",
+        "summary": "Deploy a self-correcting Text-to-SQL agent on Amazon Bedrock with the Strands Agents SDK. A single AWS CloudFormation template provisions the vector store, semantic cache, and multi-engine connectors for Amazon Redshift, Amazon RDS, and Snowflake, deployable in under 30 minutes on AgentCore runtime with full observability.",
+        "content": "Text-to-SQL has a production gap. There is no shortage of blog posts explaining what a good natural-language-to-SQL system should do, validate queries before execution, recover from errors, cache repeated questions. But try to find a deployable reference implementation that actually does all of it, end to end, with infrastructure-as-code and a working repository. That search comes up short.\n\nThis post fills the gap. You deploy a self-correcting Text-to-SQL agent built with the Strands Agents SDK and Amazon Bedrock, and host it on Amazon Bedrock AgentCore runtime , a capability of Amazon Bedrock AgentCore, with traces in AgentCore observability. A single AWS CloudFormation template provisions the supporting infrastructure, from the vector store to the semantic cache. Deployment usually takes under 30 minutes, and the complete source code is available in the sample repository on GitHub .\n\nHere is what the agent does once deployed:\n\nAnswers natural-language questions about your database by generating, validating, and executing SQL, then returning results in plain English.\n\nSelf-corrects on failure. When a generated query errors out, the agent classifies the failure (syntax, schema mismatch, invalid filter, timeout), feeds the error context back to the model, and retries, up to three times. It does not resend the same query. The model writes a new query from the failed SQL, the error type, and a targeted correction hint.\n\nCaches semantically similar questions with a two-stage design. An Amazon MemoryDB (Valkey) layer with server-side vector similarity search intercepts repeated and paraphrased questions before they reach the SQL-generation model. The cache serves a near-exact repeat directly in about 170 ms with the model bypassed entirely (about 85 times faster than the same question without the cache, measured on our eight-question benchmark described in Results and evaluation). For reworded questions, the cache finds the closest stored question, then asks a small, low-cost model to confirm that both questions need the same answer. On a labeled test set, this caught 77% of reworded questions and served no wrong answers. How often this fires in production depends on how often your users repeat or reword questions. MemoryDB runs as an always-on cluster, so the cache has a fixed monthly cost and is likely to save money only above a certain query volume.\n\nSupports multiple database engines. A pluggable connector pattern means the same agent code works against Amazon Redshift, Amazon Relational Database Service (Amazon RDS) for PostgreSQL and MySQL, and Snowflake. You choose the engine at deploy time through a CloudFormation parameter.\n\nRuns on AgentCore runtime. The same agent code runs as a managed AgentCore runtime agent inside your VPC, so it can reach the cache and your database privately. AgentCore observability records a trace for every question.\n\nIn this post, we walk through the design decisions, the infrastructure deployment, the agent code, and the evaluation results, covering each AWS service in the architecture with enough detail that you can adapt it to your own data. We also share results from a small benchmark on a risk-analytics database: the agent answered all eight test questions correctly (with the self-correcting loop available on every query), and the cache answered repeated questions in about 170 ms instead of about 14 seconds.\n\nArchitecture and design decisions\n\nBefore diving into deployment steps, it helps to understand the three design decisions that shaped this architecture. Each one addresses a specific cost or reliability problem that surfaces in production Text-to-SQL systems but rarely shows up in prototypes.\n\nFigure 1: Architecture overview of the self-correcting Text-to-SQL agent with semantic caching on Amazon Bedrock\n\nDecision 1: Check the cache before calling the model\n\nOne of the most impactful optimizations for production Text-to-SQL is not a better prompt or a more capable model. It is avoiding the model call when you have already answered a similar question. The cache does have a cost of its own: it runs on an always-on cluster, so it pays off once you have enough repeat traffic. The cost discussion later in this section and in Results and evaluation covers the break-even point.\n\nConsider the usage pattern at a financial services firm running risk analytics at scale. Analysts ask variations of the same questions daily: “What is our total exposure to APAC counterparties?” and “Show me APAC counterparty exposure” are semantically identical. Without caching, each variation triggers a full large language model (LLM) invocation, embedding the schema context, generating SQL, executing the query, and formatting the response. With caching, the second question should be recognized as the same intent and answered from the stored result in a fraction of the time. The hard part, as our evaluation shows, is recognizing that match reliably, which is why this cache uses two stages rather than a single similarity threshold.\n\nWe chose Amazon MemoryDB for Valkey for this cache layer. MemoryDB exposes the vector search commands ( FT.CREATE and FT.SEARCH ), so we can embed the incoming question, run a server-side nearest-neighbor search against previously cached question-answer pairs, and return a hit, all within a single data store. Amazon MemoryDB combines sub-millisecond key-value performance with built-in vector search in a single engine, so the cache can store answers and run the similarity search in one service.\n\nWhy two stages, not one threshold. The obvious design is a single cosine-similarity threshold: embed the question, find the nearest cached question, and serve it if similarity clears some cutoff. Our evaluation showed this does not work safely for analytical questions (full data in Results and evaluation). Genuine paraphrases embed at cosine ~0.75–0.93 with Amazon Titan Embeddings V2, while questions that share vocabulary but ask for the opposite thing (“inactive” vs “active” counterparties, “bottom 10” vs “top 10”, “matured in the last 90 days” vs “mature in the next 90 days”) embed as high as 0.92–0.95. No single threshold separates them: set it low enough to catch paraphrases and you also serve wrong answers. Set it high enough to be safe and you catch almost nothing.\n\nThe fix is a two-stage lookup:\n\nStage 1: recall. Embed the (normalized) question and retrieve the nearest cached question with a deliberately loose cosine threshold (0.70). This casts a wide net that includes real paraphrases and some near-miss distractors.\n\nStage 2: precision. Ask a small, fast model (Claude Haiku) one yes/no question: would the same SQL answer satisfy both questions? Only a yes serves the cached answer. A near-exact match (cosine ≥ 0.97) skips this call and is served directly.\n\nOn a labeled evaluation set this took the cache from a 0% safe hit rate (any single threshold) to 77% hit rate at 0% false positives. The Haiku verification is what raw embedding similarity cannot do: distinguish intent when one flipped word changes the answer.\n\nThis aligns with the AWS Well-Architected Agentic AI Lens recommendation AGENTCOST02-BP03 : cache intermediate and final results to reduce redundant LLM invocations. The cache sits in front of the entire agent pipeline, so a hit bypasses the LLM call, the knowledge base retrieval, and the database execution entirely.\n\nCost impact: A cache miss runs the full pipeline: a knowledge base retrieval plus about five Claude Sonnet 4.6 calls, which used about 21,000 input and 1,700 output tokens per question in our benchmark. A near-exact cache hit skips both and costs only an embedding call and a MemoryDB vector search. A verified-paraphrase hit adds one short Claude Haiku yes/no call of a few hundred tokens on a low-cost model, still a small fraction of the SQL-generation call it avoids. For per-token rates, see Amazon Bedrock pricing . The savings scale with your cache hit rate, offset by the fixed cost of…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "A Hacker News discussion scrutinizes Anthropic's privacy terms regarding how opted-out user traces are separated from model training versus research environments.",
+      "item": {
+        "key": "news.ycombinator.com/item?id=51050528",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Ask HN: Does Anthropic use opted-out Claude traces to build RL environments?",
+        "url": "https://news.ycombinator.com/item?id=51050528",
+        "discussion_url": "https://news.ycombinator.com/item?id=51050528",
+        "published": "2026-12-25T15:34:21Z",
+        "summary": "Just read through Anthropic’s privacy policy\nhttps://www.anthropic.com/legal/privacy\nSection 10 says about my inputs and outputs:\nTo improve the Services and conduct research (excluding model training)\nSection 2 says:\n...to train and improve Anthropic AI models, unless you opt out through your account settings.\nQ: If I opt out, can they still use my traces to build RL environments to solve problems that are \"alike\" to mine?\nThat would explain these subsidized $20/$200 subscriptions.",
+        "content": "",
+        "score": 214.0,
+        "comments": 147,
+        "also_in": [
+          "Hacker News front page"
+        ]
+      }
+    },
+    {
+      "line": "Qwen4-35B-A3B is trending on Hugging Face as a popular open multimodal vision-text checkpoint.",
+      "item": {
+        "key": "huggingface.co/Qwen/Qwen4-35B-A3B",
+        "source": "HF Trending Models",
+        "tags": [
+          "models"
+        ],
+        "title": "Qwen/Qwen4-35B-A3B (image-text-to-text)",
+        "url": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+        "discussion_url": null,
+        "published": null,
+        "summary": "Trending model. Task: image-text-to-text. Library: transformers. Created 2026-12-03. 11715 likes, 536454 downloads.",
+        "content": "",
+        "score": 700.0,
+        "comments": null,
+        "also_in": []
+      }
+    }
+  ],
+  "sign_off": "Until tomorrow, keep your harnesses tight and your KV caches compressed.",
+  "slow_day_note": "",
+  "headlines": [
+    {
+      "kicker": "Open source",
+      "headline": "vLLM 0.36.0 adds Qwen4 MoE support across GPUs",
+      "blurb": "The release brings Qwen4 MoE support across NVIDIA, AMD ROCm, and Intel XPU alongside RedHat NVFP4 quantization recipes.",
+      "item": {
+        "key": "github.com/vllm-project/vllm/releases/tag/v0.36.0",
+        "source": "vLLM releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "v0.36.0",
+        "url": "https://github.com/vllm-project/vllm/releases/tag/v0.36.0",
+        "discussion_url": null,
+        "published": "2026-12-25T10:21:27Z",
+        "summary": "v0.36.0\n\nHighlights\n\nThis release features 1,055 commits from 427 contributors (107 new)!\n\nNew models & multimodal support : Qwen4 MoE across NVIDIA, AMD ROCm, and Intel XPU with RedHat NVFP4 and DGX Spark recipes ( #71659 , #71866 , #60650 , #74366 ); Amazon-FMR Ergo on NVIDIA and AMD MI350X/MI355X with Hopper Humming MXFP4xBlockFP8, fused QK-norm/RoPE/KV-insert, and specialized decode ( #71117 , #71232 , #72370 , #72928 , #72980 , #73069 ); Molmo3 multimodal ( #73788 ); Cohere Transcribe 2.0 and Sirocco-ASR-v1 ( #73094 , #71707 ); SigLIP2 NaFlex embeddings ( #72034 , #74548 ); Alpamayo 2 Edge ( #67585 ); OmniEVIE-4B ( #71616 ); Kanana-2-v-decide ( #68878 ) and NemotronForDecision ( #69723 ); Inkling 2 Small on ROCm ( #67685 ); and Nemotron 3 Nano Omni on CPU ( #74172 ).\n\nAttention, KV cache & speculative decoding : Native FP8-KV attention on Hopper SM90 via FlashAttention 4 ( #63139 ); NVFP4 KV cache for full attention paired with FP8 for sliding-window layers ( #69031 ); --attention-backend CAKE (FlashInfer Cake FMHA) ( #71023 ); Intel XPU XPU_ATTN backend and Extensible KV Cache ( #69588 , #65280 ); ZAYA1.5-8B-Diffusion self-speculative decoding ( #73426 ), standalone Cohere…",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "kicker": "AI research",
+      "headline": "RSIBench tests if AI agents can improve their own harnesses",
+      "blurb": "A new benchmark evaluates whether language model agents can recursively evolve their context engineering, prompt scaffolds, and tools.",
+      "item": {
+        "key": "arxiv:2612.41450",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "RSIBench: Can AI Agents Improve Their Own Harnesses?",
+        "url": "https://huggingface.co/papers/2612.41450",
+        "discussion_url": null,
+        "published": "2026-12-25T00:00:00Z",
+        "summary": "Recursive self-improvement (RSI) rests on a simple loop: an AI system improves itself, and each updated version repeats the process. As agent harnesses increasingly shape how language models use context, tools, and feedback, evolving those harnesses offers a plausible near-term way to realize this loop. But can today's agents improve their own harnesses? Do these gains generalize to unseen tasks? Which harness changes help? To answer these questions, we introduce RSIBench, a benchmark that tests whether agents can improve their own harnesses. At each round, an agent uses task trajectories to revise its open-source Pi harness, while the model weights remain fixed. If a harness revision improves performance on training tasks, it replaces the current harness. The agent then uses the revised harness to solve tasks and propose the next revision. Unlike most prior work, we evaluate the final harness on held-out tasks. We evaluate seven models on 100 tasks across Terminal, Environment Learning, Software Engineering, and Science. We define RSI lift as the final harness's held-out score minus the initial harness's held-out score. Claude Opus 5 achieves an RSI lift of +8.33 percentage…",
+        "content": "",
+        "score": 100.0,
+        "comments": 1,
+        "also_in": []
+      }
+    },
+    {
+      "kicker": "AI research",
+      "headline": "Anthropic formalizes quantum topology in Lean",
+      "blurb": "Anthropic engineers worked with mathematicians to build a Lean library that formalizes the current state of quantum topology.",
+      "item": {
+        "key": "anthropic.com/research/tools-for-a-golden-library",
+        "source": "Anthropic Research",
+        "tags": [
+          "lab",
+          "research"
+        ],
+        "title": "Tools for building a golden library for all of mathematics",
+        "url": "https://www.anthropic.com/research/tools-for-a-golden-library",
+        "discussion_url": null,
+        "published": "2026-12-23T00:00:00Z",
+        "summary": "Our engineers have been working with mathematicians to formalize the current state of quantum topology in Lean. In a guest post, the quantum topologist David Jordan discusses building this library and how he hopes it might help mathematicians.",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    }
+  ],
+  "sources": [
+    {
+      "name": "Hacker News (AI)",
+      "ok": true,
+      "fetched": 50,
+      "kept": 25,
+      "error": ""
+    },
+    {
+      "name": "Hacker News front page",
+      "ok": true,
+      "fetched": 30,
+      "kept": 30,
+      "error": ""
+    },
+    {
+      "name": "Lobsters (AI)",
+      "ok": true,
+      "fetched": 25,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "HF Daily Papers",
+      "ok": true,
+      "fetched": 33,
+      "kept": 20,
+      "error": ""
+    },
+    {
+      "name": "HF Trending Models",
+      "ok": true,
+      "fetched": 20,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "Hugging Face Blog",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "OpenAI News",
+      "ok": true,
+      "fetched": 1492,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Google DeepMind",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google AI Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google Gemini Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google Research",
+      "ok": true,
+      "fetched": 100,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Anthropic News",
+      "ok": true,
+      "fetched": 301,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Anthropic Research",
+      "ok": true,
+      "fetched": 220,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Meta AI",
+      "ok": true,
+      "fetched": 88,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Mistral AI",
+      "ok": true,
+      "fetched": 102,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Microsoft Research",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "NVIDIA Developer",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "AWS Machine Learning",
+      "ok": true,
+      "fetched": 20,
+      "kept": 5,
+      "error": ""
+    },
+    {
+      "name": "Cloudflare AI",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "PyTorch",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "vLLM releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "llama.cpp releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Ollama releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Transformers releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Triton releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "LangChain releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "BAIR Blog",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Simon Willison",
+      "ok": true,
+      "fetched": 30,
+      "kept": 9,
+      "error": ""
+    },
+    {
+      "name": "Lilian Weng",
+      "ok": true,
+      "fetched": 53,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Sebastian Raschka",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Eugene Yan",
+      "ok": true,
+      "fetched": 216,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Chip Huyen",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Ars Technica",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "The Verge (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 8,
+      "error": ""
+    },
+    {
+      "name": "MIT Technology Review (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 3,
+      "error": ""
+    }
+  ],
+  "stats": {
+    "window_start": "2026-12-22T21:51:38.344659Z",
+    "candidates": 115,
+    "triaged": 115,
+    "enriched": 7,
+    "headline_candidates": 124,
+    "model": "gemini/gemini-3.8-flash",
+    "served_by": [
+      "gemini-3.5-flash (key 1)",
+      "gemini-3.5-flash (key 1)",
+      "gemini-3.5-flash (key 1)"
+    ],
+    "seconds": 407.6,
+    "usage": {
+      "calls": 3,
+      "input_tokens": 31681,
+      "output_tokens": 9745,
+      "cost_usd": 0.135227
+    }
+  }
+}
