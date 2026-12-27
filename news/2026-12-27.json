@@ -1,0 +1,601 @@
+{
+  "date": "2026-12-27",
+  "generated_at": "2026-12-27T21:20:35.901092Z",
+  "title": "Tainted Agent Handoffs, Top-K Logits, and SIMT JSON",
+  "intro": "Today's selection focuses heavily on agent reliability and systems plumbing: hardening multi-agent boundaries against prompt infection, profiling memory-free top-k sampling in llama.cpp, and exploring GPU-native token parsing. We also look at the stark failure modes of long-horizon self-evolving agent architectures and activation-level safety monitors.",
+  "stories": [
+    {
+      "headline": "MASIF treats inter-agent payloads as opaque pointers to stop prompt infection",
+      "summary": "When agents pass context to one another, single-agent taint tracking tends to strip untrusted labels, letting indirect prompt injections cascade across entire workflows as routine collaboration. The authors propose MASIF, which addresses this by storing untrusted payloads in an external global variable store as opaque references, enforcing schema-based validation boundaries on untrusted agents, and tracking global data taints. Across the new multi-agent Massette benchmark based on AgentDojo, MASIF suppressed multi-hop prompt infections down to a 0.6% attack success rate, dropping to 0% when enforcing an additional per-tool argument rule. It turns out treating inter-agent messaging like an untrusted RPC layer with explicit handles works considerably better than passing raw strings between models.",
+      "why_it_matters": "If you build multi-agent architectures, passing free-form text between agents is a massive security liability; this work formalizes reference-passing and schema boundaries as structural mitigation.",
+      "reason": "Addresses how prompt injection exploits inter-agent trust to propagate through workflows and proposes information-flow controls for secure multi-agent systems.",
+      "item": {
+        "key": "arxiv:2612.37946",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Beyond a Single Agent: Information-Flow Control Against Prompt Infection in Multi-Agent LLM Systems",
+        "url": "https://huggingface.co/papers/2612.37946",
+        "discussion_url": null,
+        "published": "2026-12-25T00:00:00Z",
+        "summary": "In LLM-based multi-agent systems, the well-studied problem of prompt injection escalates since a single injected payload can propagate through routine inter-agent messages. This phenomenon is known as prompt infection. By exploiting inter-agent trust, prompt infection can lead to data exfiltration and unauthorized actions. So far, architecture-level defenses, such as FIDES and CaMeL, are limited to enforcing information-flow control (IFC) within one agent. We show that such single-agent IFC breaks down in multi-agent systems. FIDES blocks an attack within a single agent, but the same attack succeeds across two agents because the data loses its untrusted label as it passes between them. Treating all inter-agent messages as untrusted, in contrast, blocks the attack at the expense of severely limiting legitimate agent collaboration. We resolve this dilemma with MASIF, which extends IFC from single-agent to multi-agent settings through (i) a global variable store that lets agents exchange untrusted content as opaque references, (ii) global taint tracking with attribute-based access control, and (iii) trust-differentiated communication, where trusted agents forward references and…",
+        "content": "Beyond a Single Agent: Information-Flow Control Against Prompt Infection in Multi-Agent LLM Systems\nAbstract\nA multi-agent information-flow-control defense prevents prompt infection by keeping untrusted content as opaque references and restricting untrusted agents to schema-enforced communication, evaluated with a new multi-agent benchmark.\nIn LLM-based multi-agent systems, the well-studied problem of prompt injection escalates since a single injected payload can propagate through routine inter-agent messages. This phenomenon is known as prompt infection. By exploiting inter-agent trust, prompt infection can lead to data exfiltration and unauthorized actions. So far, architecture-level defenses, such as FIDES and CaMeL, are limited to enforcing information-flow control (IFC) within one agent. We show that such single-agent IFC breaks down in multi-agent systems. FIDES blocks an attack within a single agent, but the same attack succeeds across two agents because the data loses its untrusted label as it passes between them. Treating all inter-agent messages as untrusted, in contrast, blocks the attack at the expense of severely limiting legitimate agent collaboration. We resolve this dilemma with MASIF, which extends IFC from single-agent to multi-agent settings through (i) a global variable store that lets agents exchange untrusted content as opaque references, (ii) global taint tracking with attribute-based access control, and (iii) trust-differentiated communication, where trusted agents forward references and untrusted agents interact only through a schema-enforcing boundary. Together, these mechanisms prevent free-form attacker-controlled text from reaching the privileged context of any trusted agent, independent of the model. To evaluate defenses against prompt infection, we introduce Massette. This new benchmark transforms AgentDojo to support multi-agent settings with three suites, including a clinical decision-support suite and injection tasks that propagate across up to four agent boundaries. Across three open-weight models, MASIF reduces the attack-success rate to at most 0.6%, and to zero with an additional per-tool argument rule.\nCommunity\nMASIF extends information-flow control (FIDES-style) from single agents to multi-agent LLM systems. Massette is a multi-agent prompt-infection benchmark built on AgentDojo. Accepted at IEEE SaTML 2027.\nThis is an automated message from the Librarian Bot. I found the following papers similar to this paper.\nThe following papers were recommended by the Semantic Scholar API\n- Trident: A Tri-LLM Architecture for Securing Dynamic Agentic AI Systems (2026)\n- FinMAS: Evaluating Indirect Prompt Injection in Financial Multi-Agent Systems (2026)\n- Towards a Zero-Trust Communication Plane for Networked LLM Agent Systems (2026)\n- Flowsh: An Information Flow-Controlled Shell for AI Agents (2026)\n- Sink-Scoped Control and Recovery for LLM Agents under Indirect Prompt Injection (2026)\n- Kaer: Security-Aware Replanning for Multi-Agent Systems (2026)\n- ATTRACK: Attribution-based Taint Tracking with Provable Bounds for Agent Security (2026)\nPlease give a thumbs up to this comment if you found it helpful!\nIf you want recommendations for any Paper on Hugging Face checkout this Space\n You can directly ask Librarian Bot for paper recommendations by tagging it in a comment: @librarian-bot recommend\nGet this paper in your agent:\nhf papers read 2612.37946 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 6.0,
+        "comments": 2,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "llama.cpp cuts sampling latency by pulling top-k straight from raw logits",
+      "summary": "Release b13735 of llama.cpp introduces a fast path that pulls top-k candidate tokens directly from raw logits without creating intermediate allocations or candidate buffers. The pull request passes `k` directly into `set_logits` and preserves tied logits along the accelerated path. On Gemma 3 270M rounded to f16 with k = 40, per-token sampling time dropped from 486 µs to 105 µs (compared to 283 µs without the fast path). It is a tidy, mechanical optimization that shaves non-trivial overhead off constrained local inference runs.",
+      "why_it_matters": "For small, latency-sensitive local models driving tool-calling loops, sampling overhead often dominates token generation time, making zero-allocation logit operations an easy win.",
+      "reason": "Implements a latency-saving fast path in llama.cpp to extract top-k sampling candidates directly from raw logits without intermediate allocations.",
+      "item": {
+        "key": "github.com/ggml-org/llama.cpp/releases/tag/b13735",
+        "source": "llama.cpp releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "b13735",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13735",
+        "discussion_url": null,
+        "published": "2026-12-27T18:07:07Z",
+        "summary": "sampling: take top-k candidates straight from the logits when possible ( #32458 )\n\nsampling: take top-k candidates straight from the logits when possible\n\nsampling: pass k to set_logits at both call sites\n\nsampling: keep tied logits on the top-k fast path\n\ngemma-3-270m logits rounded to f16, k = 40: 486 -> 105 us per position, 283 us without the fast path\n\nWebsite:\n\nhttps://llama.app\n\nAttestations:\n\nhttps://github.com/ggml-org/llama.cpp/attestations/87526550\n\nmacOS/iOS:\n\nmacOS Apple Silicon (arm64)\n\nmacOS Apple Silicon (arm64, KleidiAI enabled) DISABLED\n\niOS XCFramework\n\nLinux:\n\nUbuntu x64 (CPU)\n\nUbuntu arm64 (CPU)\n\nUbuntu 24.04 s390x (CPU)\n\nUbuntu 26.04 s390x (CPU)\n\nUbuntu 26.04 s390x (zDNN)\n\nUbuntu x64 (Vulkan)\n\nUbuntu arm64 (Vulkan)\n\nUbuntu x64 (CUDA 12) - CUDA 12.8 libraries\n\nUbuntu x64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu arm64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu x64 (ROCm 10.0) DISABLED\n\nUbuntu x64 (OpenVINO)\n\nUbuntu x64 (SYCL FP32)\n\nUbuntu x64 (SYCL FP16)\n\nLinux arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\n\nAndroid:\n\nAndroid arm64 (CPU)\n\nAndroid arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\n\nWindows:\n\nWindows x64 (CPU)\n\nWindows…",
+        "content": "Repository navigation\nb13735\nPre-release\n      Pre-release\n    \nsampling: take top-k candidates straight from the logits when possible (#32458)\n- sampling: take top-k candidates straight from the logits when possible\n- sampling: pass k to set_logits at both call sites\n- sampling: keep tied logits on the top-k fast path\ngemma-3-270m logits rounded to f16, k = 40: 486 -> 105 us per position, 283 us without the fast path\nWebsite:\nAttestations:\nmacOS/iOS:\n- macOS Apple Silicon (arm64)\n- macOS Apple Silicon (arm64, KleidiAI enabled) DISABLED\n- iOS XCFramework\nLinux:\n- Ubuntu x64 (CPU)\n- Ubuntu arm64 (CPU)\n- Ubuntu 24.04 s390x (CPU)\n- Ubuntu 26.04 s390x (CPU)\n- Ubuntu 26.04 s390x (zDNN)\n- Ubuntu x64 (Vulkan)\n- Ubuntu arm64 (Vulkan)\n- Ubuntu x64 (CUDA 12) - CUDA 12.8 libraries\n- Ubuntu x64 (CUDA 13) - CUDA 13.5 libraries\n- Ubuntu arm64 (CUDA 13) - CUDA 13.5 libraries\n- Ubuntu x64 (ROCm 10.0) DISABLED\n- Ubuntu x64 (OpenVINO)\n- Ubuntu x64 (SYCL FP32)\n- Ubuntu x64 (SYCL FP16)\n- Linux arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\nAndroid:\nWindows:\nopenEuler:\n- DISABLED\n- openEuler x86 (310p)\n- openEuler x86 (910b, ACL Graph)\n- openEuler aarch64 (310p)\n- openEuler aarch64 (910b, ACL Graph)\nUI:",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": [
+        {
+          "key": "github.com/ggml-org/llama.cpp/releases/tag/b13734",
+          "source": "llama.cpp releases",
+          "tags": [
+            "release",
+            "inference"
+          ],
+          "title": "b13734",
+          "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13734",
+          "discussion_url": null,
+          "published": "2026-12-27T17:45:11Z",
+          "summary": "CUDA: workaround for unroll bug in nvcc <= 12.6 ( #36042 )\n\nOn CUDA <= 12.6 (fixed in CUDA 12.8), cudafe++ drops #pragma unroll on a loop when it immediately follows a discarded last branch of an if constexpr.\n\nInsert a no-op (void) 0; statement between if constexpr and #pragma unroll at all affected sites in ggml-cuda.\n\nWebsite:\n\nhttps://llama.app\n\nAttestations:\n\nhttps://github.com/ggml-org/llama.cpp/attestations/87522801\n\nmacOS/iOS:\n\nmacOS Apple Silicon (arm64)\n\nmacOS Apple Silicon (arm64, KleidiAI enabled) DISABLED\n\niOS XCFramework\n\nLinux:\n\nUbuntu x64 (CPU)\n\nUbuntu arm64 (CPU)\n\nUbuntu 24.04 s390x (CPU)\n\nUbuntu 26.04 s390x (CPU)\n\nUbuntu 26.04 s390x (zDNN)\n\nUbuntu x64 (Vulkan)\n\nUbuntu arm64 (Vulkan)\n\nUbuntu x64 (CUDA 12) - CUDA 12.8 libraries\n\nUbuntu x64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu arm64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu x64 (ROCm 10.0) DISABLED\n\nUbuntu x64 (OpenVINO)\n\nUbuntu x64 (SYCL FP32)\n\nUbuntu x64 (SYCL FP16)\n\nLinux arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\n\nAndroid:\n\nAndroid arm64 (CPU)\n\nAndroid arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\n\nWindows:\n\nWindows x64 (CPU)\n\nWindows arm64 (CPU)\n\nWindows arm64 (OpenCL…",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        }
+      ]
+    },
+    {
+      "headline": "Organizational AGI claims coordination gains, then faceplants on production SQL",
+      "summary": "This paper attempts to reframe autonomous systems by modeling agents as persistent, self-evolving organizations equipped with shared memory, dynamic roles, and adaptive coordination graphs. Across 210 benchmark configurations, the authors report that self-rewriting orchestration and adaptive communication lifted baseline task performance substantially. However, the architecture severely degrades once long-horizon coherence is tested: production SQL benchmark accuracy collapsed from 91.2% down to 21.3%, and eight-run consistency fell below 25%. While dynamic teamwork structures sound promising in theory, compounding errors across persistent execution state remain an unsolved disaster.",
+      "why_it_matters": "The paper provides useful data on where self-modifying, long-running agent harnesses break down under compounding tool errors and memory drift.",
+      "reason": "Explores agent architecture design beyond isolated autonomous loops, detailing orchestration patterns with shared memory and structured institutional roles.",
+      "item": {
+        "key": "arxiv:2612.31967",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Organizational AGI: From Autonomous Agents to Self-Evolving Organizations",
+        "url": "https://huggingface.co/papers/2612.31967",
+        "discussion_url": null,
+        "published": "2026-12-25T00:00:00Z",
+        "summary": "Human civilization achieves major breakthroughs in science, engineering, and global commerce not through isolated individuals, but through lasting organizations whose clear roles, shared memory, and operating rules outlive any single member. By contrast, modern AI research still concentrates capability inside standalone foundation models or wires prompted agents into temporary chat pipelines with fixed roles. While effective on short tasks, static pipelines break down over long horizons: context disappears across sessions, unchecked edits to shared files or databases trigger cascading errors, and replacing one agent erases unwritten teamwork habits. Bridging organization-centered multi-agent design with foundation models, this paper formulates Organizational AGI, shifting the target of general intelligence from a single model to a persistent, self-evolving agent organization that adapts its roles, communication structure, shared memory, and collaboration rules under strict safety controls. We formalize five organizational work levels, a two-axis maturity framework separating organizational autonomy from operational assurance, a four-module reference architecture covering…",
+        "content": "Organizational AGI: From Autonomous Agents to Self-Evolving Organizations\nAbstract\nGeneral intelligence is reframed as a persistent, self-evolving organization of foundation-model agents that adapts roles, communication, shared memory, and safety rules, with evidence of gains over fixed pipelines and remaining challenges on complex tasks.\nHuman civilization achieves major breakthroughs in science, engineering, and global commerce not through isolated individuals, but through lasting organizations whose clear roles, shared memory, and operating rules outlive any single member. By contrast, modern AI research still concentrates capability inside standalone foundation models or wires prompted agents into temporary chat pipelines with fixed roles. While effective on short tasks, static pipelines break down over long horizons: context disappears across sessions, unchecked edits to shared files or databases trigger cascading errors, and replacing one agent erases unwritten teamwork habits. Bridging organization-centered multi-agent design with foundation models, this paper formulates Organizational AGI, shifting the target of general intelligence from a single model to a persistent, self-evolving agent organization that adapts its roles, communication structure, shared memory, and collaboration rules under strict safety controls. We formalize five organizational work levels, a two-axis maturity framework separating organizational autonomy from operational assurance, a four-module reference architecture covering collective cognition, environment execution, organization coordination, and safety governance, and a cost-benefit self-evolution objective ensuring structural updates earn back communication and human review costs. Quantitative analysis across 210 agent architectures and benchmarks shows that adapting communication structures, updating coordination code from past runs, and storing shared collaboration rules help teams outperform fixed pipelines and retain performance when agents are replaced. Even so, sharp accuracy drops on complex enterprise tasks and multi-year simulations show that building reliable long-lived agent organizations remains a major open challenge.\nCommunity\nHi everyone! 👋 Co-author here sharing Organizational AGI: From Autonomous Agents to Self-Evolving Organizations.\nStatic multi-agent pipelines break over long horizons: session context drifts, unchecked workspace edits cascade, and swapping even one agent erases unwritten teamwork habits. We formulate Organizational AGI — shifting the target of general intelligence from a single model to a persistent, self-evolving agent organization.\n- Framework: 5 organizational work levels, an Autonomy × Assurance (A0–A4, R0–R4) maturity matrix, and a 4-module architecture governed by a cost-benefit self-evolution objective.\n- What works (across 210 systems & benchmarks): Learned communication graphs (54.5% → 69.3%), self-rewriting orchestration (+21.67 pp on FrontierScience-Research), and runtime teamwork rules that survive agent replacement (25.4% → 41.2%).\n- The open gap: Production SQL drops (91.2% → 21.3%), 8-run consistency falls <25%, and 132-month simulated enterprise survival hits just 16.0%.\n🔗 Code & Resources: NoetixAI/awesome-org-agi\nWhat breaks first in your long-running multi-agent setups — memory drift, handoffs after model swaps, or rollback control? Happy to answer any questions!\nThis is an automated message from the Librarian Bot. I found the following papers similar to this paper.\nThe following papers were recommended by the Semantic Scholar API\nPlease give a thumbs up to this comment if you found it helpful!\nIf you want recommendations for any Paper on Hugging Face checkout this Space\n You can directly ask Librarian Bot for paper recommendations by tagging it in a comment: @librarian-bot recommend\nGet this paper in your agent:\nhf papers read 2612.31967 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 61.0,
+        "comments": 2,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "JSON Huang: parsing structured JSON on GPUs via prefix scans",
+      "summary": "A new technical write-up introduces an algorithm for parsing JSON documents entirely on GPUs using Rust via a library called pleasant. The approach reformulates the inherently sequential task of tracking string literals and bracket nesting into SIMT-friendly primitives like parallel map and Brent-Kung prefix scans. Threads first categorize bytes into tokens and calculate nesting depths across reduction trees, ultimately assembling a validated token tape conforming to RFC 8259 without host round-trips. While comparative throughput against simdjson is still being benchmarked, the parallel state-machine formulation is a creative systems approach to structured data ingestion.",
+      "why_it_matters": "Offloading strict JSON validation and token parsing directly to the GPU could eventually reduce host bottlenecks in high-throughput structured decoding and tool-validation pipelines.",
+      "reason": "Presents a GPU-accelerated algorithm for parsing JSON, offering potential throughput gains for structured output decoding and high-volume tool-call validation.",
+      "item": {
+        "key": "chunkofcoal.com/posts/gpu-json",
+        "source": "Hacker News front page",
+        "tags": [
+          "community"
+        ],
+        "title": "JSON Huang: an algorithm for parsing JSON on GPUs",
+        "url": "http://chunkofcoal.com/posts/gpu-json/",
+        "discussion_url": "https://news.ycombinator.com/item?id=51075712",
+        "published": "2026-12-27T16:51:00Z",
+        "summary": "Comments",
+        "content": "JSON Huang: an algorithm for parsing JSON on GPUs Part 1: maps, monoids, and prefix scans\nEditor's note. I've received quite a few requests for benchmarks against simdjson. The motivation behind this series is to share the underlying algorithm for parsing JSON on the GPU and, admittedly, show off pleasant a little.\nI've been working locally on getting this parser to outperform simdjson in both raw throughput and energy efficiency. And it's very promising (I swear). To guide the optimizations, I'm using graph.profile() to see how much GPU time each stage of the computation graph takes.\nMy plan is to dedicate a post to each stage of the algorithm, followed by a series of posts documenting the optimizations, profiling results, and benchmarks against simdjson.\nIn the meantime, I'd love for you to give pleasant a spin and let me know what you think!\nGPUs can achieve enormous computational throughput on problems that can be parallelized, meaning the work can be divided into smaller tasks that run simultaneously. Originally designed for computer graphics, GPUs now accelerate everything from matrix multiplication to neural network training.\nBut what about problems like parsing? Consider the following JSON document:\n[\"hello, world\", 28]\nThere are 2 commas in this document, but only the second separates values. Imagine assigning a GPU thread to each comma. Both threads see exactly the same byte, and yet each needs to know what came before it to determine whether it’s inside a string.\nThe name of the game is figuring out how to express seemingly sequential problems like this in terms of parallel operations. The GOAT himself, Raph Levienraphlinus.github.io\n, calls these problems Raph Levien: I want a good parallel computer - UCSC Colloquium. Me personally, I’d call them blushingly parallel on account of how excited I get when I discover parallelism where I least expect it.\nIn this series, I’ll show how we can parse JSON entirely on the GPU by reducing the problem to a handful of parallel primitives. Along the way, we’ll implement each step using pleasant, a Rust library I’ve been building that brings the ergonomics of Rust iterators to GPU programming.\nIn this first post, we’ll outline the algorithm, cover some background on GPU programming, and parallelize a finite state machine to identify strings in JSON.\nThe algorithm\nOur goal is to transform a sequence of bytes into a tape, a flat array of JSON tokens that captures the structure of the original document.\nA token is the smallest meaningful unit of JSON. Things like strings, numbers, literals true, false, null, and punctuation {, }, [, ], :, , are all tokens.\nWe build the tape in 6 steps. Initially, each thread works on 1 byte. Once we’ve identified the tokens, each thread works on 1 token.\n- determine whether the byte falls within a string\n- identify the beginning and end of each token by inspecting neighboring bytes\n- compute the nesting depth of each token\n- use each token’s nesting depth to locate the opening bracket or brace of its enclosing array or object\n- assemble the tape\n- verify that the token is well formed and its relationship with neighboring tokens and its parent conforms to the JSON grammar defined in RFC 8259\nBefore diving into the first step, it’s worth taking a moment to understand how GPUs execute parallel programs and the primitives we’ll be using throughout this series.\nBackground: GPU programming is SIMT\nGPUs follow a parallelism model called SIMT (single instruction, multiple threads). You write a shader (code that runs on the GPU) from the perspective of 1 thread, and thousands of threads execute that same shader on different pieces of data.\nTo a chunk of coal like me, SIMT is intuitive for problems like converting an image to grayscale . Each thread takes a pixel and computes a weighted sum of its red, green, and blue components. We call problems like this embarrassingly parallel because each thread can work entirely independently.\nComputing the average brightness of the entire image, however, requires some coordination. Each thread can still compute the brightness of its pixel independently, but those results eventually need to be combined.\nGPUs organize threads into workgroups, allowing threads within a workgroup to communicate through shared memory and synchronize using barriers. Since synchronization can leave threads waiting on one another, it’s generally wise to keep as much work local to each thread as possible.\nSome parallel primitives: map and prefix scan\nOur grayscale conversion is an example of a map, a parallel primitive that applies a function to each element of a sequence independently.\nAnother particularly useful primitive is the prefix scan, which computes a running result for each element of a sequence. A familiar example is the prefix sum, a prefix scan using addition.\nInput:       [1, 2, 3,  4,  5]\nPrefix sum:  [1, 3, 6, 10, 15]\nParallelizing a prefix sum\nAt first glance, a prefix sum seems inherently sequential since each result depends on the previous one. But with a little rearranging, we can sniff out some parallelism.\nConsider computing the prefix sum of the integers from 1 through 8. The trick is to build a reduction tree and hold on to the intermediate sums. By the time we’ve computed the sum of the entire input, we’ll have computed a handful of prefix sums along the way.\nDuring the up-sweep, we compute partial sums over increasingly large contiguous ranges. During the down-sweep, we propagate known prefixes through the tree to compute the remaining prefix sums. The exciting part of this arrangement is that all additions at a given level of either sweep can happen in parallel.\nIn this example, we performed 11 additions across 5 parallel rounds. More generally, this algorithm (Brent–Kung) requires $O(n)$ total work and $O(\\log n)$ parallel depth. We call this algorithm work-efficient because it performs asymptotically the same amount of work as a sequential scan.\nBrent–Kung is one of many…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "SafeJev-9B monitors safety behaviors via target activation vectors in a single pass",
+      "summary": "Rather than relying on output inspection or spinning up multiple separate classifier probes, SafeJev-9B monitors frozen models by compressing target activations once and answering a batch of diagnostic yes/no questions. Tested against Llama-3.3-70B, the monitor achieved an overall mean AUROC of 0.768, primarily driven by a dramatic improvement in detecting knowledge denial (0.873 versus 0.378 for prompted probes). Evaluating five behavioral questions together took 69.7 ms compared to 320.9 ms for separate passes, while activation extraction added only 1.2 ms to the base model's 59.5 ms forward pass. It delivers a practical trade-off, though performance on forced-choice evaluation tasks remained essentially near chance at 0.541.",
+      "why_it_matters": "Using a unified activation reader to check multiple safety attributes simultaneously offers an alternative to costly LLM-as-a-judge monitoring layers in production runtimes.",
+      "reason": "Presents an activation-monitoring method to efficiently probe frozen model states for safety and policy compliance across multiple attributes in a single pass.",
+      "item": {
+        "key": "arxiv:2612.37326",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "SafeJev: Toward Scalable Monitoring through Question-Conditioned Activation Monitoring",
+        "url": "https://huggingface.co/papers/2612.37326",
+        "discussion_url": null,
+        "published": "2026-12-25T00:00:00Z",
+        "summary": "A safety monitor may need to check the same conversation for several behaviours, including some that are hard to infer from the reply alone. SafeJev-9B compresses a frozen language model's activations once and scores a batch of trained yes/no questions over the resulting vectors. Across six detection tasks on Llama-3.3-70B, it achieves a mean AUROC of 0.768 versus 0.692 for a prompted probe. The gain comes from detecting knowledge denial (0.873 versus 0.378). Without that task the means are 0.748 and 0.755, and SafeJev-9B performs near chance on the related forced-choice task (0.541). Multilayer perceptron heads nearly match the reader's mean (0.764), but none of twelve linear or neural classifier checkpoints exceeds 0.75 on knowledge denial. At 90% test recall on three smaller targets, the reader raises fewer off-target alarms than a linear probe trained with the same labels. Scoring five questions together takes 69.7 ms versus 320.9 ms in separate passes. Capture and transfer add 1.2 ms to the 70B target's 59.5 ms forward pass. These results identify when a shared reader helps and what it costs to run several trained checks.",
+        "content": "SafeJev: Toward Scalable Monitoring through Question-Conditioned Activation Monitoring\nAbstract\nA shared activation-based reader can score multiple safety behaviours from a frozen language model’s activations, improving knowledge-denial detection while adding modest latency and reducing off-target alarms.\nA safety monitor may need to check the same conversation for several behaviours, including some that are hard to infer from the reply alone. SafeJev-9B compresses a frozen language model's activations once and scores a batch of trained yes/no questions over the resulting vectors. Across six detection tasks on Llama-3.3-70B, it achieves a mean AUROC of 0.768 versus 0.692 for a prompted probe. The gain comes from detecting knowledge denial (0.873 versus 0.378). Without that task the means are 0.748 and 0.755, and SafeJev-9B performs near chance on the related forced-choice task (0.541). Multilayer perceptron heads nearly match the reader's mean (0.764), but none of twelve linear or neural classifier checkpoints exceeds 0.75 on knowledge denial. At 90% test recall on three smaller targets, the reader raises fewer off-target alarms than a linear probe trained with the same labels. Scoring five questions together takes 69.7 ms versus 320.9 ms in separate passes. Capture and transfer add 1.2 ms to the 70B target's 59.5 ms forward pass. These results identify when a shared reader helps and what it costs to run several trained checks.\nCommunity\nEffective monitoring of increasingly capable language models requires affordable methods that generalize across settings and access evidence beyond outputs. Existing monitoring methods, such as specialist probes, LLM-as-a-judge approaches and activation oracles, offer complementary strengths, yet combining reliable detection of multiple behaviours with scalable inference remains challenging. We introduce question-conditioned activation monitoring, which uses a shared reader to score monitoring questions over compressed target-model activations. Our implementation, SafeJev-9B, achieves the highest mean and minimum AUROC among the compared monitors, across safety detection tasks, including deception, harmful compliance and sycophancy, with minimal additional inference cost per added monitoring question. In addition, it reduces false alarms across behaviours and transfers a trained detection to an unseen agentic scenario. These results establish shared activation readers as a promising direction for scalable monitoring.\nThis is an automated message from the Librarian Bot. I found the following papers similar to this paper.\nThe following papers were recommended by the Semantic Scholar API\nPlease give a thumbs up to this comment if you found it helpful!\nIf you want recommendations for any Paper on Hugging Face checkout this Space\n You can directly ask Librarian Bot for paper recommendations by tagging it in a comment: @librarian-bot recommend\nGet this paper in your agent:\nhf papers read 2612.37326 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 8.0,
+        "comments": 2,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "DeepMind hardens Gemini against cryptanalysis while keeping defenders unblocked",
+      "summary": "Following recent government warnings urging migration to post-quantum cryptography, Google DeepMind announced dedicated safeguards on its Gemini Carbon and Neon models targeting cryptanalytic misuse. The guardrails are tuned to block prompts attempting to weaken computational hardness assumptions, shrink complexity gaps, or break production cryptographic schemes. DeepMind emphasized that defensive tasks—such as auditing code, formal protocol verification via AlphaProof Code, and porting libraries to post-quantum algorithms—remain permitted. They openly acknowledged that dual-use cryptographic guardrails inevitably risk triggering false-positive refusals, though refinements are ongoing.",
+      "why_it_matters": "For security-focused harnesses, model-level cryptographic restrictions represent another frontier of dual-use guardrails that can unexpectedly trip up automated defensive analysis.",
+      "reason": "Details Google DeepMind's specialized model-level safeguards engineered to prevent misuse of Gemini in cryptanalysis and cryptographic attack automation.",
+      "item": {
+        "key": "deepmind.google/blog/dedicated-cryptanalysis-safeguards-for-gemini",
+        "source": "Hacker News front page",
+        "tags": [
+          "community"
+        ],
+        "title": "Dedicated Cryptanalysis Safeguards for Gemini",
+        "url": "https://deepmind.google/blog/dedicated-cryptanalysis-safeguards-for-gemini/",
+        "discussion_url": "https://news.ycombinator.com/item?id=51074534",
+        "published": "2026-12-27T15:01:07Z",
+        "summary": "Comments",
+        "content": "Dedicated cryptanalysis safeguards for Gemini\nPreventing the use of Gemini for breaking widely used cryptographic schemes\nModern cryptography underpins the security of the internet, protecting everything from private communications and financial systems to software updates and cloud infrastructure. However, recent progress in cryptanalysis, the field studying attacks on cryptographic schemes, shows that some widespread cryptographic schemes are not as secure as previously thought against an attacker using AI or a quantum computer. In particular, the use of AI in cryptanalysis is rapidly accelerating the risk of breaking widely used cryptography.\nEarlier this month, such progress prompted a December 2 advisory from the National Security Agency, Cybersecurity and Infrastructure Security Agency, and Office of the National Cyber Director, urging an accelerated migration to post-quantum encryption. We joined seven other AI labs and internet companies in pledging our efforts to support this critical transition.\nAfter extensive discussions with defenders and engagement with the U.S. government, and consistent with our existing restrictions on risks such as cyberattacks and chemical, biological, radiological, or nuclear (CBRN) misuse, we will be updating our Generative AI Prohibited Use Policy to make it even more explicit that using our models to reduce the security of widely used cryptography is prohibited.\nIn line with this policy update, we have started rolling out safeguards on our latest Gemini models (presently Carbon and Neon) intended to prevent using Gemini to break widely used cryptographic schemes, weaken hardness assumptions underlying cryptography, or reduce the gap between computational complexity classes in ways that impact cryptography.\nWe know how important it is for developers and researchers to have uninterrupted access to Gemini. That’s why we’ve taken great care to minimize the impact of our new safeguards on defensive security, education, and other parts of science. With these steps, we expect the guardrails to affect a limited number of very specific requests.\nIn particular, defenders engaging in cybersecurity work can still use Gemini to port their code to post-quantum cryptography and to secure their software with cryptographic libraries. Going beyond cryptographic use, they can continue securing their software and systems similarly to before - for example, conducting security reviews, rewriting parts of a system for stronger security, or performing defensive security operations.\nWhen it comes to academic research, Gemini continues to support educational and textbook study of cryptography and cryptanalysis algorithms. Gemini will continue assisting with generating and checking mathematical proofs, such as our work formally verifying the Signal protocol with AlphaProof Code, alongside broader math and scientific queries.\nWe acknowledge that AI-based guardrails for dual-use operations such as cryptanalysis can occasionally result in unnecessary refusals. We are continuously refining our safeguards to reduce false positives.\nAnd we continue to work with cyberdefenders, including through our Fairwind Program, to promote robust defenses against cyber threats and ultimately raise the level of cybersecurity for everyone.",
+        "score": null,
+        "comments": null,
+        "also_in": [
+          "Google DeepMind"
+        ]
+      },
+      "related": []
+    }
+  ],
+  "quick_hits": [
+    {
+      "line": "LangChain Core 1.9.7 patches `BaseTool.args` to default to empty properties and bumps mypy to 2.5.",
+      "item": {
+        "key": "github.com/langchain-ai/langchain/releases/tag/langchain-core%3D%3D1.9.7",
+        "source": "LangChain releases",
+        "tags": [
+          "release",
+          "agents"
+        ],
+        "title": "langchain-core==1.9.7",
+        "url": "https://github.com/langchain-ai/langchain/releases/tag/langchain-core%3D%3D1.9.7",
+        "discussion_url": null,
+        "published": "2026-12-26T22:43:12Z",
+        "summary": "Changes since langchain-core==1.9.6\n\nrelease(core): 1.9.7 ( #42663 )\n\nfix(core): default to empty properties in BaseTool.args ( #39916 )\n\nchore(core): add OverRide annotations ( #42582 )\n\nchore(core): bump mypy to 2.5 ( #42538 )",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Simon Willison flags Armin Ronacher's year-end post reviewing the current fragmentation and architectural hurdles of agentic engineering.",
+      "item": {
+        "key": "simonwillison.net/2026/Dec/27/endings-and-beginnings",
+        "source": "Simon Willison",
+        "tags": [
+          "practitioner"
+        ],
+        "title": "Endings and Beginnings",
+        "url": "https://simonwillison.net/2026/Dec/27/endings-and-beginnings/",
+        "discussion_url": null,
+        "published": "2026-12-27T11:54:04Z",
+        "summary": "Endings and Beginnings\n\nArmin Ronacher's end-of-year review of the current state of agentic engineering and what needs to come next. There's a lot to think about in this one.\n\nI share Armin's concern that the people who have opted out of this new world are the people who's voices and experience are most needed to help guide us all in the right direction:\n\nMany of the people I worked with, learned from and spent time with have made the opposite choice. To many of my former colleagues I have lost the plot, and some of what I’m writing will look silly to them. I’m writing it anyway, because this technology is about to have a painful impact on the communities I call my home. It does not matter if it’s Python, Rust or JavaScript, all of them will be affected. [...]\n\nThe fight of the Open Source and Free Software communities for freely available software under liberal licenses was an important one. And we won it. Now our view has to shift to a dramatically different environment where large language models are trained on information in the open, but the doors are being closed behind the companies that came first.\n\nMany of our communities see this change as a threat to their existence…",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Multivac-RSI introduces a mediated loop-and-gate framework designed to evaluate and run general recursive self-improvement algorithms.",
+      "item": {
+        "key": "arxiv:2612.39353",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Multivac-RSI: Enabling General Recursive Self-Improvement with a Unified Loop and Gate",
+        "url": "https://huggingface.co/papers/2612.39353",
+        "discussion_url": null,
+        "published": "2026-12-25T00:00:00Z",
+        "summary": "We present Multivac-RSI, a platform for general recursive self-improvement aimed at evolving arbitrary objects toward diverse objectives. Acting as a mediated bridge between improvement algorithms and experimental environments, the platform pairs a Unified Loop with a Unified Gate. The Unified Loop supports flexible composition and dynamic rewriting of evolutionary algorithms. Its self-similar recursive nesting further enables agents to iterate on their own improvement methods. The Unified Gate provides controlled access to heterogeneous devices and operating environments. This standardized boundary guarantees safe execution and reliable evaluation across diverse tasks. We validate Multivac-RSI across multimodal channels (text, image, video, and audio) and heterogeneous devices (CPUs, GPUs, KVM desktops, containers, and 3D simulators). Experiments spanning scientific discovery, computer use, embodied manipulation, and network optimization demonstrate both live self-adjustment of evolutionary algorithms and seamless integration of diverse scenarios.",
+        "content": "",
+        "score": 48.0,
+        "comments": 2,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Nvidia released Nemotron-Labs-Cascade-3-30B-A3B on Hugging Face, climbing trending charts for text generation.",
+      "item": {
+        "key": "huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
+        "source": "HF Trending Models",
+        "tags": [
+          "models"
+        ],
+        "title": "nvidia/Nemotron-Labs-Cascade-3-30B-A3B (text-generation)",
+        "url": "https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
+        "discussion_url": null,
+        "published": null,
+        "summary": "Trending model. Task: text-generation. Library: transformers. Created 2026-12-18. 1205 likes, 22136 downloads.",
+        "content": "",
+        "score": 521.0,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "The DESA paper proposes an energy-based spectral allocation method to merge RL-tuned expert models without ballooning inference latency.",
+      "item": {
+        "key": "arxiv:2612.39741",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "DESA: Delivered-Energy Spectral Allocation for Merging Reinforced Experts",
+        "url": "https://huggingface.co/papers/2612.39741",
+        "discussion_url": null,
+        "published": "2026-12-25T00:00:00Z",
+        "summary": "Model merging provides a practical way to combine multiple experts into a single model without retraining or increasing inference cost. However, existing merging methods are largely developed for supervised fine-tuning and do not account for the distinctive structure of reinforcement learning with verifiable rewards (RLVR) updates. We show that RLVR task vectors exhibit two properties that are especially important for merging: (i) apparent sparsity under low-precision representation, and (ii) substantial heterogeneity in update energy across experts. These properties make sparsification-based heuristics unreliable and cause existing spectral methods to impose an uneven, supply-determined allocation of delivered energy, which strongly affects axis-wise recovery after merging. Motivated by this observation, we propose DESA (Delivered-Energy Spectral Allocation), a spectral merging method that explicitly reallocates expert-level delivered energy while preserving a shared spectral frame. DESA introduces controlled budget equalization across experts together with retention floors that prevent under-allocation to experts whose capabilities are sensitive to reduced budget. Across both…",
+        "content": "",
+        "score": 7.0,
+        "comments": 2,
+        "also_in": []
+      }
+    }
+  ],
+  "sign_off": "Keep your agent messaging typed and your logits unallocated.",
+  "slow_day_note": "",
+  "headlines": [
+    {
+      "kicker": "Open models",
+      "headline": "Frontier AI Reaches Laptop Models in 11 Months",
+      "blurb": "Capabilities from frontier AI systems now arrive in laptop-sized open models approximately 11 months later.",
+      "item": {
+        "key": "epoch.ai/data-insights/laptop-open-models-eci-gap",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Frontier AI arrives in laptop-sized open models approximately 11 months later",
+        "url": "https://epoch.ai/data-insights/laptop-open-models-eci-gap",
+        "discussion_url": "https://news.ycombinator.com/item?id=51062875",
+        "published": "2026-12-26T16:19:19Z",
+        "summary": "",
+        "content": "",
+        "score": 1161.0,
+        "comments": 458,
+        "also_in": []
+      }
+    },
+    {
+      "kicker": "AI hardware",
+      "headline": "Nvidia AI Chips Use Up to 9% of Global EUV Capacity",
+      "blurb": "Nvidia's AI processors now account for 6 to 9 percent of world EUV capacity, up from just 1 percent in 2023.",
+      "item": {
+        "key": "epoch.ai/data-insights/nvidia-euv-capacity-share",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Nvidia's AI chips use 6–9% of world EUV capacity, up from 1% in 2023",
+        "url": "https://epoch.ai/data-insights/nvidia-euv-capacity-share",
+        "discussion_url": "https://news.ycombinator.com/item?id=51073598",
+        "published": "2026-12-27T13:29:24Z",
+        "summary": "Comments",
+        "content": "",
+        "score": 293.0,
+        "comments": 206,
+        "also_in": [
+          "Hacker News front page"
+        ]
+      }
+    },
+    {
+      "kicker": "Model architecture",
+      "headline": "Why Evicting Attention Sinks Breaks Hybrid LLMs",
+      "blurb": "Evicting historical KV entries while keeping valid recurrent states drives hybrid language models into severe repetition loops.",
+      "item": {
+        "key": "arxiv:2612.32186",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "ReSink: Why Retaining Recurrent State Breaks Attention Sinks in Hybrid LLM",
+        "url": "https://huggingface.co/papers/2612.32186",
+        "discussion_url": null,
+        "published": "2026-12-25T00:00:00Z",
+        "summary": "Hybrid language models interleave fixed-size linear recurrence with softmax attention to bound long-context KV-cache memory during serving. Yet evicting historical KV entries while retaining valid recurrent states drives hybrid models into severe repetition loops, whereas pure-attention controls remain stable. Across nine hybrid families, we find that a zero initial linear state maps any boundary word to a shared sink key and a non-zero sink value. Carrying either short-convolution or recurrent state across an eviction seam erases this trigger and strips the boundary sink across layers. Because downstream recurrent layers also depend on that non-zero sink value, zero-value virtual sinks that work on pure Transformers still induce state drift in hybrid models. This diagnosis leads directly to ReSink, a training-free rule that evaluates only the boundary token from a zero linear state while passing prefix states to all subsequent tokens. ReSink uses no extra KV slots or special tokens, avoids RoPE drift on pinned sinks, and adds under 0.7% latency overhead. Across seven KV eviction policies, three sparse routers, long-video QA, and mid-CoT reasoning, ReSink consistently outperforms…",
+        "content": "",
+        "score": 78.0,
+        "comments": 2,
+        "also_in": []
+      }
+    }
+  ],
+  "sources": [
+    {
+      "name": "Hacker News (AI)",
+      "ok": true,
+      "fetched": 50,
+      "kept": 21,
+      "error": ""
+    },
+    {
+      "name": "Hacker News front page",
+      "ok": true,
+      "fetched": 30,
+      "kept": 23,
+      "error": ""
+    },
+    {
+      "name": "Lobsters (AI)",
+      "ok": true,
+      "fetched": 25,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "HF Daily Papers",
+      "ok": true,
+      "fetched": 34,
+      "kept": 20,
+      "error": ""
+    },
+    {
+      "name": "HF Trending Models",
+      "ok": true,
+      "fetched": 20,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "Hugging Face Blog",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "OpenAI News",
+      "ok": true,
+      "fetched": 1492,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google DeepMind",
+      "ok": true,
+      "fetched": 100,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Google AI Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google Gemini Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google Research",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Anthropic News",
+      "ok": true,
+      "fetched": 301,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Anthropic Research",
+      "ok": true,
+      "fetched": 220,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Meta AI",
+      "ok": true,
+      "fetched": 88,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Mistral AI",
+      "ok": false,
+      "fetched": 0,
+      "kept": 0,
+      "error": "HTTP 503"
+    },
+    {
+      "name": "Microsoft Research",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "NVIDIA Developer",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "AWS Machine Learning",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Cloudflare AI",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "PyTorch",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "vLLM releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "llama.cpp releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Ollama releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Transformers releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Triton releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "LangChain releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "BAIR Blog",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Simon Willison",
+      "ok": true,
+      "fetched": 30,
+      "kept": 7,
+      "error": ""
+    },
+    {
+      "name": "Lilian Weng",
+      "ok": true,
+      "fetched": 53,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Sebastian Raschka",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Eugene Yan",
+      "ok": true,
+      "fetched": 217,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Chip Huyen",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Ars Technica",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "The Verge (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "MIT Technology Review (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    }
+  ],
+  "stats": {
+    "window_start": "2026-12-24T21:17:42.663739Z",
+    "candidates": 85,
+    "triaged": 85,
+    "enriched": 6,
+    "headline_candidates": 91,
+    "model": "gemini/gemini-3.8-flash",
+    "served_by": [
+      "gemini-3.8-flash (key 1)",
+      "gemini-3.7-flash (key 1)",
+      "gemini-3.7-flash (key 1)"
+    ],
+    "seconds": 173.2,
+    "usage": {
+      "calls": 3,
+      "input_tokens": 23148,
+      "output_tokens": 9311,
+      "cost_usd": 0.052277
+    }
+  }
+}
