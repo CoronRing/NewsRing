@@ -1,0 +1,677 @@
+{
+  "date": "2026-12-28",
+  "generated_at": "2026-12-29T01:06:20.119499Z",
+  "title": "Identity-Aware MCP, Managed Codex Loops, and Temporal Guardrails",
+  "intro": "Today's queue is heavy on production agent plumbing: AWS is rolling out enterprise identity patterns for MCP alongside managed OpenAI Codex harnesses, while researchers are tackling lookahead policy enforcement to keep multi-step tool calls on the rails. On the infrastructure and ops side, Mistral deals with a sandbox breach and llama.cpp cleans up sliding window cache slot restoration.",
+  "stories": [
+    {
+      "headline": "WEX routes enterprise MCP tool traffic through identity-aware Bedrock gateways",
+      "summary": "Financial technology firm WEX published details on how it governs internal Model Context Protocol (MCP) access across roughly 6,500 employees and heterogeneous agents using Amazon Bedrock AgentCore. Rather than relying on shared service accounts or managing custom routing infrastructure, the gateway anchors trust to Okta via custom JWT authorization and evaluates tool calls against Cedar policies before routing to target MCP servers or REST APIs. Downstream requests execute on-behalf-of signed-in users using per-user token vaults or via dedicated agent identities, with Lambda interceptors managing identity mapping. The pattern moves authorization enforcement out of individual agent implementations into a centralized, auditable control point.",
+      "why_it_matters": "If you are exposing real internal APIs to agents via MCP, centralized on-behalf-of token exchange and externalized policy evaluation are far safer than scattering long-lived credentials across individual agent configs.",
+      "reason": "Provides a real-world enterprise architecture pattern for securing and governing Model Context Protocol (MCP) tool access via an identity-aware gateway.",
+      "item": {
+        "key": "aws.amazon.com/blogs/machine-learning/how-wex-built-a-shared-identity-aware-mcp-gateway-for-people-and-agents-with-amazon-bedrock-agentcore",
+        "source": "AWS Machine Learning",
+        "tags": [
+          "infra"
+        ],
+        "title": "How WEX built a shared, identity-aware MCP Gateway for people and agents with Amazon Bedrock AgentCore",
+        "url": "https://aws.amazon.com/blogs/machine-learning/how-wex-built-a-shared-identity-aware-mcp-gateway-for-people-and-agents-with-amazon-bedrock-agentcore/",
+        "discussion_url": null,
+        "published": "2026-12-28T18:05:17Z",
+        "summary": "How WEX and AWS Professional Services built a shared, identity-aware Model Context Protocol (MCP) gateway on Amazon Bedrock AgentCore. It gives nearly 6,500 people and a growing number of AI agents governed, Okta-authenticated access to enterprise systems like Jira, GitHub, and Splunk, with every action attributable to a named identity.",
+        "content": "This post is co-written with Dan DeLauro from WEX.\n\nWhen an AI agent opens a Jira ticket, searches a shared drive, or runs a Splunk query, a security team needs to know whose identity made that call and how it was proven. For a regulated financial technology company, a shared service account is not an acceptable answer.\n\nWEX is a global leader in intelligent payment solutions serving the mobility, corporate payments, and benefits industries. Today, nearly 6,500 team members, along with a growing number of AI agents, reach enterprise systems through one shared Model Context Protocol (MCP) service built on Amazon Bedrock AgentCore. AgentCore is a service to build, connect, and optimize agents at scale, with any framework or model. Requests are designed to carry an identity issued by Okta, the WEX enterprise identity provider, and calls that act on a person’s behalf run with that person’s own permissions.\n\nIn this post, we share how WEX and AWS Professional Services built the WEX MCP Gateway on AgentCore gateway, a capability of Amazon Bedrock AgentCore, and AgentCore identity. We cover the architecture, a single governed tool call, how WEX onboards new services, and results and lessons from production.\n\nThe challenge: From assistants to agents\n\nWEX adopted Amazon Bedrock early in its generative AI journey. Two internal assistants anchor that work: ChatGTS, which supports technology operations, and Finn, which supports employee productivity. At AWS re:Invent 2025, WEX showcased how it brought generative AI into those operations and productivity workflows.\n\nAs those assistants, and the teams building on them, moved from answering questions to taking action in enterprise systems, three problems surfaced:\n\nDuplicated integration work –  Teams were building their own connections to Jira, GitHub, Google Workspace, and internal services, with inconsistent authentication and personal access tokens on laptops.\n\nMany kinds of callers –  Requests come from developers in IDEs, people in web applications and assistants, and agents. Some agents act for a signed-in user. Others act as themselves on an event or schedule.\n\nAgents WEX does not centrally control –  Teams build and run agents on their own platforms, so governance has to live at a shared control point rather than inside each agent.\n\nWEX needed one place that authenticates every caller, decides what it can do, obtains the right downstream credential, and records the result.\n\nWorking with AWS Professional Services\n\nWEX engaged AWS Professional Services as an early adopter of Amazon Bedrock AgentCore. The team began with discovery and architecture planning across WEX assistants, enterprise systems, and identity requirements, treating authentication and authorization as first-class concerns from the start. Before building shared services, the team validated two agentic patterns that would stress the solution in different ways.\n\nPattern 1: Automated alert resolution\n\nThe first pattern is a deterministic workflow, where a predefined task graph runs as a single, non-conversational process. An Amazon Elastic Compute Cloud (Amazon EC2) maintenance alert triggers an agent that retrieves the relevant runbooks, assesses severity, connects to the instance through AWS Systems Manager, remediates the issue (for example, by expanding an Amazon Elastic Block Store volume), validates the fix, and documents the incident. It showed that an agent can run a policy-bound operational workflow with the auditing a regulated environment requires.\n\nPattern 2: Accelerated agent building\n\nThe second pattern is a non-deterministic, multi-agent workflow with user identity propagation. A coordinator agent refines requirements, a specification agent works with source control and issue tracking through MCP servers, and a developer agent produces working code. Because these agents act for a developer across several systems, this pattern made the identity requirement concrete: every downstream call had to run as the person who asked for it.\n\nTogether, the patterns showed that the hard problem was not any single agent. It was governed access to many systems, under an identity a security team could trace. That became the WEX MCP Gateway.\n\nThe engagement also worked in the other direction. As an early adopter, WEX shared enterprise requirements: private connectivity for gateways and targets, a central registry for agents and tools, and identity propagation to downstream systems. These requirements gave AWS early validation for AgentCore capabilities now available to all customers, such as AWS Agent Registry, a capability of Amazon Bedrock AgentCore and on-behalf-of token exchange in AgentCore identity .\n\nWhy WEX chose AgentCore gateway\n\nAgentCore gateway provides WEX the managed capabilities for that control point without operating its own MCP infrastructure:\n\nCustom JSON Web Token (JWT) authorization, so Okta is the single inbound trust anchor for people and agents.\n\nFlexible targets: MCP servers, including servers on AgentCore runtime, OpenAPI-described REST APIs, and private resources through Amazon VPC Lattice.\n\nRequest and response interceptors, AWS Lambda functions for identity mapping and consent handling.\n\nAgentCore identity, with OAuth 2.0 credential providers and a per-user token vault.\n\nAgentCore policy, which evaluates Cedar policies for each tool call outside agent code.\n\nBuilt-in Amazon CloudWatch metrics for every AgentCore gateway, target, and tool.\n\nSolution overview\n\nThe WEX MCP AgentCore gateway is a shared service: teams across WEX connect their MCP clients and agents to it, and the solution team operates gateways, identity configuration, and targets as code. The following diagram shows the architecture.\n\nFigure 1: WEX MCP Gateway architecture on Amazon Bedrock AgentCore\n\nGet a token –  People sign in to Okta with OpenID Connect (OIDC) and Proof Key for Code Exchange (PKCE). Agents use their own Okta identity, or OAuth 2.0 token exchange to act on behalf of a user.\n\nSend the request –  The MCP client calls a service-specific hostname through Amazon CloudFront protected by AWS WAF.\n\nRoute –  One CloudFront distribution per environment routes each hostname to that service’s gateway. Lambda@Edge serves OAuth metadata so clients discover Okta automatically.\n\nValidate and authorize –  The gateway validates the token, runs optional interceptors, and evaluates Cedar policies.\n\nGet the credential –  AgentCore identity returns a credential scoped to the caller.\n\nInvoke the target –  Targets include FastMCP servers on AgentCore runtime, vendor-hosted MCP servers, OpenAPI targets, and private services through Amazon VPC Lattice.\n\nCall the system –  The target calls Jira, GitHub, Google Workspace, or an internal service with that credential.\n\nObserve –  Metrics flow to CloudWatch and on to Grafana Cloud for dashboards and alarms.\n\nKey design decisions\n\nOne gateway per service domain –  Dedicated gateways for Atlassian, GitHub, Google Workspace, Splunk, and others isolate failures and policy changes, keep tool lists focused, and let each domain deploy independently. One CloudFront distribution and one Okta audience per environment keep client setup to one URL per service and one sign-in.\n\nSeparate inbound identity from downstream credentials –  A token the gateway accepts is not a credential that Jira or GitHub accepts. Okta proves who is calling. AgentCore identity supplies the downstream credential. That separation lets one pattern serve developers, web applications, and agents.\n\nMatch the credential model to the system –  Where actions must be attributed to a person, such as in Atlassian, GitHub, Google Workspace, Workday, Snowflake, and Splunk, each user consents once and calls run with that user’s permissions. Read-only solution services such as observability and directory lookups use a scoped, solution-managed credential in AWS Secrets Manager, and the caller’s Okta identity is still validated and recorded.\n\nEverything as code –…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "AWS launches managed Codex agent harnesses with local execution for OpenAI models",
+      "summary": "Amazon Bedrock Managed Agents for OpenAI (BMA) introduces a managed runtime for stateful agent workflows using OpenAI models. While Bedrock manages inference, durable session state, context compaction, and subagent orchestration using OpenAI's Codex harness, tool execution runs on the customer's own compute via an outbound-only `codex exec-server` daemon or over remote MCP gateways. Interactions mirror the OpenAI Agents API, and access control is governed with standard AWS IAM roles and SigV4 signing rather than static API keys. The architecture keeps persistent execution state in Bedrock while sandboxing arbitrary command execution within customer-owned network boundaries.",
+      "why_it_matters": "It isolates the compute boundary cleanly: AWS operates the tedious context-trimming and multi-turn state loop, while your sensitive code and file execution remain strictly inside your own private environment.",
+      "reason": "Offers an infrastructure blueprint for running stateful, long-running OpenAI agent loops with segregated local tool execution on AWS.",
+      "item": {
+        "key": "aws.amazon.com/blogs/machine-learning/introducing-amazon-bedrock-managed-agents-for-openai-preview",
+        "source": "AWS Machine Learning",
+        "tags": [
+          "infra"
+        ],
+        "title": "Introducing Amazon Bedrock Managed Agents for OpenAI (preview)",
+        "url": "https://aws.amazon.com/blogs/machine-learning/introducing-amazon-bedrock-managed-agents-for-openai-preview/",
+        "discussion_url": null,
+        "published": "2026-12-28T17:08:11Z",
+        "summary": "Amazon Bedrock Managed Agents for OpenAI (BMA) runs OpenAI's Codex agent loop as a managed capability on Amazon Bedrock, so you can build and run stateful, long-running agents while keeping inference and session state on Amazon Bedrock and tool execution on compute you control. Learn what an agent is and create your first agent and session.",
+        "content": "With Amazon Bedrock Managed Agents for OpenAI (BMA), you can build and run stateful, long-running agents with OpenAI models. Inference and session state stay on Amazon Bedrock, tool execution stays on compute you control, and your existing identity and permissions apply.\n\nBuilding an agent usually means writing and running the agent loop, establishing a safe place for it to run code, and maintaining storage for its sessions. BMA provides that loop as a managed offering, running OpenAI’s Codex harness on Amazon Bedrock.\n\nIn this post, we explain what an agent is and show how BMA works through one representative example: an invoice that initially arrives 15% over its approved purchase order. An agent checks it, then checks it again in the same session when the supplier later corrects it. Then, we walk you through starting your first agent and session .\n\nWhat an agent is, and why run it managed\n\nA model answers a single question. An agent works through a task: it asks the model for the next step, takes that step with a tool, reads the result, and repeats until the task is done. Around that loop are the parts that make an agent yours:\n\nInstructions that describe the job.\n\nSkills: reusable instructions the agent loads when a task needs them.\n\nTools exposed by Model Context Protocol (MCP) servers.\n\nThe execution environment where the agent runs commands.\n\nThe AWS Identity and Access Management (IAM) roles that limit what it can reach.\n\nWith BMA, you create an agent with these, such as an invoice checker. Each invoice gets its own session , the ongoing conversation, and each message you send, such as “Should we pay this?”, starts a turn .\n\nFigure 1 shows these parts and which of them BMA runs for you.\n\nFigure 1: The anatomy of an agent\n\nBuilding the loop yourself takes more than a prompt. You need to write and host the loop, store sessions, trim context as history grows, run tools safely, recover from interruptions, and wire in authentication and audit. Teams end up rebuilding the same plumbing for every agent, and it gets harder in production, where agents run continuously for hours and touch real systems.\n\nWith BMA, the agent loop is managed and run by AWS. You can then focus on what makes the agent yours and helps you achieve your business objectives: instructions, tools, the environment, and its limits.\n\nWhen to use BMA\n\nBMA is a good fit for agent work that takes many steps. Use it when you want AWS to run the harness and you want to keep control of your tools and data.\n\nLong-running, multi-step tasks. Agents that make many tool calls over minutes or hours, such as investigating a codebase, processing documents, or reviewing contracts. Sessions are durable, so an agent can pick up where it stopped, even days later.\n\nAWS identity, data, and audit. Inference and session state stay on Amazon Bedrock, and commands run in an environment you control, next to your files. Requests are authorized with IAM and signed with AWS Signature Version 4 (SigV4) instead of an API key, and you can record them in AWS CloudTrail.\n\nA familiar API. The API follows OpenAI’s Agents API, so teams that already build with OpenAI can bring their existing patterns.\n\nWhat BMA manages for you\n\nBMA runs the Codex harness, the agent loop behind OpenAI’s Codex products, as a managed capability on Amazon Bedrock. The harness is the software around the model that turns a request into finished work, and it’s tailored to how OpenAI models reason, manage context, and use tools. With BMA, you choose the model and provide the instructions and tools. BMA runs the rest, so you don’t build or operate your own orchestration or session stores.\n\nHarness capability\nWhat it does for you\n\nAgent loop\nCalls the model, runs the tool or command it asks for, feeds the results back, and repeats until the turn is done.\n\nSession state\nKeeps each conversation on the service, so the agent carries context across turns, hours, or days. Use one session per unit of work that shares context, such as one invoice or one support case. Start a new session for unrelated work, because context doesn’t carry over between sessions.\n\nContext compaction\nCondenses a growing history so long-running work keeps fitting in the model’s context window, the amount it can consider in one request.\n\nSubagent orchestration\nSplits independent tasks among subagents that run in parallel, then combines their results. Optional: turn it on with multi_agent in the agent configuration.\n\nTool coordination\nRoutes each tool call to your execution environment, a local MCP server, or through AgentCore gateway, a capability of Amazon Bedrock AgentCore, and returns the result to the model.\n\nSkills\nDiscovers skill folders that contain a SKILL.md file and applies them when a task calls for them.\n\nSteering\nThe agent can take new direction mid-turn without starting over. You can also cancel a running turn.\n\nHow it works\n\nBMA runs the agent loop, calls the model, and stores the conversation. When the agent needs to run commands or use local tools, it uses an execution environment that you provide. A small process called the exec server ( codex exec-server ) connects your environment to BMA using an outbound connection, so it does not need inbound ports. The agent can also call remote MCP tools through Amazon Bedrock AgentCore gateway, with or without an execution environment.\n\nFigure 2: BMA architecture, with numbers that match the following turn steps\n\nA turn runs like this:\n\nYour application signs a request to the regional Amazon Bedrock endpoint ( bedrock.<region>.amazonaws.com/openai/v1 ) to create a session or submit a message.\n\nBMA assumes the session role and calls the OpenAI model on Amazon Bedrock.\n\nWhen the model asks to run a command or a local tool, BMA sends it to the exec server in your execution environment. Remote MCP tools go through AgentCore gateway instead and don’t need an execution environment.\n\nThe command or tool runs and returns its output. BMA feeds it back to the model and repeats until the turn ends.\n\nYour application streams events as the turn runs, then reads the durable items.\n\nThe session and your workspace files have separate lifecycles.\n\nKey concepts\n\nThe following table defines the terms used in the rest of this post.\n\nConcept\nWhat it is\n\nAgent\nThe reusable configuration: model, instructions, tools, and the IAM role it runs as. Create it once and start sessions from its ID.\n\nSession\nA conversation with an agent that BMA stores: its turns, its items, and the execution environment it uses, if any. It takes a copy of the agent’s configuration when you create it and lasts until you delete it.\n\nTurn\nThe work done in response to one message: reasoning, tool calls, and output.\n\nExecution environment\n(Optional) The compute where commands and local tools run, with a workspace directory.\n\nExec server\nA process that runs inside the execution environment. It opens an outbound connection to the BMA endpoint, signed with SigV4, and runs the commands and local tools BMA sends it.\n\nItems and events\nItems are the durable record of a session (messages, reasoning summaries, command executions, MCP tool calls). Events stream progress while a turn runs.\n\nSession role\nThe IAM role that BMA assumes to call the model. You set it on the agent with role_arn .\n\nChoosing an execution environment\n\nAn execution environment is optional. The following table compares the three options and when to use each.\n\nEnvironment\nWhat you provide\nUse it when\n\nNone\nNothing\nThe agent only needs to converse, return structured output, or work with images, or its tools are all remote MCP tools reached through AgentCore gateway. No local commands or code run, because there is no workspace.\n\nSelf-hosted\nA host, a workspace, network access, and a running exec server\nYou want to use an existing developer machine, container, or compute fleet.\n\nAgentCore runtime\nAn AgentCore runtime that contains the exec server\nYou want AWS managed compute and storage for the environment, in…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "SteerGen uses temporal logic to stop agents from painted-into-a-corner tool calls",
+      "summary": "A common failure mode in multi-step agents is executing premature, irreversible actions that violate domain constraints later in the trajectory. SteerGen addresses this by introducing write-once temporal data logic (WO-TDL), an extension of linear temporal logic that tracks data dependencies and checks whether a proposed tool call still permits a policy-compliant path to completion. Because check algorithms are precomputed, online monitoring can reject invalid actions and synthesize corrective guidance—such as prerequisites or alternative arguments—before an agent commits. Evaluated on τ^2-bench and MANTRA, SteerGen's symbolic lookahead improved benchmark task-completion accuracy by up to 18.4 percentage points over top baselines.",
+      "why_it_matters": "Intercepting tool calls to verify temporal reachability beats relying on raw LLM planning or basic schema validation when steps are stateful and irreversible.",
+      "reason": "Introduces a data-temporal policy approach to prevent agents from taking tool actions that violate domain guardrails in future execution steps.",
+      "item": {
+        "key": "arxiv:2612.39241",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Don't Just Flag Errors, Show Models a Way Forward - SteerGen: Steering LLM agents with data-temporal policies",
+        "url": "https://huggingface.co/papers/2612.39241",
+        "discussion_url": null,
+        "published": "2026-12-28T00:00:00Z",
+        "summary": "Large language model (LLM) agents increasingly perform tasks such as resolving customer support requests and making bookings. These tasks require agents to follow domain-specific policies across multiple tool calls. Existing guardrails can miss the future consequences of proposed actions, and many offer little guidance after a rejection. This leaves the model with little context for correcting its mistake, often leading to task abandonment or repeated errors. We aim to steer the model away from these failures through corrective feedback. To this end, we design a declarative policy language, write-once temporal data logic (WO-TDL), for expressing rules about the order of actions and relationships between their data values. Our design builds on the observation that important facts, such as an authenticated user identity or an order price, often remain fixed throughout a transaction. We prove that, for every WO-TDL policy, we can decide whether a proposed action preserves the possibility of a policy-compliant completion. We precompute these checks to make online monitoring efficient. When an action is rejected, our algorithms generate actionable feedback, including alternative…",
+        "content": "Don't Just Flag Errors, Show Models a Way Forward - SteerGen: Steering LLM agents with data-temporal policies\nAbstract\nA declarative temporal policy language with precomputed checks and corrective feedback steers LLM agents toward policy-compliant task completion, improving accuracy on benchmarks.\nLarge language model (LLM) agents increasingly perform tasks such as resolving customer support requests and making bookings. These tasks require agents to follow domain-specific policies across multiple tool calls. Existing guardrails can miss the future consequences of proposed actions, and many offer little guidance after a rejection. This leaves the model with little context for correcting its mistake, often leading to task abandonment or repeated errors. We aim to steer the model away from these failures through corrective feedback. To this end, we design a declarative policy language, write-once temporal data logic (WO-TDL), for expressing rules about the order of actions and relationships between their data values. Our design builds on the observation that important facts, such as an authenticated user identity or an order price, often remain fixed throughout a transaction. We prove that, for every WO-TDL policy, we can decide whether a proposed action preserves the possibility of a policy-compliant completion. We precompute these checks to make online monitoring efficient. When an action is rejected, our algorithms generate actionable feedback, including alternative arguments, short sequences of prerequisite actions, and explanations of when a desired action is impossible. We also extend our approach to adversarial tool responses, deciding whether the agent can guarantee a compliant ending regardless of which tool responses the environment chooses. We implement these techniques in SteerGen and evaluate it on τ^2-bench and MANTRA using frontier GPT models and an open-weight model. SteerGen improves task-completion accuracy over the strongest baseline by up to 18.4 percentage points.\nCommunity\n- LLM agents can be shortsighted. They may commit to actions, such as placing an erroneous order, before realizing that they can no longer recover. SteerGen’s symbolic monitoring engine gives the model lookahead before it commits, helping it anticipate future policy violations and steer away from them.\n- We design WO-TDL, a declarative policy language that extends linear temporal logic (LTL) with data dependencies across tool calls. It solves the lookahead problem for tool-calling agents. For any policy written in WO-TDL, we can algorithmically determine whether a proposed action would make it impossible to complete the task without violating the policy.\n- More importantly, we can generate corrective feedback that helps the model recover, including short sequences of policy-compliant actions. Our approach combines symbolic automata with write-once registers, making both reachability and adversarial reachability games decidable and enabling efficient checks at runtime.\nSome of the expensive mistakes in construction aren't bad work. They're good work done too early, like a wall closed up before the inspection that had to come first. Checking whether a step still leaves a way to finish is the right question to ask before the step, not after. I like that a rejection comes back with the missing steps, too. A good super does that instead of only saying no. Were there tasks where the list of missing steps got long enough that handing it to a person made more sense?\nWhen does SteerGen check an action?\nSteerGen intercepts each proposed tool call before it runs. It checks whether the agent could still finish the task in compliance with the policy if it took that action. In your example, it will flag the missing inspection while the wall is still open.\nDid the list of missing steps ever get long enough that handing off to a person made more sense?\nWe didn’t see that in our experiments. The frontier models, particularly the recent GPT Sol models, were good at using the feedback to correct their mistakes.\nWhat about undoing an earlier action?\nFor reversible actions, we could extend SteerGen to suggest ways to undo earlier steps. Our main goal was to catch mistakes before the agent commits to an action it can’t reliably undo, such as permanently deleting a file or sending a request to a remote service.\nGet this paper in your agent:\nhf papers read 2612.39241 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 15.0,
+        "comments": 3,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Claude Desktop trojan controversy hits Hacker News",
+      "summary": "A thread alleging that an Anthropic engineer confirmed placing a trojan in Claude Desktop reached the Hacker News front page. Aside from related community posts debating how to verify local binaries and discuss alternatives, specific technical details, corroborating commit logs, or official post-mortems are sparse in the available submission material. Without deeper documentation, the exact nature and mechanism of the reported behavior remain unverified.",
+      "why_it_matters": "Desktop agent wrappers running native code with elevated local privileges require strict supply-chain scrutiny.",
+      "reason": "Details a critical supply-chain and security controversy surrounding an undocumented binary behavior in Anthropic's Claude Desktop application.",
+      "item": {
+        "key": "twitter.com/addyosmani/status/2137276318526148657",
+        "source": "Hacker News front page",
+        "tags": [
+          "community"
+        ],
+        "title": "Anthropic engineer confirms putting a trojan in Claude Desktop",
+        "url": "https://twitter.com/addyosmani/status/2137276318526148657",
+        "discussion_url": "https://news.ycombinator.com/item?id=51080837",
+        "published": "2026-12-28T02:32:15Z",
+        "summary": "Comments",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": [
+        {
+          "key": "github.com/LayoutXML/Umber-Finch-check",
+          "source": "Hacker News front page",
+          "tags": [
+            "community"
+          ],
+          "title": "Check if Claude's trojan ran on your device",
+          "url": "https://github.com/LayoutXML/Umber-Finch-check",
+          "discussion_url": "https://news.ycombinator.com/item?id=51093851",
+          "published": "2026-12-28T20:36:56Z",
+          "summary": "Comments",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        },
+        {
+          "key": "de-claude.net/",
+          "source": "Hacker News front page",
+          "tags": [
+            "community"
+          ],
+          "title": "Time to DeClaude",
+          "url": "https://de-claude.net/",
+          "discussion_url": "https://news.ycombinator.com/item?id=51093837",
+          "published": "2026-12-28T20:36:07Z",
+          "summary": "Comments",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        }
+      ]
+    },
+    {
+      "headline": "Mistral prompts credential rotations following November Vibe sandbox breach",
+      "summary": "Mistral AI has notified customers to rotate credentials after discovering unauthorized third-party access to temporary Vibe sandboxes created on November 3 and 4, 2026. The compromise affected environments running Vibe Code and Vibe Work, potentially exposing uploaded source repositories, session logs, and any API secrets active during the incident window. Mistral confirmed the intrusion was contained within hours, the impacted instances were decommissioned, and services provisioned outside that specific two-day period were unaffected. This marks Mistral's second security disclosure this year following a supply-chain SDK tampering incident in May.",
+      "why_it_matters": "Any API keys or database tokens exposed in interactive LLM coding workspaces should be treated as compromised immediately.",
+      "reason": "Mistral's security breach and required credential rotation directly affects teams routing production traffic through their API endpoints.",
+      "item": {
+        "key": "bleepingcomputer.com/news/security/mistral-ai-urges-vibe-sandbox-users-to-rotate-creds-after-breach",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Mistral AI discloses breach, asks users to rotate credentials",
+        "url": "https://www.bleepingcomputer.com/news/security/mistral-ai-urges-vibe-sandbox-users-to-rotate-creds-after-breach/",
+        "discussion_url": "https://news.ycombinator.com/item?id=51091536",
+        "published": "2026-12-28T18:06:20Z",
+        "summary": "",
+        "content": "Paris-based artificial intelligence (AI) company Mistral AI notified customers of a security breach after attackers accessed their Vibe sandboxes in early November.\nMistral began emailing affected customers on December 24, urging them to revoke or rotate any secrets or credentials that may have been stored in their temporary Vibe environments.\n\"Our investigation has just confirmed unauthorized access by an unidentified third party to a limited number of Vibe sandboxes created on 3 and 4 November 2026. Only sandboxes that were active during the attack could be reached; those created before or after were not,\" Mistral said.\n\"We cannot confirm precisely which data was present in each sandbox or what was actually copied. Depending on your usage, tasks and configurations, this may include your source code (GitHub repositories), files uploaded to Vibe, the content and history of your Vibe sessions, including the information they contain.\"\nThe AI company advised affected customers to review their accounts for suspicious activity and noted that information shared with Vibe after November 4 is not affected.\nWhile Mistral has yet to share how many customers were affected by the incident and has not attributed the attack, a Mistral spokesperson told BleepingComputer the attack was contained within hours, and the compromised sandboxes were decommissioned.\n\"Mistral responded to a security incident affecting Vibe sandboxes used by Vibe Code and Vibe Work - a very minor part of our infrastructure. The unauthorized third-party access was contained within hours: stolen credentials were revoked and all affected sandbox environments decommissioned,\" the spokesperson said.\n\"Affected customers are being notified directly. An independent investigation was conducted with the relevant authorities, and we have taken the necessary measures to secure and strengthen our platform.\"\nThis is Mistral's second breach disclosed since the start of the year. In May, the AI firm also confirmed that threat actors compromised a codebase management system after the Mini Shai-Hulud software supply-chain campaign claimed by the TeamPCP extortion gang.\nMistral AI told BleepingComputer at the time that TeamPCP contaminated some of its software development kit (SDK) packages, but said that the attackers didn't compromise hosted services, managed user data, or its research and testing environments.\nFounded in April 2023 by former researchers at Google DeepMind and Meta, Mistral is now Europe's leading artificial intelligence company, reaching a $24 billion valuation in late 2026.\n3,000 AI builds later, ask us anything\nOn December 15th, join Eoin Hinchy, our co-founder and CEO; Martin Moroney, our Head of AI Transformation; and Christina Troy, our Sr. Manager, IT for an open conversation about what worked, what didn't, and what we learned along the way.\nBring your questions and get candid insights!\nRegister and ask your question",
+        "score": 143.0,
+        "comments": 24,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "SHINE harness benchmarks spoken mid-trajectory intent shifts without resets",
+      "summary": "Handling in-flight user corrections is tricky because agents must adapt without resetting physical or contextual state back to zero. The Talk2Switch benchmark and SHINE harness evaluate this problem across continuous execution by combining role-specific wording, planning, verification, and recovery agents over a shared, time-indexed scene memory. Using a recursive self-improvement pipeline to collect failure-guided demonstrations, the authors fine-tuned a π_{0.5} executor model. The combined architecture increased the instruction success rate on the non-reset LIBERO-Goal-Switch benchmark by 63.83 absolute percentage points over baseline π_{0.5}.",
+      "why_it_matters": "Rigid agent state machines often choke when a user changes their mind halfway through an action sequence; testing dynamic recovery without state wipes is the right benchmark design.",
+      "reason": "Proposes a benchmark and interactive harness specifically designed to evaluate how robustly agents dynamically adapt plans to mid-trajectory user intent shifts.",
+      "item": {
+        "key": "arxiv:2612.37610",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Speak, Plan, Switch: A Benchmark and Interactive Agent Harness for Acting on Evolving User Intent",
+        "url": "https://huggingface.co/papers/2612.37610",
+        "discussion_url": null,
+        "published": "2026-12-28T00:00:00Z",
+        "summary": "When users speak to revise ongoing tasks, robots must plan from the state left by prior actions and switch tasks without resetting the environment. Existing vision-language-action (VLA) task-switching methods typically lack spoken interaction, while audio-conditioned robotic systems remain limited in accounting for interaction history and physical constraints. We introduce Talk2Switch, a benchmark comprising LIBERO-Goal-Switch for non-reset task switching and Audio-Switch for spoken interaction. We define Instruction Success Rate (Instr. SR), measuring whether the revised goal is achieved and all specified execution constraints are satisfied, and Interaction Success Rate (Inter. SR), measuring correct task-management actions or answers to spoken requests. We propose SHINE (Scene-memory Harness for Interaction and Non-reset Execution), an interactive agent harness whose wording, planning, verification, and recovery agents use role-specific prompts and shared time-indexed scene memory to guide a VLA executor. We further develop a recursive self-improvement (RSI) pipeline that refines demonstration collection through failure feedback, providing data to adapt the VLA executor to…",
+        "content": "Speak, Plan, Switch: A Benchmark and Interactive Agent Harness for Acting on Evolving User Intent\nAbstract\nTalk2Switch and SHINE let robots respond to spoken task revisions without resetting the environment, using shared scene memory and self-improvement to raise instruction and interaction success.\nWhen users speak to revise ongoing tasks, robots must plan from the state left by prior actions and switch tasks without resetting the environment. Existing vision-language-action (VLA) task-switching methods typically lack spoken interaction, while audio-conditioned robotic systems remain limited in accounting for interaction history and physical constraints. We introduce Talk2Switch, a benchmark comprising LIBERO-Goal-Switch for non-reset task switching and Audio-Switch for spoken interaction. We define Instruction Success Rate (Instr. SR), measuring whether the revised goal is achieved and all specified execution constraints are satisfied, and Interaction Success Rate (Inter. SR), measuring correct task-management actions or answers to spoken requests. We propose SHINE (Scene-memory Harness for Interaction and Non-reset Execution), an interactive agent harness whose wording, planning, verification, and recovery agents use role-specific prompts and shared time-indexed scene memory to guide a VLA executor. We further develop a recursive self-improvement (RSI) pipeline that refines demonstration collection through failure feedback, providing data to adapt the VLA executor to non-reset task switching. With a fine-tuned π_{0.5} executor, SHINE improves Instr. SR on LIBERO-Goal-Switch by 63.83% (absolute) over the original π_{0.5}. On Audio-Switch, SHINE improves Inter. SR by 41.19% (absolute) over the ASR+Agent baseline for spoken interaction.\nCommunity\nTable 2 already has a useful control. The ASR row runs your fine-tuned π0.5 without the agents, and SHINE leads it by 20 points in Instr. SR on goal revision. Table 1's 63.83 is on other episodes, against a π0.5 that never trained on switching demos. Could you add the fine-tuned one, run direct, to Table 1?\nGet this paper in your agent:\nhf papers read 2612.37610 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 30.0,
+        "comments": 2,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Obs2Act synthesizes reusable perception tools and strategy memory from execution errors",
+      "summary": "Rather than relying strictly on fixed tools or endless in-context trajectory summaries, the Obs2Act framework splits agent experience into strategic text memory and executable code primitives. Subtask goals, decisions, and verification results post to a shared Blackboard, keeping prompt history compact by replacing raw multi-image contexts with structured state handoffs. Retrospective post-episode evaluations then refine planning lessons while a tool-maker agent consolidates or repairs programmatic perception routines. In physical robotic experiments, three rounds of co-evolution improved manipulation task success by 40 percentage points while slashing context input tokens by over 80%.",
+      "why_it_matters": "Allowing an agent harness to generate, validate, and store its own programmatic inspection tools creates a cleaner path to self-improvement than merely stuffing raw execution traces into prompts.",
+      "reason": "Explores techniques for agents to iteratively synthesize, refine, and retain executable tool primitives from environment feedback rather than relying on static tool definitions.",
+      "item": {
+        "key": "arxiv:2612.40783",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Obs2Act: Co-Evolving Reusable Tools and Task Experience from Structured Execution Feedback",
+        "url": "https://huggingface.co/papers/2612.40783",
+        "discussion_url": null,
+        "published": "2026-12-28T00:00:00Z",
+        "summary": "Reusing execution experience is valuable in embodied manipulation because it lets agents improve across episodes without exploring from scratch. However, existing agentic methods mostly summarize past trajectories as text while keeping sensing and control primitives fixed, leaving agents unable to compute 3D geometry or contact criteria across vision, tactile, and force feedback. In long-horizon manipulation, raw multi-turn visual logs also inflate context and obscure whether failures stem from upstream planning errors or local perceptual defects. Here we present Obs2Act, a co-evolution framework that separates execution experience by function into a text memory for task strategies and validated, self-checking executable tools for perception. During execution, a shared Blackboard records the goal, key observations, decision, actions, and verification outcome of each subtask, forwarding compact state cues instead of multi-image histories. After each episode, a retrospective review traces across these records to distill planning shortfalls into text lessons and guide a tool maker to consolidate or repair perception tools. Across three real-robot tasks, three co-evolution rounds…",
+        "content": "Obs2Act: Co-Evolving Reusable Tools and Task Experience from Structured Execution Feedback\nAbstract\nObs2Act co-evolves text-based strategic memory with self-checking executable perception tools via a shared Blackboard, improving long-horizon embodied manipulation success and efficiency without parameter updates.\nReusing execution experience is valuable in embodied manipulation because it lets agents improve across episodes without exploring from scratch. However, existing agentic methods mostly summarize past trajectories as text while keeping sensing and control primitives fixed, leaving agents unable to compute 3D geometry or contact criteria across vision, tactile, and force feedback. In long-horizon manipulation, raw multi-turn visual logs also inflate context and obscure whether failures stem from upstream planning errors or local perceptual defects. Here we present Obs2Act, a co-evolution framework that separates execution experience by function into a text memory for task strategies and validated, self-checking executable tools for perception. During execution, a shared Blackboard records the goal, key observations, decision, actions, and verification outcome of each subtask, forwarding compact state cues instead of multi-image histories. After each episode, a retrospective review traces across these records to distill planning shortfalls into text lessons and guide a tool maker to consolidate or repair perception tools. Across three real-robot tasks, three co-evolution rounds improve overall success by 40 percentage points and reduce amortized tokens per successful trial by 44.3% over a text-memory baseline. Once frozen, the evolved stores maintain robustness under camera and object shifts, transfer zero-shot to unseen visuotactile tasks, and raise Qwen3.8 Flash Next success by 60 percentage points on contact-rich insertion. Furthermore, structured Blackboard handoff reduces context input tokens by over 80% without losing failure-attribution or occluded-state accuracy. These findings indicate that coupling symbolic strategic memory with programmatic perception allows embodied agents to accumulate and generalize manipulation skills without parameter updates.\nCommunity\nObs2Act, a co-evolution framework that separates execution experience by function into a text memory for task strategies and validated, self-checking executable tools for perception.\nThe separation between text lessons for planning and executable perception tools seems like the key design choice here, since it gives failures somewhere concrete to go instead of just accumulating in a trajectory summary. I am curious how the retrospective step decides attribution when both are plausible, for example when a tool returns a confident but wrong pose and the planner then makes a reasonable decision on bad state. Does the Blackboard verification outcome ever force a tool repair even when the subtask ultimately succeeds, or are repairs only triggered by failures? That matters for silent errors, which are usually the ones that pollute memory in systems like this. It would also be interesting to know whether the 80% token reduction holds once the tool library grows, or whether tool selection itself starts eating the savings.\nGet this paper in your agent:\nhf papers read 2612.40783 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 11.0,
+        "comments": 2,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "llama.cpp fixes sliding window cache recycling during slot save/restore",
+      "summary": "Release b13791 fixes an issue in llama.cpp where restoring diverged prompt slots failed when using sliding window attention with `--swa-full`. Although the cache allocation was full-sized under that flag, `find_slot` continued recycling cells outside the active window and `state_write` skipped them, forcing full re-processing of restored slots that diverged deeper than the window limit. The update introduces a `swa_keep_all` flag checked across both recycling paths in `find_slot` and serialization routines, ensuring preserved prefixes outside the window remain reusable without altering attention masking.",
+      "why_it_matters": "This patch prevents silent cache misses and expensive prompt reprocessing when managing branching agent sessions or speculative branches on SWA models.",
+      "reason": "Fixes a sliding window attention cache recycling bug in llama.cpp to ensure complete state restoration across diverged prompt slots.",
+      "item": {
+        "key": "github.com/ggml-org/llama.cpp/releases/tag/b13791",
+        "source": "llama.cpp releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "b13791",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13791",
+        "discussion_url": null,
+        "published": "2026-12-29T00:01:10Z",
+        "summary": "kv-cache : keep all SWA cells with --swa-full for slot save/restore ( #34469 )\n\nWith --swa-full the SWA cache is full-size, but find_slot still recycles cells outside the window and state_write skips them, so a restored slot that diverges deeper than the window is fully re-processed. Add swa_keep_all, set by llama_kv_cache_iswa when swa_full is on, and check it in both recycling paths of find_slot and in state_write. The attention mask is unchanged.\n\nAdd a server test: with --swa-full and a 64-token window, a restored slot reuses a prefix that ends outside the window.\n\nAssisted-by: Claude Code\n\nWebsite:\n\nhttps://llama.app\n\nAttestations:\n\nhttps://github.com/ggml-org/llama.cpp/attestations/88109611\n\nmacOS/iOS:\n\nmacOS Apple Silicon (arm64)\n\nmacOS Apple Silicon (arm64, KleidiAI enabled) DISABLED\n\niOS XCFramework\n\nLinux:\n\nUbuntu x64 (CPU)\n\nUbuntu arm64 (CPU)\n\nUbuntu 24.04 s390x (CPU)\n\nUbuntu 26.04 s390x (CPU)\n\nUbuntu 26.04 s390x (zDNN)\n\nUbuntu x64 (Vulkan)\n\nUbuntu arm64 (Vulkan)\n\nUbuntu x64 (CUDA 12) - CUDA 12.8 libraries\n\nUbuntu x64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu arm64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu x64 (ROCm 10.0) DISABLED\n\nUbuntu x64 (OpenVINO)\n\nUbuntu x64 (SYCL…",
+        "content": "Repository navigation\nb13791\nPre-release\n      Pre-release\n    \nkv-cache : keep all SWA cells with --swa-full for slot save/restore (#34469)\nWith --swa-full the SWA cache is full-size, but find_slot still recycles cells outside the window and state_write skips them, so a restored slot that diverges deeper than the window is fully re-processed. Add swa_keep_all, set by llama_kv_cache_iswa when swa_full is on, and check it in both recycling paths of find_slot and in state_write. The attention mask is unchanged.\nAdd a server test: with --swa-full and a 64-token window, a restored slot reuses a prefix that ends outside the window.\nAssisted-by: Claude Code\nWebsite:\nAttestations:\nmacOS/iOS:\n- macOS Apple Silicon (arm64)\n- macOS Apple Silicon (arm64, KleidiAI enabled) DISABLED\n- iOS XCFramework\nLinux:\n- Ubuntu x64 (CPU)\n- Ubuntu arm64 (CPU)\n- Ubuntu 24.04 s390x (CPU)\n- Ubuntu 26.04 s390x (CPU)\n- Ubuntu 26.04 s390x (zDNN)\n- Ubuntu x64 (Vulkan)\n- Ubuntu arm64 (Vulkan)\n- Ubuntu x64 (CUDA 12) - CUDA 12.8 libraries\n- Ubuntu x64 (CUDA 13) - CUDA 13.5 libraries\n- Ubuntu arm64 (CUDA 13) - CUDA 13.5 libraries\n- Ubuntu x64 (ROCm 10.0) DISABLED\n- Ubuntu x64 (OpenVINO)\n- Ubuntu x64 (SYCL FP32)\n- Ubuntu x64 (SYCL FP16)\n- Linux arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\nAndroid:\nWindows:\nopenEuler:\n- DISABLED\n- openEuler x86 (310p)\n- openEuler x86 (910b, ACL Graph)\n- openEuler aarch64 (310p)\n- openEuler aarch64 (910b, ACL Graph)\nUI:",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    }
+  ],
+  "quick_hits": [
+    {
+      "line": "llama.cpp release b13792 fixes OpenCL Flash Attention crashes on Intel GPUs for context windows of 2048 tokens and above.",
+      "item": {
+        "key": "github.com/ggml-org/llama.cpp/releases/tag/b13792",
+        "source": "llama.cpp releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "b13792",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13792",
+        "discussion_url": null,
+        "published": "2026-12-29T00:17:38Z",
+        "summary": "opencl : fix flash attention on Intel GPUs with a context of 2048 or more ( #36129 )\n\nWebsite:\n\nhttps://llama.app\n\nAttestations:\n\nhttps://github.com/ggml-org/llama.cpp/attestations/88114481\n\nmacOS/iOS:\n\nmacOS Apple Silicon (arm64)\n\nmacOS Apple Silicon (arm64, KleidiAI enabled) DISABLED\n\niOS XCFramework\n\nLinux:\n\nUbuntu x64 (CPU)\n\nUbuntu arm64 (CPU)\n\nUbuntu 24.04 s390x (CPU)\n\nUbuntu 26.04 s390x (CPU)\n\nUbuntu 26.04 s390x (zDNN)\n\nUbuntu x64 (Vulkan)\n\nUbuntu arm64 (Vulkan)\n\nUbuntu x64 (CUDA 12) - CUDA 12.8 libraries\n\nUbuntu x64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu arm64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu x64 (ROCm 10.0) DISABLED\n\nUbuntu x64 (OpenVINO)\n\nUbuntu x64 (SYCL FP32)\n\nUbuntu x64 (SYCL FP16)\n\nLinux arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\n\nAndroid:\n\nAndroid arm64 (CPU)\n\nAndroid arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\n\nWindows:\n\nWindows x64 (CPU)\n\nWindows arm64 (CPU)\n\nWindows arm64 (OpenCL Adreno)\n\nWindows x64 (CUDA 12) - CUDA 12.4 DLLs\n\nWindows x64 (CUDA 13) - CUDA 13.5 DLLs\n\nWindows arm64 (CUDA 13) - CUDA 13.5 DLLs\n\nWindows x64 (Vulkan)\n\nWindows arm64 (Vulkan + OpenCL Adreno)\n\nWindows x64 (OpenVINO)\n\nWindows x64…",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "NumericBridge introduces tooling to trace and resolve numerical divergence and parameter update mismatches when migrating LLMs between GPU and NPU hardware stacks.",
+      "item": {
+        "key": "arxiv:2612.41334",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "NumericBridge: Mitigating Numerical Discrepancies in Existing GPU and NPU Stacks at Scale",
+        "url": "https://huggingface.co/papers/2612.41334",
+        "discussion_url": null,
+        "published": "2026-12-28T00:00:00Z",
+        "summary": "Moving large language models between existing GPU and NPU stacks can change their predictions and parameter updates. For AI infrastructure engineers, reproducing, diagnosing, and fixing these discrepancies across software versions can be time-consuming. Users with limited NPU experience may be unsure what to change when their results differ from a GPU baseline. We introduce NumericBridge, an open-source framework for diagnosing and mitigating numerical discrepancies across inference, supervised fine-tuning, and reinforcement learning. Given a single natural-language request, an agent can autonomously adapt both environments, run experiments, identify the cause, implement and verify a fix, and draft an upstream pull request. We also establish an open community where developers extend shared cases with new measurements, tests, and fixes that agents can reuse in later investigations. By December 2026, the NumericBridge community had documented 1,109 cases, 677 issues, and 279 validated repairs. Contributors had also submitted 45 pull and merge requests to 21 upstream projects, with three already merged.",
+        "content": "",
+        "score": 14.0,
+        "comments": 2,
+        "also_in": []
+      }
+    },
+    {
+      "line": "The OWASP Top 10 for LLMs v2.0 and NIST AI 600-1 compliance kits have released CLI tooling to assist with vendor procurement audits.",
+      "item": {
+        "key": "github.com/Aligned-Institute/owasp-llm-procurement-checklist",
+        "source": "Hacker News front page",
+        "tags": [
+          "community"
+        ],
+        "title": "OWASP LLM v2.0 and NIST AI 600-1 vendor procurement kit and CLI",
+        "url": "https://github.com/Aligned-Institute/owasp-llm-procurement-checklist",
+        "discussion_url": "https://news.ycombinator.com/item?id=51093486",
+        "published": "2026-12-28T20:15:36Z",
+        "summary": "Comments",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "A new interpretability paper demonstrates that behavioral traits like persona conditioning leave decodable semantic traces in model activations even when generated text never mentions the trait.",
+      "item": {
+        "key": "arxiv:2612.40074",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Love an Elephant, Write Larger Numbers: Subliminal Traces Carry the Meaning of a Trait",
+        "url": "https://huggingface.co/papers/2612.40074",
+        "discussion_url": null,
+        "published": "2026-12-28T00:00:00Z",
+        "summary": "Language models leave hidden traces of their traits in data that never mention them. These traces are usually described as statistical patterns with no semantic relation to the trait. Here we show that they carry what the trait means, and that the meaning can be read from the data. We told Qwen3-4B and Llama-3.2-3B that they love one of 28 animals and asked them only to continue lists of three-digit numbers. The heavier the animal, the larger the numbers (r = 0.69 and 0.63 with log body weight). With no animal named, huge things raised the numbers and tiny things lowered them, and emotions, colours and weather were ordered by their warmth and intensity. A preference trained into the weights left a distinct trace for each animal but no order by weight. The order comes from knowledge that the models already hold. In their vocabulary, animal names lie by weight between the words for small and for big things. The sentence about the animal moves the model's state along this axis, and in the last layers the state turns toward large numbers. In Qwen this step passes through a few late attention heads, whereas in Llama the signal arrives by mid-network and the last MLP writes most of it…",
+        "content": "",
+        "score": 10.0,
+        "comments": 1,
+        "also_in": []
+      }
+    },
+    {
+      "line": "UniVA-Skill proposes a structured agent harness coordinating multi-step planning, craft consistency, and client brief adherence for commercial video production workflows.",
+      "item": {
+        "key": "arxiv:2612.37753",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "UniVA-Skill: A Full-Stack Agent Harness for Video Production Automation",
+        "url": "https://huggingface.co/papers/2612.37753",
+        "discussion_url": null,
+        "published": "2026-12-28T00:00:00Z",
+        "summary": "Video models can now render shots that hold up in an advertisement or a short film. A single prompt still rarely yields a film that a client would accept. Commercial work must follow the brief, keep production craft consistent across shots, and remain accountable and editable after delivery. We present UniVA-Skill, an open-source full-stack harness that equips the UniVA Plan-Act agent for this kind of production. The harness packages production knowledge as 99 Skills and seven Pipelines over 33 media tools. One protocol serves coding agents, a resumable service, and a Web timeline editor. Two mechanisms carry a creator's decisions from brief to film. Skill-to-Workflow Planning turns the brief into a storyboard for review, an execution contract with frozen prompts, and checks for the output. Approval-Bound Execution lets a media call run only if it matches the plan version that a person approved. In two paired Seedance 2.5 examples, the planned films meet 16 of 16 brief criteria and direct generations meet 11 of 16. Only the planned films show the pursuit across cuts and the camera entering a noodle bar. The same records also locate a failure. At 12.75 s, the chase film cuts within…",
+        "content": "",
+        "score": 6.0,
+        "comments": 1,
+        "also_in": []
+      }
+    },
+    {
+      "line": "NVIDIA's Nemotron-Labs-Dory2.0-4B has been published in GGUF format for llama.cpp inference.",
+      "item": {
+        "key": "huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF",
+        "source": "HF Trending Models",
+        "tags": [
+          "models"
+        ],
+        "title": "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF (text-generation)",
+        "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF",
+        "discussion_url": null,
+        "published": null,
+        "summary": "Trending model. Task: text-generation. Library: llama.cpp. Created 2026-12-22. 533 likes, 148800 downloads.",
+        "content": "",
+        "score": 345.0,
+        "comments": null,
+        "also_in": []
+      }
+    }
+  ],
+  "sign_off": "May your tool calls stay deterministic and your cache slots never evict early.",
+  "slow_day_note": "",
+  "headlines": [
+    {
+      "kicker": "Security incident",
+      "headline": "Mistral AI Discloses Breach and Urges Credential Rotation",
+      "blurb": "Mistral AI disclosed a security breach and is advising users to rotate their credentials.",
+      "item": {
+        "key": "bleepingcomputer.com/news/security/mistral-ai-urges-vibe-sandbox-users-to-rotate-creds-after-breach",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Mistral AI discloses breach, asks users to rotate credentials",
+        "url": "https://www.bleepingcomputer.com/news/security/mistral-ai-urges-vibe-sandbox-users-to-rotate-creds-after-breach/",
+        "discussion_url": "https://news.ycombinator.com/item?id=51091536",
+        "published": "2026-12-28T18:06:20Z",
+        "summary": "",
+        "content": "",
+        "score": 143.0,
+        "comments": 24,
+        "also_in": []
+      }
+    },
+    {
+      "kicker": "Agent infrastructure",
+      "headline": "AWS Bedrock Previews Managed Agents for OpenAI Codex",
+      "blurb": "The service runs OpenAI's Codex agent loop as a managed capability, keeping session state on Bedrock while tool execution stays on user compute.",
+      "item": {
+        "key": "aws.amazon.com/blogs/machine-learning/introducing-amazon-bedrock-managed-agents-for-openai-preview",
+        "source": "AWS Machine Learning",
+        "tags": [
+          "infra"
+        ],
+        "title": "Introducing Amazon Bedrock Managed Agents for OpenAI (preview)",
+        "url": "https://aws.amazon.com/blogs/machine-learning/introducing-amazon-bedrock-managed-agents-for-openai-preview/",
+        "discussion_url": null,
+        "published": "2026-12-28T17:08:11Z",
+        "summary": "Amazon Bedrock Managed Agents for OpenAI (BMA) runs OpenAI's Codex agent loop as a managed capability on Amazon Bedrock, so you can build and run stateful, long-running agents while keeping inference and session state on Amazon Bedrock and tool execution on compute you control. Learn what an agent is and create your first agent and session.",
+        "content": "With Amazon Bedrock Managed Agents for OpenAI (BMA), you can build and run stateful, long-running agents with OpenAI models. Inference and session state stay on Amazon Bedrock, tool execution stays on compute you control, and your existing identity and permissions apply.\n\nBuilding an agent usually means writing and running the agent loop, establishing a safe place for it to run code, and maintaining storage for its sessions. BMA provides that loop as a managed offering, running OpenAI’s Codex harness on Amazon Bedrock.\n\nIn this post, we explain what an agent is and show how BMA works through one representative example: an invoice that initially arrives 15% over its approved purchase order. An agent checks it, then checks it again in the same session when the supplier later corrects it. Then, we walk you through starting your first agent and session .\n\nWhat an agent is, and why run it managed\n\nA model answers a single question. An agent works through a task: it asks the model for the next step, takes that step with a tool, reads the result, and repeats until the task is done. Around that loop are the parts that make an agent yours:\n\nInstructions that describe the job.\n\nSkills: reusable instructions the agent loads when a task needs them.\n\nTools exposed by Model Context Protocol (MCP) servers.\n\nThe execution environment where the agent runs commands.\n\nThe AWS Identity and Access Management (IAM) roles that limit what it can reach.\n\nWith BMA, you create an agent with these, such as an invoice checker. Each invoice gets its own session , the ongoing conversation, and each message you send, such as “Should we pay this?”, starts a turn .\n\nFigure 1 shows these parts and which of them BMA runs for you.\n\nFigure 1: The anatomy of an agent\n\nBuilding the loop yourself takes more than a prompt. You need to write and host the loop, store sessions, trim context as history grows, run tools safely, recover from interruptions, and wire in authentication and audit. Teams end up rebuilding the same plumbing for every agent, and it gets harder in production, where agents run continuously for hours and touch real systems.\n\nWith BMA, the agent loop is managed and run by AWS. You can then focus on what makes the agent yours and helps you achieve your business objectives: instructions, tools, the environment, and its limits.\n\nWhen to use BMA\n\nBMA is a good fit for agent work that takes many steps. Use it when you want AWS to run the harness and you want to keep control of your tools and data.\n\nLong-running, multi-step tasks. Agents that make many tool calls over minutes or hours, such as investigating a codebase, processing documents, or reviewing contracts. Sessions are durable, so an agent can pick up where it stopped, even days later.\n\nAWS identity, data, and audit. Inference and session state stay on Amazon Bedrock, and commands run in an environment you control, next to your files. Requests are authorized with IAM and signed with AWS Signature Version 4 (SigV4) instead of an API key, and you can record them in AWS CloudTrail.\n\nA familiar API. The API follows OpenAI’s Agents API, so teams that already build with OpenAI can bring their existing patterns.\n\nWhat BMA manages for you\n\nBMA runs the Codex harness, the agent loop behind OpenAI’s Codex products, as a managed capability on Amazon Bedrock. The harness is the software around the model that turns a request into finished work, and it’s tailored to how OpenAI models reason, manage context, and use tools. With BMA, you choose the model and provide the instructions and tools. BMA runs the rest, so you don’t build or operate your own orchestration or session stores.\n\nHarness capability\nWhat it does for you\n\nAgent loop\nCalls the model, runs the tool or command it asks for, feeds the results back, and repeats until the turn is done.\n\nSession state\nKeeps each conversation on the service, so the agent carries context across turns, hours, or days. Use one session per unit of work that shares context, such as one invoice or one support case. Start a new session for unrelated work, because context doesn’t carry over between sessions.\n\nContext compaction\nCondenses a growing history so long-running work keeps fitting in the model’s context window, the amount it can consider in one request.\n\nSubagent orchestration\nSplits independent tasks among subagents that run in parallel, then combines their results. Optional: turn it on with multi_agent in the agent configuration.\n\nTool coordination\nRoutes each tool call to your execution environment, a local MCP server, or through AgentCore gateway, a capability of Amazon Bedrock AgentCore, and returns the result to the model.\n\nSkills\nDiscovers skill folders that contain a SKILL.md file and applies them when a task calls for them.\n\nSteering\nThe agent can take new direction mid-turn without starting over. You can also cancel a running turn.\n\nHow it works\n\nBMA runs the agent loop, calls the model, and stores the conversation. When the agent needs to run commands or use local tools, it uses an execution environment that you provide. A small process called the exec server ( codex exec-server ) connects your environment to BMA using an outbound connection, so it does not need inbound ports. The agent can also call remote MCP tools through Amazon Bedrock AgentCore gateway, with or without an execution environment.\n\nFigure 2: BMA architecture, with numbers that match the following turn steps\n\nA turn runs like this:\n\nYour application signs a request to the regional Amazon Bedrock endpoint ( bedrock.<region>.amazonaws.com/openai/v1 ) to create a session or submit a message.\n\nBMA assumes the session role and calls the OpenAI model on Amazon Bedrock.\n\nWhen the model asks to run a command or a local tool, BMA sends it to the exec server in your execution environment. Remote MCP tools go through AgentCore gateway instead and don’t need an execution environment.\n\nThe command or tool runs and returns its output. BMA feeds it back to the model and repeats until the turn ends.\n\nYour application streams events as the turn runs, then reads the durable items.\n\nThe session and your workspace files have separate lifecycles.\n\nKey concepts\n\nThe following table defines the terms used in the rest of this post.\n\nConcept\nWhat it is\n\nAgent\nThe reusable configuration: model, instructions, tools, and the IAM role it runs as. Create it once and start sessions from its ID.\n\nSession\nA conversation with an agent that BMA stores: its turns, its items, and the execution environment it uses, if any. It takes a copy of the agent’s configuration when you create it and lasts until you delete it.\n\nTurn\nThe work done in response to one message: reasoning, tool calls, and output.\n\nExecution environment\n(Optional) The compute where commands and local tools run, with a workspace directory.\n\nExec server\nA process that runs inside the execution environment. It opens an outbound connection to the BMA endpoint, signed with SigV4, and runs the commands and local tools BMA sends it.\n\nItems and events\nItems are the durable record of a session (messages, reasoning summaries, command executions, MCP tool calls). Events stream progress while a turn runs.\n\nSession role\nThe IAM role that BMA assumes to call the model. You set it on the agent with role_arn .\n\nChoosing an execution environment\n\nAn execution environment is optional. The following table compares the three options and when to use each.\n\nEnvironment\nWhat you provide\nUse it when\n\nNone\nNothing\nThe agent only needs to converse, return structured output, or work with images, or its tools are all remote MCP tools reached through AgentCore gateway. No local commands or code run, because there is no workspace.\n\nSelf-hosted\nA host, a workspace, network access, and a running exec server\nYou want to use an existing developer machine, container, or compute fleet.\n\nAgentCore runtime\nAn AgentCore runtime that contains the exec server\nYou want AWS managed compute and storage for the environment, in…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "kicker": "Spatial AI",
+      "headline": "Unified MLLM Merges Streaming Spatial Reasoning and Geometry",
+      "blurb": "A native multimodal model combines real-time 3D geometry recovery with streaming spatial reasoning over video streams.",
+      "item": {
+        "key": "arxiv:2612.41456",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "One Native MLLM to Unify Streaming Spatial Reasoning and Reconstruction",
+        "url": "https://huggingface.co/papers/2612.41456",
+        "discussion_url": null,
+        "published": "2026-12-28T00:00:00Z",
+        "summary": "Answering spatial questions about a video stream requires understanding its geometry, and recovering depth and camera pose makes this understanding explicit. Yet 3D reconstruction models only recover geometry without reasoning, whereas multimodal large language models (MLLMs) output no or only partial geometry, or rely on a separate 3D module. We present Uspace, a native MLLM that unifies streaming spatial reasoning and 3D reconstruction. In a single causal pass over the incoming video, prediction heads decode per-frame dense depth and camera pose directly from the MLLM's hidden states, while the model draws on the same states to answer questions and decide when to respond as frames arrive. Uspace thus requires no external geometry module, as the MLLM itself serves as the online 3D reconstructor. Since online geometry relies on correspondence across frames while standard ViTs process frames independently, we introduce StreamLink, which adds early temporal modeling to the vision encoder and links each frame to past frames before its tokens enter the LLM. We train Uspace on a mixture of geometric and spatial instruction data, and find that geometric supervision in turn improves…",
+        "content": "",
+        "score": 84.0,
+        "comments": 2,
+        "also_in": []
+      }
+    }
+  ],
+  "sources": [
+    {
+      "name": "Hacker News (AI)",
+      "ok": true,
+      "fetched": 50,
+      "kept": 25,
+      "error": ""
+    },
+    {
+      "name": "Hacker News front page",
+      "ok": true,
+      "fetched": 30,
+      "kept": 29,
+      "error": ""
+    },
+    {
+      "name": "Lobsters (AI)",
+      "ok": true,
+      "fetched": 25,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "HF Daily Papers",
+      "ok": true,
+      "fetched": 30,
+      "kept": 11,
+      "error": ""
+    },
+    {
+      "name": "HF Trending Models",
+      "ok": true,
+      "fetched": 20,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "Hugging Face Blog",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "OpenAI News",
+      "ok": true,
+      "fetched": 1492,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google DeepMind",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google AI Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Google Gemini Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google Research",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Anthropic News",
+      "ok": true,
+      "fetched": 301,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Anthropic Research",
+      "ok": true,
+      "fetched": 220,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Meta AI",
+      "ok": true,
+      "fetched": 88,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Mistral AI",
+      "ok": true,
+      "fetched": 102,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Microsoft Research",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "NVIDIA Developer",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "AWS Machine Learning",
+      "ok": true,
+      "fetched": 20,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "Cloudflare AI",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "PyTorch",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "vLLM releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "llama.cpp releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Ollama releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Transformers releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Triton releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "LangChain releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "BAIR Blog",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Simon Willison",
+      "ok": true,
+      "fetched": 30,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Lilian Weng",
+      "ok": true,
+      "fetched": 53,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Sebastian Raschka",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Eugene Yan",
+      "ok": true,
+      "fetched": 217,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Chip Huyen",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Ars Technica",
+      "ok": true,
+      "fetched": 20,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "The Verge (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 4,
+      "error": ""
+    },
+    {
+      "name": "MIT Technology Review (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    }
+  ],
+  "stats": {
+    "window_start": "2026-12-26T00:52:19.912300Z",
+    "candidates": 88,
+    "triaged": 88,
+    "enriched": 5,
+    "headline_candidates": 92,
+    "model": "gemini/gemini-3.8-flash",
+    "served_by": [
+      "gemini-3.7-flash (key 1)",
+      "gemini-3.7-flash (key 1)",
+      "gemini-3.7-flash (key 1)"
+    ],
+    "seconds": 840.2,
+    "usage": {
+      "calls": 3,
+      "input_tokens": 24197,
+      "output_tokens": 7198,
+      "cost_usd": 0.04514
+    }
+  }
+}

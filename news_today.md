@@ -1,77 +1,94 @@
-# Tainted Agent Handoffs, Top-K Logits, and SIMT JSON
+# Identity-Aware MCP, Managed Codex Loops, and Temporal Guardrails
 
-*2026-12-27 · 6 stories*
+*2026-12-28 · 8 stories*
 
-![Top AI stories for 2026-12-27](https://coronring.github.io/NewsRing/today.png)
+![Top AI stories for 2026-12-28](https://coronring.github.io/NewsRing/today.png)
 
-Today's selection focuses heavily on agent reliability and systems plumbing: hardening multi-agent boundaries against prompt infection, profiling memory-free top-k sampling in llama.cpp, and exploring GPU-native token parsing. We also look at the stark failure modes of long-horizon self-evolving agent architectures and activation-level safety monitors.
+Today's queue is heavy on production agent plumbing: AWS is rolling out enterprise identity patterns for MCP alongside managed OpenAI Codex harnesses, while researchers are tackling lookahead policy enforcement to keep multi-step tool calls on the rails. On the infrastructure and ops side, Mistral deals with a sandbox breach and llama.cpp cleans up sliding window cache slot restoration.
 
 ## Across AI today
 
-- **Frontier AI Reaches Laptop Models in 11 Months** Capabilities from frontier AI systems now arrive in laptop-sized open models approximately 11 months later. ([epoch.ai](https://epoch.ai/data-insights/laptop-open-models-eci-gap))
-- **Nvidia AI Chips Use Up to 9% of Global EUV Capacity** Nvidia's AI processors now account for 6 to 9 percent of world EUV capacity, up from just 1 percent in 2023. ([epoch.ai](https://epoch.ai/data-insights/nvidia-euv-capacity-share))
-- **Why Evicting Attention Sinks Breaks Hybrid LLMs** Evicting historical KV entries while keeping valid recurrent states drives hybrid language models into severe repetition loops. ([huggingface.co](https://huggingface.co/papers/2612.32186))
+- **Mistral AI Discloses Breach and Urges Credential Rotation** Mistral AI disclosed a security breach and is advising users to rotate their credentials. ([bleepingcomputer.com](https://www.bleepingcomputer.com/news/security/mistral-ai-urges-vibe-sandbox-users-to-rotate-creds-after-breach/))
+- **AWS Bedrock Previews Managed Agents for OpenAI Codex** The service runs OpenAI's Codex agent loop as a managed capability, keeping session state on Bedrock while tool execution stays on user compute. ([aws.amazon.com](https://aws.amazon.com/blogs/machine-learning/introducing-amazon-bedrock-managed-agents-for-openai-preview/))
+- **Unified MLLM Merges Streaming Spatial Reasoning and Geometry** A native multimodal model combines real-time 3D geometry recovery with streaming spatial reasoning over video streams. ([huggingface.co](https://huggingface.co/papers/2612.41456))
 
-## 1. MASIF treats inter-agent payloads as opaque pointers to stop prompt infection
+## 1. WEX routes enterprise MCP tool traffic through identity-aware Bedrock gateways
 
-When agents pass context to one another, single-agent taint tracking tends to strip untrusted labels, letting indirect prompt injections cascade across entire workflows as routine collaboration. The authors propose MASIF, which addresses this by storing untrusted payloads in an external global variable store as opaque references, enforcing schema-based validation boundaries on untrusted agents, and tracking global data taints. Across the new multi-agent Massette benchmark based on AgentDojo, MASIF suppressed multi-hop prompt infections down to a 0.6% attack success rate, dropping to 0% when enforcing an additional per-tool argument rule. It turns out treating inter-agent messaging like an untrusted RPC layer with explicit handles works considerably better than passing raw strings between models.
+Financial technology firm WEX published details on how it governs internal Model Context Protocol (MCP) access across roughly 6,500 employees and heterogeneous agents using Amazon Bedrock AgentCore. Rather than relying on shared service accounts or managing custom routing infrastructure, the gateway anchors trust to Okta via custom JWT authorization and evaluates tool calls against Cedar policies before routing to target MCP servers or REST APIs. Downstream requests execute on-behalf-of signed-in users using per-user token vaults or via dedicated agent identities, with Lambda interceptors managing identity mapping. The pattern moves authorization enforcement out of individual agent implementations into a centralized, auditable control point.
 
-**Why it matters:** If you build multi-agent architectures, passing free-form text between agents is a massive security liability; this work formalizes reference-passing and schema boundaries as structural mitigation.
+**Why it matters:** If you are exposing real internal APIs to agents via MCP, centralized on-behalf-of token exchange and externalized policy evaluation are far safer than scattering long-lived credentials across individual agent configs.
 
-[huggingface.co](https://huggingface.co/papers/2612.37946) · via HF Daily Papers
+[aws.amazon.com](https://aws.amazon.com/blogs/machine-learning/how-wex-built-a-shared-identity-aware-mcp-gateway-for-people-and-agents-with-amazon-bedrock-agentcore/) · via AWS Machine Learning
 
-## 2. llama.cpp cuts sampling latency by pulling top-k straight from raw logits
+## 2. AWS launches managed Codex agent harnesses with local execution for OpenAI models
 
-Release b13735 of llama.cpp introduces a fast path that pulls top-k candidate tokens directly from raw logits without creating intermediate allocations or candidate buffers. The pull request passes `k` directly into `set_logits` and preserves tied logits along the accelerated path. On Gemma 3 270M rounded to f16 with k = 40, per-token sampling time dropped from 486 µs to 105 µs (compared to 283 µs without the fast path). It is a tidy, mechanical optimization that shaves non-trivial overhead off constrained local inference runs.
+Amazon Bedrock Managed Agents for OpenAI (BMA) introduces a managed runtime for stateful agent workflows using OpenAI models. While Bedrock manages inference, durable session state, context compaction, and subagent orchestration using OpenAI's Codex harness, tool execution runs on the customer's own compute via an outbound-only `codex exec-server` daemon or over remote MCP gateways. Interactions mirror the OpenAI Agents API, and access control is governed with standard AWS IAM roles and SigV4 signing rather than static API keys. The architecture keeps persistent execution state in Bedrock while sandboxing arbitrary command execution within customer-owned network boundaries.
 
-**Why it matters:** For small, latency-sensitive local models driving tool-calling loops, sampling overhead often dominates token generation time, making zero-allocation logit operations an easy win.
+**Why it matters:** It isolates the compute boundary cleanly: AWS operates the tedious context-trimming and multi-turn state loop, while your sensitive code and file execution remain strictly inside your own private environment.
 
-[github.com](https://github.com/ggml-org/llama.cpp/releases/tag/b13735) · [github.com](https://github.com/ggml-org/llama.cpp/releases/tag/b13734) · via llama.cpp releases
+[aws.amazon.com](https://aws.amazon.com/blogs/machine-learning/introducing-amazon-bedrock-managed-agents-for-openai-preview/) · via AWS Machine Learning
 
-## 3. Organizational AGI claims coordination gains, then faceplants on production SQL
+## 3. SteerGen uses temporal logic to stop agents from painted-into-a-corner tool calls
 
-This paper attempts to reframe autonomous systems by modeling agents as persistent, self-evolving organizations equipped with shared memory, dynamic roles, and adaptive coordination graphs. Across 210 benchmark configurations, the authors report that self-rewriting orchestration and adaptive communication lifted baseline task performance substantially. However, the architecture severely degrades once long-horizon coherence is tested: production SQL benchmark accuracy collapsed from 91.2% down to 21.3%, and eight-run consistency fell below 25%. While dynamic teamwork structures sound promising in theory, compounding errors across persistent execution state remain an unsolved disaster.
+A common failure mode in multi-step agents is executing premature, irreversible actions that violate domain constraints later in the trajectory. SteerGen addresses this by introducing write-once temporal data logic (WO-TDL), an extension of linear temporal logic that tracks data dependencies and checks whether a proposed tool call still permits a policy-compliant path to completion. Because check algorithms are precomputed, online monitoring can reject invalid actions and synthesize corrective guidance—such as prerequisites or alternative arguments—before an agent commits. Evaluated on τ^2-bench and MANTRA, SteerGen's symbolic lookahead improved benchmark task-completion accuracy by up to 18.4 percentage points over top baselines.
 
-**Why it matters:** The paper provides useful data on where self-modifying, long-running agent harnesses break down under compounding tool errors and memory drift.
+**Why it matters:** Intercepting tool calls to verify temporal reachability beats relying on raw LLM planning or basic schema validation when steps are stateful and irreversible.
 
-[huggingface.co](https://huggingface.co/papers/2612.31967) · via HF Daily Papers
+[huggingface.co](https://huggingface.co/papers/2612.39241) · via HF Daily Papers
 
-## 4. JSON Huang: parsing structured JSON on GPUs via prefix scans
+## 4. Claude Desktop trojan controversy hits Hacker News
 
-A new technical write-up introduces an algorithm for parsing JSON documents entirely on GPUs using Rust via a library called pleasant. The approach reformulates the inherently sequential task of tracking string literals and bracket nesting into SIMT-friendly primitives like parallel map and Brent-Kung prefix scans. Threads first categorize bytes into tokens and calculate nesting depths across reduction trees, ultimately assembling a validated token tape conforming to RFC 8259 without host round-trips. While comparative throughput against simdjson is still being benchmarked, the parallel state-machine formulation is a creative systems approach to structured data ingestion.
+A thread alleging that an Anthropic engineer confirmed placing a trojan in Claude Desktop reached the Hacker News front page. Aside from related community posts debating how to verify local binaries and discuss alternatives, specific technical details, corroborating commit logs, or official post-mortems are sparse in the available submission material. Without deeper documentation, the exact nature and mechanism of the reported behavior remain unverified.
 
-**Why it matters:** Offloading strict JSON validation and token parsing directly to the GPU could eventually reduce host bottlenecks in high-throughput structured decoding and tool-validation pipelines.
+**Why it matters:** Desktop agent wrappers running native code with elevated local privileges require strict supply-chain scrutiny.
 
-[chunkofcoal.com](http://chunkofcoal.com/posts/gpu-json/) · [discussion](https://news.ycombinator.com/item?id=51075712) · via Hacker News front page
+[twitter.com](https://twitter.com/addyosmani/status/2137276318526148657) · [discussion](https://news.ycombinator.com/item?id=51080837) · [github.com](https://github.com/LayoutXML/Umber-Finch-check) · [de-claude.net](https://de-claude.net/) · via Hacker News front page
 
-## 5. SafeJev-9B monitors safety behaviors via target activation vectors in a single pass
+## 5. Mistral prompts credential rotations following November Vibe sandbox breach
 
-Rather than relying on output inspection or spinning up multiple separate classifier probes, SafeJev-9B monitors frozen models by compressing target activations once and answering a batch of diagnostic yes/no questions. Tested against Llama-3.3-70B, the monitor achieved an overall mean AUROC of 0.768, primarily driven by a dramatic improvement in detecting knowledge denial (0.873 versus 0.378 for prompted probes). Evaluating five behavioral questions together took 69.7 ms compared to 320.9 ms for separate passes, while activation extraction added only 1.2 ms to the base model's 59.5 ms forward pass. It delivers a practical trade-off, though performance on forced-choice evaluation tasks remained essentially near chance at 0.541.
+Mistral AI has notified customers to rotate credentials after discovering unauthorized third-party access to temporary Vibe sandboxes created on November 3 and 4, 2026. The compromise affected environments running Vibe Code and Vibe Work, potentially exposing uploaded source repositories, session logs, and any API secrets active during the incident window. Mistral confirmed the intrusion was contained within hours, the impacted instances were decommissioned, and services provisioned outside that specific two-day period were unaffected. This marks Mistral's second security disclosure this year following a supply-chain SDK tampering incident in May.
 
-**Why it matters:** Using a unified activation reader to check multiple safety attributes simultaneously offers an alternative to costly LLM-as-a-judge monitoring layers in production runtimes.
+**Why it matters:** Any API keys or database tokens exposed in interactive LLM coding workspaces should be treated as compromised immediately.
 
-[huggingface.co](https://huggingface.co/papers/2612.37326) · via HF Daily Papers
+[bleepingcomputer.com](https://www.bleepingcomputer.com/news/security/mistral-ai-urges-vibe-sandbox-users-to-rotate-creds-after-breach/) · [discussion](https://news.ycombinator.com/item?id=51091536) · via Hacker News (AI)
 
-## 6. DeepMind hardens Gemini against cryptanalysis while keeping defenders unblocked
+## 6. SHINE harness benchmarks spoken mid-trajectory intent shifts without resets
 
-Following recent government warnings urging migration to post-quantum cryptography, Google DeepMind announced dedicated safeguards on its Gemini Carbon and Neon models targeting cryptanalytic misuse. The guardrails are tuned to block prompts attempting to weaken computational hardness assumptions, shrink complexity gaps, or break production cryptographic schemes. DeepMind emphasized that defensive tasks—such as auditing code, formal protocol verification via AlphaProof Code, and porting libraries to post-quantum algorithms—remain permitted. They openly acknowledged that dual-use cryptographic guardrails inevitably risk triggering false-positive refusals, though refinements are ongoing.
+Handling in-flight user corrections is tricky because agents must adapt without resetting physical or contextual state back to zero. The Talk2Switch benchmark and SHINE harness evaluate this problem across continuous execution by combining role-specific wording, planning, verification, and recovery agents over a shared, time-indexed scene memory. Using a recursive self-improvement pipeline to collect failure-guided demonstrations, the authors fine-tuned a π_{0.5} executor model. The combined architecture increased the instruction success rate on the non-reset LIBERO-Goal-Switch benchmark by 63.83 absolute percentage points over baseline π_{0.5}.
 
-**Why it matters:** For security-focused harnesses, model-level cryptographic restrictions represent another frontier of dual-use guardrails that can unexpectedly trip up automated defensive analysis.
+**Why it matters:** Rigid agent state machines often choke when a user changes their mind halfway through an action sequence; testing dynamic recovery without state wipes is the right benchmark design.
 
-[deepmind.google](https://deepmind.google/blog/dedicated-cryptanalysis-safeguards-for-gemini/) · [discussion](https://news.ycombinator.com/item?id=51074534) · via Hacker News front page
+[huggingface.co](https://huggingface.co/papers/2612.37610) · via HF Daily Papers
+
+## 7. Obs2Act synthesizes reusable perception tools and strategy memory from execution errors
+
+Rather than relying strictly on fixed tools or endless in-context trajectory summaries, the Obs2Act framework splits agent experience into strategic text memory and executable code primitives. Subtask goals, decisions, and verification results post to a shared Blackboard, keeping prompt history compact by replacing raw multi-image contexts with structured state handoffs. Retrospective post-episode evaluations then refine planning lessons while a tool-maker agent consolidates or repairs programmatic perception routines. In physical robotic experiments, three rounds of co-evolution improved manipulation task success by 40 percentage points while slashing context input tokens by over 80%.
+
+**Why it matters:** Allowing an agent harness to generate, validate, and store its own programmatic inspection tools creates a cleaner path to self-improvement than merely stuffing raw execution traces into prompts.
+
+[huggingface.co](https://huggingface.co/papers/2612.40783) · via HF Daily Papers
+
+## 8. llama.cpp fixes sliding window cache recycling during slot save/restore
+
+Release b13791 fixes an issue in llama.cpp where restoring diverged prompt slots failed when using sliding window attention with `--swa-full`. Although the cache allocation was full-sized under that flag, `find_slot` continued recycling cells outside the active window and `state_write` skipped them, forcing full re-processing of restored slots that diverged deeper than the window limit. The update introduces a `swa_keep_all` flag checked across both recycling paths in `find_slot` and serialization routines, ensuring preserved prefixes outside the window remain reusable without altering attention masking.
+
+**Why it matters:** This patch prevents silent cache misses and expensive prompt reprocessing when managing branching agent sessions or speculative branches on SWA models.
+
+[github.com](https://github.com/ggml-org/llama.cpp/releases/tag/b13791) · via llama.cpp releases
 
 ## Quick hits
 
-- LangChain Core 1.9.7 patches `BaseTool.args` to default to empty properties and bumps mypy to 2.5. ([github.com](https://github.com/langchain-ai/langchain/releases/tag/langchain-core%3D%3D1.9.7))
-- Simon Willison flags Armin Ronacher's year-end post reviewing the current fragmentation and architectural hurdles of agentic engineering. ([simonwillison.net](https://simonwillison.net/2026/Dec/27/endings-and-beginnings/))
-- Multivac-RSI introduces a mediated loop-and-gate framework designed to evaluate and run general recursive self-improvement algorithms. ([huggingface.co](https://huggingface.co/papers/2612.39353))
-- Nvidia released Nemotron-Labs-Cascade-3-30B-A3B on Hugging Face, climbing trending charts for text generation. ([huggingface.co](https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B))
-- The DESA paper proposes an energy-based spectral allocation method to merge RL-tuned expert models without ballooning inference latency. ([huggingface.co](https://huggingface.co/papers/2612.39741))
+- llama.cpp release b13792 fixes OpenCL Flash Attention crashes on Intel GPUs for context windows of 2048 tokens and above. ([github.com](https://github.com/ggml-org/llama.cpp/releases/tag/b13792))
+- NumericBridge introduces tooling to trace and resolve numerical divergence and parameter update mismatches when migrating LLMs between GPU and NPU hardware stacks. ([huggingface.co](https://huggingface.co/papers/2612.41334))
+- The OWASP Top 10 for LLMs v2.0 and NIST AI 600-1 compliance kits have released CLI tooling to assist with vendor procurement audits. ([github.com](https://github.com/Aligned-Institute/owasp-llm-procurement-checklist))
+- A new interpretability paper demonstrates that behavioral traits like persona conditioning leave decodable semantic traces in model activations even when generated text never mentions the trait. ([huggingface.co](https://huggingface.co/papers/2612.40074))
+- UniVA-Skill proposes a structured agent harness coordinating multi-step planning, craft consistency, and client brief adherence for commercial video production workflows. ([huggingface.co](https://huggingface.co/papers/2612.37753))
+- NVIDIA's Nemotron-Labs-Dory2.0-4B has been published in GGUF format for llama.cpp inference. ([huggingface.co](https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF))
 
-Keep your agent messaging typed and your logits unallocated.
+May your tool calls stay deterministic and your cache slots never evict early.
 
 ---
 
 Written by [NewsRing](https://github.com/CoronRing/NewsRing). Get your own feed, in your own tone.
 
-<sub>34 of 35 sources read; failed: Mistral AI (HTTP 503). 85 candidates, 85 reviewed, gemini/gemini-3.8-flash, 173s, 3 model calls, $0.0523.</sub>
+<sub>35 of 35 sources read. 88 candidates, 88 reviewed, gemini/gemini-3.8-flash, 840s, 3 model calls, $0.0451.</sub>
