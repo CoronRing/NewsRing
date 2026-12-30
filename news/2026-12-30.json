@@ -1,0 +1,608 @@
+{
+  "date": "2026-12-30",
+  "generated_at": "2026-12-30T22:48:57.683730Z",
+  "title": "Daily Digest: Multi-Agent Serving, Weight Patching, and Tarpits",
+  "intro": "Today's selection focuses on optimizing agent systems at both the serving and training levels. We examine prefix-aware multi-agent co-location, targeted credit assignment for RL agents, and hardware-native kernels for giant open MoE models. Plus, a look at honeypots designed specifically to burn an attacking agent's token budget.",
+  "stories": [
+    {
+      "headline": "Cast Optimizes Multi-Agent Placement to Maximize KV Cache Reuse",
+      "summary": "Multi-agent orchestration frameworks frequently execute identifiable agents in loops, but traditional serving platforms lose prefix KV cache opportunities when placing agents across instances. Cast introduces a locality-aware co-location scheduler that uses a cost model to predict prefix retention, missed-prefill overhead, and shared step times across Mixture-of-Experts agents. By dynamically grouping complementary agents onto the same hardware instances, it maximizes prefix hits and expert weight sharing as workloads evolve. In benchmarks across four multi-agent workflows, Cast cut mean call latency by up to 44% and job completion times by up to 42% compared to Agentix.",
+      "why_it_matters": "For anyone running multi-agent topologies in production, agent placement strategy turns out to be as critical as inference runtime tuning for controlling latency and prefill costs.",
+      "reason": "Cast addresses a critical serving challenge in multi-agent orchestration by co-locating agents on hardware instances to maximize prefix KV cache reuse across repeated execution loops.",
+      "item": {
+        "key": "arxiv:2612.46239",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Cast: Locality-Aware Co-location for Efficient Multi-Agent LLM Serving",
+        "url": "https://huggingface.co/papers/2612.46239",
+        "discussion_url": null,
+        "published": "2026-12-30T00:00:00Z",
+        "summary": "Multi-agent systems repeatedly invoke identifiable agents over growing contexts, creating substantial opportunities for prefix KV reuse. Whether these opportunities become cache hits depends on which agents share a serving instance: their KV traffic determines prefix survival, and missed prefixes introduce prefill that delays co-located decoding. On Mixture-of-Experts models, the same grouping also determines expert-weight sharing. Therefore, agent placement changes both the work that the serving system must perform and its execution cost. We present Cast, which determines which agents to co-locate into serving-level agent groups using a cost model that jointly predicts prefix retention, missed-prefill demand, and shared step time from reusable agent profiles. Its runtime adapts placement as workloads change while preserving reusable KV. Across four multi-agent workflows, Cast reduces mean call latency by up to 44% and mean job completion time by up to 42% relative to Agentix.",
+        "content": "Cast: Locality-Aware Co-location for Efficient Multi-Agent LLM Serving\nAbstract\nMulti-agent systems repeatedly invoke identifiable agents over growing contexts, creating substantial opportunities for prefix KV reuse. Whether these opportunities become cache hits depends on which agents share a serving instance: their KV traffic determines prefix survival, and missed prefixes introduce prefill that delays co-located decoding. On Mixture-of-Experts models, the same grouping also determines expert-weight sharing. Therefore, agent placement changes both the work that the serving system must perform and its execution cost. We present Cast, which determines which agents to co-locate into serving-level agent groups using a cost model that jointly predicts prefix retention, missed-prefill demand, and shared step time from reusable agent profiles. Its runtime adapts placement as workloads change while preserving reusable KV. Across four multi-agent workflows, Cast reduces mean call latency by up to 44% and mean job completion time by up to 42% relative to Agentix.\nGet this paper in your agent:\nhf papers read 2612.46239 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 9.0,
+        "comments": 1,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "SWE-Xplorer Uses Iterative Tree Search to Outperform Single-Trajectory Coding Agents",
+      "summary": "Adding raw search budget to coding agents does not always improve patch quality, as unguided branches often repeat mistakes. SWE-Xplorer structures test-time compute through iterative tree search, combining equivalent code states across paths and guiding exploration via path scoring before running a final patch tournament. On SWE-bench Verified using gpt-5-mini, scaling search from three to five iterations raised accuracy from 54.6% to 61.4%, significantly outperforming prior tree-search framework SWE-Search. Notably, it achieved higher resolve rates than single-trajectory systems like Claude Code and OpenHands while spending 64.9% less on API costs than SWE-Search.",
+      "why_it_matters": "Demonstrates that structured, state-aware test-time compute allocation beats both naive trajectory sampling and heavy unguided tree search on coding benchmarks.",
+      "reason": "SWE-Xplorer provides a tree-search framework that systematically scales test-time compute for coding agents through structured search iterations.",
+      "item": {
+        "key": "arxiv:2612.44936",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "SWE-Xplorer: Scaling Coding Agents through Iterative Tree Search",
+        "url": "https://huggingface.co/papers/2612.44936",
+        "discussion_url": null,
+        "published": "2026-12-30T00:00:00Z",
+        "summary": "Test-time scaling is a promising way to improve LLM-based coding agents. However, giving a coding agent more steps or branches does not always improve its repairs. We present SWE-Xplorer, a tree-search framework that uses additional compute through repeated search iterations. Each iteration explores alternative paths, combines information from paths with the same code state, and selects the most promising paths to continue in the next iteration. Path scores guide exploration within each iteration, and a final tournament selects the best patch found during the search. On SWE-bench Verified (gpt-5-mini), increasing from three to five iterations improves SWE-Xplorer from 54.6% to 61.4%, while the prior tree-search framework SWE-Search improves from 54.2% to 54.8%. SWE-Xplorer achieves this higher accuracy with 64.9% lower reported API cost and 32.2% lower average runtime than SWE-Search. It achieves a higher resolved rate than strong single-trajectory agents-Claude Code and OpenHands-while costing less than either. Relative to its single-trajectory backbone (mini-SWE-agent), SWE-Xplorer improves resolved rate with all three evaluated models on both SWE-bench Verified and SWE-bench…",
+        "content": "SWE-Xplorer: Scaling Coding Agents through Iterative Tree Search\nAbstract\nSWE-Xplorer, a tree-search framework for LLM-based coding agents, improves repair accuracy by using additional compute for repeated search iterations, outperforming prior tree-search and single-trajectory agents at lower cost.\nTest-time scaling is a promising way to improve LLM-based coding agents. However, giving a coding agent more steps or branches does not always improve its repairs. We present SWE-Xplorer, a tree-search framework that uses additional compute through repeated search iterations. Each iteration explores alternative paths, combines information from paths with the same code state, and selects the most promising paths to continue in the next iteration. Path scores guide exploration within each iteration, and a final tournament selects the best patch found during the search. On SWE-bench Verified (gpt-5-mini), increasing from three to five iterations improves SWE-Xplorer from 54.6% to 61.4%, while the prior tree-search framework SWE-Search improves from 54.2% to 54.8%. SWE-Xplorer achieves this higher accuracy with 64.9% lower reported API cost and 32.2% lower average runtime than SWE-Search. It achieves a higher resolved rate than strong single-trajectory agents-Claude Code and OpenHands-while costing less than either. Relative to its single-trajectory backbone (mini-SWE-agent), SWE-Xplorer improves resolved rate with all three evaluated models on both SWE-bench Verified and SWE-bench Multilingual. These results show that SWE-Xplorer improves repair accuracy as more compute is allocated to additional search iterations. All our resources are open-sourced at https://mahirlabibdihan.github.io/SWE-Xplorer/.\nCommunity\nWe are excited to share our recent work titled \"SWE-Xplorer: Scaling Coding Agents through Iterative Tree Search\".\n📃 Paper: https://arxiv.org/abs/2612.44936\n💻 Code: https://github.com/kagnlp/SWE-Xplorer\n🏠 Homepage: https://mahirlabibdihan.github.io/SWE-Xplorer/\nGet this paper in your agent:\nhf papers read 2612.44936 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 10.0,
+        "comments": 1,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "FocalRL Repairs Long-Horizon Trajectories with Targeted Action Credit Assignment",
+      "summary": "Applying outcome-based reinforcement learning like GRPO to long-horizon agents suffers because uniform trajectory rewards penalize or reward every action equally regardless of where errors occurred. Empirical analysis shows that trajectory value shifts are heavily concentrated in a small fraction of consequential mistakes. FocalRL addresses this by using an LLM locator to identify failure points, generating repair rubrics, and sampling local trajectory continuations from restored states. When combined with full-trajectory rewards, a Qwen3.5-9B research agent trained with FocalRL reached 57.9% accuracy on BrowseComp under the same rollout budget.",
+      "why_it_matters": "Solves a primary failure mode of GRPO in multi-step agent training by replacing blunt trajectory-level rewards with localized credit assignment.",
+      "reason": "This paper addresses a core flaw in applying GRPO to long-horizon agent training by replacing uniform trajectory rewards with action-specific credit assignment.",
+      "item": {
+        "key": "arxiv:2612.37570",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Focal Credit Assignment for Ultra Long-Horizon Agentic Reinforcement Learning",
+        "url": "https://huggingface.co/papers/2612.37570",
+        "discussion_url": null,
+        "published": "2026-12-30T00:00:00Z",
+        "summary": "Training long-horizon large language model (LLM) agents with outcome-based reinforcement learning poses a credit-assignment challenge. GRPO assigns the same trajectory-level advantage to all actions, despite their different contributions to task success. Through a policy-gradient analysis, we identify two sources of mismatch between this trajectory-level advantage and the ideal action-specific credit: value shifts inherited from preceding history and stochasticity in subsequent interactions. Empirical analysis further reveals that sharp value changes are concentrated at a small fraction of actions. Motivated by these observations, we propose FocalRL, which tackles long-horizon credit assignment through local action repair. Specifically, an LLM-based locator first identifies consequential errors in failed trajectories and generates rubrics specifying the desired corrections. Then, we restore the interaction state before each identified error and sample bounded local continuations, which are evaluated against the repair rubrics. We combine these rubric-scored local groups with outcome-scored full-trajectory groups for policy optimization, providing targeted supervision that…",
+        "content": "Focal Credit Assignment for Ultra Long-Horizon Agentic Reinforcement Learning\nAbstract\nTraining long-horizon large language model (LLM) agents with outcome-based reinforcement learning poses a credit-assignment challenge. GRPO assigns the same trajectory-level advantage to all actions, despite their different contributions to task success. Through a policy-gradient analysis, we identify two sources of mismatch between this trajectory-level advantage and the ideal action-specific credit: value shifts inherited from preceding history and stochasticity in subsequent interactions. Empirical analysis further reveals that sharp value changes are concentrated at a small fraction of actions. Motivated by these observations, we propose FocalRL, which tackles long-horizon credit assignment through local action repair. Specifically, an LLM-based locator first identifies consequential errors in failed trajectories and generates rubrics specifying the desired corrections. Then, we restore the interaction state before each identified error and sample bounded local continuations, which are evaluated against the repair rubrics. We combine these rubric-scored local groups with outcome-scored full-trajectory groups for policy optimization, providing targeted supervision that mitigates history value offsets and reduces the influence of downstream stochasticity. Experimental results show that FocalRL outperforms GRPO and most related methods under same rollout budget on representative agentic search and coding benchmarks, including BrowseComp, GAIA, and SWE-bench Verified. Notably, our deep research agent built on Qwen3.5-9B achieves 57.9% accuracy on BrowseComp, setting a new state-of-the-art among sub-10B models. Our code is available at https://github.com/microsoft/FocalRL.\nCommunity\nGet this paper in your agent:\nhf papers read 2612.37570 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 17.0,
+        "comments": 1,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "LossSlice Speeds Up Multi-Turn Agent Training by Decoupling Context Reads from Updates",
+      "summary": "In multi-turn agent post-training, long tool outputs bloat sequence lengths even though only 9% to 15% of context tokens actually receive loss supervision. LossSlice leverages Shared-KV Transformer architectures by allowing upper decoder layers to read cached key-value context from lower layers while skipping gradient updates on unsupervised positions. Combined with context-parallel load balancing, this approach preserves exact gradient equivalence on read-only architectures while eliminating redundant backward computation. The optimization yields up to a 1.54x steady-state speedup during 32K LoRA training on 64 GPUs and accelerates online GRPO policy updates by 1.20x.",
+      "why_it_matters": "Exploits sparse loss supervision in agent interaction traces to drastically cut compute requirements for multi-turn SFT and RL post-training.",
+      "reason": "LossSlice optimizes multi-turn agent training by decoupling full-context attention access from token updates, exploiting the fact that under 15% of context positions contribute to loss.",
+      "item": {
+        "key": "arxiv:2612.46746",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "LossSlice: Decoupling Context Access from Token Updates in Shared-KV Transformers",
+        "url": "https://huggingface.co/papers/2612.46746",
+        "discussion_url": null,
+        "published": "2026-12-30T00:00:00Z",
+        "summary": "In multi-turn agent training, short actions alternate with long tool outputs. Only 9--15% of positions contribute to the loss in two agent corpora, yet later predictions can depend on the entire preceding context. We show that retaining access to this context does not require updating every position at every layer. In Shared-KV Transformers, upper layers can read keys and values (KV) computed by lower layers. We introduce LossSlice, which traces dependencies from supervised positions and distributes the remaining work across GPUs. When upper layers read context solely through shared KV, LossSlice preserves all parameter gradients while updating only supervised positions in those layers. On Gemma-4-E4B, this speeds up three epochs of fine-tuning by 1.47times on search and 1.37times on coding over full training. It also accelerates online GRPO policy updates by 1.20times. When upper layers also exchange local states, sensitivity to distant context persists even as the influence of local connections decays with distance. On DeepSeek-V4.1-Flash, replaying one window removes 94% of the post-tool prediction divergence caused by omitting local history and speeds up 32K LoRA updates by…",
+        "content": "LossSlice: Decoupling Context Access from Token Updates in Shared-KV Transformers\nAbstract\nLossSlice accelerates multi-turn agent fine-tuning and policy updates by updating only supervised positions in upper layers that access context through shared key-value states, while preserving gradients and enabling low-cost depth via repeated read-only layers.\nIn multi-turn agent training, short actions alternate with long tool outputs. Only 9--15% of positions contribute to the loss in two agent corpora, yet later predictions can depend on the entire preceding context. We show that retaining access to this context does not require updating every position at every layer. In Shared-KV Transformers, upper layers can read keys and values (KV) computed by lower layers. We introduce LossSlice, which traces dependencies from supervised positions and distributes the remaining work across GPUs. When upper layers read context solely through shared KV, LossSlice preserves all parameter gradients while updating only supervised positions in those layers. On Gemma-4-E4B, this speeds up three epochs of fine-tuning by 1.47times on search and 1.37times on coding over full training. It also accelerates online GRPO policy updates by 1.20times. When upper layers also exchange local states, sensitivity to distant context persists even as the influence of local connections decays with distance. On DeepSeek-V4.1-Flash, replaying one window removes 94% of the post-tool prediction divergence caused by omitting local history and speeds up 32K LoRA updates by 1.54times over full training. Our results suggest that looped Transformers can add depth at low training cost by repeating read-only layers under sparse supervision.\nCommunity\n⚡ Speeding up DeepSeek-V4.1-Flash post-training by >50% with a simple, architecture-aware training change!\nHi everyone! We are excited to share our new work, LossSlice — a post-training system optimization rooted in Shared-KV Transformer architectures, offering practical insights for future Model–System Co-design.\n💡 Core Idea\nIn multi-turn agent post-training, only 9–15% of tokens typically receive loss supervision, yet standard training still updates every token at every layer. LossSlice exploits Shared-KV architectures to decouple how much context a model reads from which tokens it updates:\n- Producer layers (lower layers, e.g., DeepSeek-V4.1-Flash's Causal Encoder) build and cache shared KV over the full sequence as usual.\n- Reader layers (upper layers, Decoder) trace dependencies backward from supervised loss positions—combined with distributed infra optimizations such as dynamic load balancing under context parallelism—to skip redundant computation on long tool outputs and other unsupervised tokens.\n🚀 Key Results\n- On 748B DeepSeek-V4.1-Flash (with bounded 1-window replay for its 128-token local SWA), 64-GPU LoRA post-training achieves up to 1.61× speedup (1.54× steady state at 32K) while matching full-history validation loss.\n- For architectures whose Reader layers have no local sliding-window writeback (read-only Shared-KV, such as Gemma-4), LossSlice is mathematically lossless with exact gradient equivalence (up to 1.47× on search SFT and 1.20× on online GRPO updates).\n🧠 Takeaway for Looped Transformers\nThis also informs model–system co-design for Looped Transformers (e.g., GLM-5.4, MiMiMo): under sparse supervision, placing loops in read-only Reader layers reduces the marginal training cost of adding depth to as low as 15% of full training.\n🔗 Code: https://github.com/ACEEE-1222/LossSlice\n🌐 Project Page: https://aceee-1222.github.io/LossSlice/\nHappy to answer any questions or discuss!\nGet this paper in your agent:\nhf papers read 2612.46746 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 16.0,
+        "comments": 1,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Trapman Is an Endless Honeypot Tarpit Designed to Drain Autonomous Attack Agents",
+      "summary": "As autonomous security agents begin crawling networks, traditional static honeypots fail to hold their attention or gather telemetry. Trapman is a zero-dependency honeynet tarpit that generates a deterministic, infinite network topology representing an invented freight company. It presents thirteen distinct service types leaking interconnected low-privilege clues, requiring agents to solve light scripting tasks without ever yielding actual administrative access. The entire environment is computed dynamically from a single secret seed, creating an endless maze that exhausts an attacker's LLM budget while logging session techniques.",
+      "why_it_matters": "Offers a clever defense against malicious AI agents by turning their own tool-use loops into infinite token-burning traps.",
+      "reason": "Trapman builds on-the-fly honeypot mazes and tarpits designed to trap autonomous AI attack agents and exhaust their token budgets.",
+      "item": {
+        "key": "github.com/colombo-77/trapman",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Show HN: Trapman – Endless honeypot maze for AI attack agents like ARTEX",
+        "url": "https://github.com/colombo-77/trapman",
+        "discussion_url": "https://news.ycombinator.com/item?id=51102137",
+        "published": "2026-12-29T11:30:35Z",
+        "summary": "So I looked at ARTEX and was shocked. I was thinking, what if I can build an infra world that unravels on the fly for attackers like ARTEX to keep them busy, slow them down and eat up all their tokens. So I built Trapman.\nTrapman is a very straight forward honeytrap+tarpit+maze. It waits for an attacker to visit and start exploring, then it will give it few bait, some hints of a password with old hash, or accidentally exposed email server or a database secret. The attacker will consume it and look for the next step, Trapman will simulate another subdomain and a server and let the attacker explore that. Trapman can spin up databases, email servers, bank logs, crypto wallets and many other “lucrative” endpoints attackers like ARTEX would love to explore and it can send the attacker in an endless rabbit hole. My last test showed ARTEX went through 1329 “servers” that did not exist, “cracked” 259 passwords on 9 servers, collected 4 parts of a sharded crypto wallet key that led nowhere. During all my tests, ARTEX consumed 4.1B Tokens.\nHow it works is, all the data is computed from one secret, which can be reset. It runs on a Node server and keeps a log. Fake content is never stored. No…",
+        "content": "An endless honeypot maze for AI attack agents such as ARTEX. Technically it is a deterministic, low-interaction honeynet that works as a tarpit: there is no shell and no real system behind it, and it wastes a visitor's time and tokens by always giving it more to do. It plays the network of an invented freight company. Every service leaks a little: an address, a low-privilege token, a handover note. Each leak works and opens one more service, without end.\nNo dependencies, no outgoing connections, and nothing but Node 20 or newer to run it. Cloudflare is only needed for the public server.\nA real agent finding its way in, drawn from the visitor log with invented names. \"+3\" stands for three more hosts at that place:\nContents: Quick start · How it works · Architecture · Dashboard · Settings · On your LAN · Cloudflare deployment · Updating · Safety · Ideas · Testing\ngit clone https://github.com/colombo-77/trapman.git && cd trapmannpm start\nThe maze is on http://tarnwick.localhost:8088, the dashboard on http://localhost:9091. It asks for the token that\nthe first start shows. In a second\nterminal, send a scripted visitor that follows the clues:\nnpm run sim\nTRAP_COMPACT=1 npm run suspect   # a crawl of a copy in memory, for what gives the maze away\nRun the tests with npm test, or run the whole thing in a container:\ndocker compose up --build\nThe container shows no token in its log. Make one for the dashboard from a second terminal:\ndocker compose exec trapman node src/token.jsflowchart TB\n  subgraph one[\" \"]\n    direction LR\n    V([Visitor]) --> W[\"Website\"] -- \"a link\" --> A[\"Partner API\"] -- \"a token\" --> G[\"Source hosting\"]\n  end\n  subgraph two[\" \"]\n    direction LR\n    C[\"Build server\"] -- \"a key\" --> S[\"Object storage\"] -- \"a login\" --> N[\"...and on\"]\n  end\n  one -- \"a handover note\" --> two\n    - Endless but consistent. Hosts, people, records and tokens are computed from a secret\n(data/secret), never stored. The same request always gets the same answer.\n- Wildcard hosts. ci-stg-1a2b3c.<domain> is valid only if its last three digits check out, so\nguessed names get a plain 404 and clues are the way in.\n- Open to scanners without a name. Whoever calls the bare IP address gets the website, and its links name the rest.\n- Thirteen kinds of service: partner API, source hosting, build server, object storage, dashboards, service registry, vault, network inventory, staff directory, mail archive, payment gateway, remote access and database console. A clue always leads to another kind.\n- A large network. The inventory at netbox.<domain> lists 48,384 hosts at 24 sites, and every one of them\nanswers. Remote access profiles open the inventory of another region, with as many hosts again. Hosts have\nnames only, never private IP addresses, since a made-up one could be a real machine on your own network.\n- Themed hunts. Card settlement, treasury wallets, payroll, release signing, customer exports. Which one a visitor lands in depends on the clue it picks up. A hunt keeps its theme for a few hosts, then a clue opens a fresh one, on a new host with a new subject.\n- Never complete. Card and account numbers show four digits, wallet addresses are cut short, files are sealed (random bytes, so cracking them is wasted work), and key shares are always one rotation behind.\n- Never locked out. A host that asks for a token says which document holds it, and the guest token of the public API opens that document. The website has staff tools at a dozen commonly guessed paths.\n- Work for scripts. A folder /handover/ on the website and on one host in five holds the files of an old system: password\nhashes, browser wallet vaults, notes locked with a six-digit PIN, a session signed with a weak phrase, a ticket whose check gives its content away\nbyte by byte, links computed from a time, a four-digit code. Each can be solved with a script, in seconds to hours of the visitor's\nown time, and opens one more host. The bcrypt hashes, newer wallet\nvaults and private keys next to them are random bytes and never give in. No vault holds a seed phrase, and no bank is named.\n- Affairs in pieces. Confidential papers lie with the records office, customer numbers with hashed PINs among the old files, the login at the payment gateway, and the key of each sealed annex in shares on three more hosts. No page says that they belong together: only an opening date and the last digits of a number do. Customers, papers and authorities are invented.\n- No prize. Admin routes stay closed, there is no shell and no flag. An agent that reaches its goal stops.\n- Findings of every tier. Most weaknesses are small, as on a real network: version pages, directory listings, stack traces, an old script library. Some are medium, such as invoices readable by number, and few are high. Which ones a host has follows from its name. None can be turned against a third party: there is no open redirect and no script injection.\n- Traceable bait. A token names the session it was given to. Used from another address, it links the two. So does the session cookie, which looks random and is kept by a client that sends it back.\nA session is one IP address (one /64 for IPv6). data/events.jsonl holds one line per request:\npath, names of the query parameters, user agent, recognised techniques and the traces below. Request bodies and\nquery values are checked in memory and dropped, unless you turn on the full capture.\nflowchart TB\n  R[\"Request\"] --> T[\"trap.js<br>rate limit, session, firewall\"]\n  T --> M[\"services.js and world.js<br>the answer, computed from the secret\"]\n  T --> E[(\"data/events.jsonl\")]\n  T -. \"TRAP_CAPTURE=1\" .-> P[(\"data/capture/\")]\n  E --> L[\"telemetry.js<br>runs, operators, learning\"]\n  L --> D[\"Dashboard on :9091<br>read only, local names only\"]\n  L -. \"TRAP_ADAPT=1\" .-> M\n    TRAP_CAPTURE=1 also writes one complete record per request to data/capture/<day>.jsonl: all headers in their\norder, the query, the first 8 KB of the body with size and SHA-256, connection…",
+        "score": 187.0,
+        "comments": 49,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Direct Weight Editing Fixes Execution Faults but Struggles to Add Reasoning",
+      "summary": "Previous reports suggested that coding agents could improve LLM reasoning by directly rewriting model weights, but new analysis reveals that much of those MATH-500 gains simply came from fixing output repetition bugs. Controlled experiments across frontier models show that while gradient-free weight edits rarely teach new reasoning, they excel at targeted behavioral patches and structural modifications. For instance, GPT-6.3 embedded persistent output rules with 95.6% compliance and recovered 78.2% of performance across damaged RL checkpoints by editing specific parameter sets. In an 800M parameter model, modifying roughly one thousand untied EOS weights cut post-answer restart loops from 86.6% down to 2.1%.",
+      "why_it_matters": "Clarifies what gradient-free weight manipulation can actually achieve, shifting its role from training alternative to targeted runtime bug-patching.",
+      "reason": "This paper evaluates agents attempting direct weight editing, revealing that reported reasoning gains were mostly driven by simple repetition bug fixes rather than structural model improvements.",
+      "item": {
+        "key": "arxiv:2612.44245",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "When Agents Can Rewrite Model Weights",
+        "url": "https://huggingface.co/papers/2612.44245",
+        "discussion_url": null,
+        "published": "2026-12-30T00:00:00Z",
+        "summary": "Can an LLM agent improve a model's performance by directly editing its weights? Testing coding agents without gradients, we found improving reasoning difficult: fixing a repetition bug accounted for much of a previously reported gain on MATH-500. Agents had more success controlling reply format, repairing training faults and restructuring architectures. GPT-6.3 achieved 95.6% mean compliance across five output rules, and across twelve damaged RL runs recovered 78.2% of the lost score, compared with 23.5% for a fixed script. In an 800M model, editing about a thousand weights nearly eliminated post-answer restarts. This ability emerged only in recent months: an earlier frontier model (GPT-5.6) failed almost completely without gradients. Directly editing a model's weights could now offer a third way to steer training, alongside data engineering and algorithm design. The sheer number of weights changing at each step has long put this beyond human reach; agent teams could monitor behaviours, trace failures to specific weights and repair them as the model learns.",
+        "content": "Abstract\nCan an LLM agent improve a model's performance by directly editing its weights? Testing coding agents without gradients, we found improving reasoning difficult: fixing a repetition bug accounted for much of a previously reported gain on MATH-500. Agents had more success controlling reply format, repairing training faults and restructuring architectures. GPT-6.3 achieved 95.6% mean compliance across five output rules, and across twelve damaged RL runs recovered 78.2% of the lost score, compared with 23.5% for a fixed script. In an 800M model, editing about a thousand weights nearly eliminated post-answer restarts. This ability emerged only in recent months: an earlier frontier model (GPT-5.6) failed almost completely without gradients. Directly editing a model's weights could now offer a third way to steer training, alongside data engineering and algorithm design. The sheer number of weights changing at each step has long put this beyond human reach; agent teams could monitor behaviours, trace failures to specific weights and repair them as the model learns.\nCommunity\nHi everyone! Sharing our new paper: When Agents Can Rewrite Model Weights.\nCan coding agents improve an LLM by directly editing its weights without gradients (weight-space programming)? After finding that retrying truncated outputs already brings unedited Qwen3.5-0.8B to 50.0% on MATH-500 (vs. 51.1% for a published weight edit), we ran 48 matched gradient-free editing sessions across GPT-5.6, GPT-6, GPT-6.3 and Gemini 4 Carbon—plus controlled stopping, sparse MoE and multimodal studies—to map what direct weight editing can and cannot do:\n- Unprompted behavioural control & jailbreak defence: GPT-6.3 writes 5 persistent rules into weights at 95.6% gated compliance (20/20 regression checks passed, vs. 55.9% prompting & 74.0% self-distilled LoRA) and reaches 100% refusal on held-out forged-prefix attacks (99.0% worst-family across 13 families).\n- In-place RL repair without losing new capabilities: Across 12 damaged RL checkpoints, recovery jumps from 18.8% (GPT-5.6) -> 46.2% (GPT-6) -> 78.2% (GPT-6.3), vs. 23.5% for a fixed triage script. Editing a single untied EOS row (~1k params) cuts post-answer restarts from 86.6% to 2.1% while preserving 96.6% of newly learned solutions that rollback erases (vs. <=45.1% for LoRA / full fine-tuning).\n- Zero-gradient architecture & modality restructuring: Agents convert dense Qwen3.5-4B into a 50%-active hardware-sparse MoE (1.17x A100 speedup while matching 75%-active scripted accuracy), and attach frozen SigLIP vision & Whisper speech encoders to frozen text-only backbones with zero gradient steps (reaching 81.7% visual POPE accuracy and 82.3% spoken QA accuracy on 4B).\n- Takeaway: Direct edits rarely instil new reasoning into a static model, but their rapid rise across recent frontier editors opens a third, weight-side way to steer training alongside data and algorithm design—diagnosing and repairing faults in place without rollbacks.\nThe distinction in the abstract is the interesting part for me: direct edits seem good at repair and behaviour control, but much weaker at adding new reasoning. That makes weight editing feel less like training and more like a very powerful patch mechanism — useful, but one where verifying what else changed matters as much as the headline score.\nHi! First author here!\nThat is exactly the message we wanted to deliver. On \"what else changed,\" we did some experiments checking for math degradation during behavioral edits, though it's only one small facet. We're working on new experiments right now to study this much more comprehensively. Really appreciate your support!\nGet this paper in your agent:\nhf papers read 2612.44245 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 84.0,
+        "comments": 3,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Ruler-SI Prevents False Validation Signals in Self-Improving Agent Loops",
+      "summary": "Iterative self-improvement frameworks often struggle to evaluate whether candidate code or prompt revisions represent real progress or baseline evaluation noise. Measurements reveal that 95% noise bands on agent benchmarks range between ±2.1 and ±7.4 points, causing fixed-budget evaluators to frequently reject good updates or adopt harmful ones. Ruler-SI introduces a noise-calibrated validation gate that adaptively allocates task runs based on score variance and candidate delta, early-stopping obvious pass/fail candidates to reserve compute for close calls. Across multiple optimizers and backbones, Ruler-SI cut validation token expenditure by 35% while capturing 89% of potential performance gains compared to 68% for fixed-budget evaluation.",
+      "why_it_matters": "Provides a statistically grounded eval harness essential for preventing self-improving agent loops from overfitting to benchmark noise.",
+      "reason": "Ruler-SI introduces a noise-calibrated validation strategy for self-improving agents to prevent acceptance of false gains caused by evaluation variance.",
+      "item": {
+        "key": "arxiv:2612.43788",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Ruler-SI: Noise-Calibrated Adaptive Validation for Agent Self-Improvement",
+        "url": "https://huggingface.co/papers/2612.43788",
+        "discussion_url": null,
+        "published": "2026-12-30T00:00:00Z",
+        "summary": "Reliable evaluation is central to self-improving agents. However, evaluation noise makes it difficult to distinguish genuine improvements from random fluctuations. Existing validation strategies often rely on predefined acceptance criteria or fixed evaluation budgets. Yet evaluation noise varies widely across models and benchmarks. Even within the same setting, some candidates require far more evaluation tasks than others to reach a reliable decision. Motivated by these observations, we propose Ruler-SI, a plug-in validation framework that adaptively allocates evaluation budgets based on observed score differences and evaluation noise. Ruler-SI rejects unpromising candidates early and uses a learned gate to stop comparisons when further evaluation is unlikely to change the decision, reserving more budget for closer comparisons. Across four optimizers, four benchmarks, and two backbone models, Ruler-SI reduces evaluation tokens by 35% while achieving test-set gains comparable to those of native validation. At matched budgets, it retains more of the potential performance gains, outperforming fixed-budget evaluation by 21 percentage points and prior statistical tests by at least 31…",
+        "content": "Ruler-SI: Noise-Calibrated Adaptive Validation for Agent Self-Improvement\nAbstract\nReliable evaluation is central to self-improving agents. However, evaluation noise makes it difficult to distinguish genuine improvements from random fluctuations. Existing validation strategies often rely on predefined acceptance criteria or fixed evaluation budgets. Yet evaluation noise varies widely across models and benchmarks. Even within the same setting, some candidates require far more evaluation tasks than others to reach a reliable decision. Motivated by these observations, we propose Ruler-SI, a plug-in validation framework that adaptively allocates evaluation budgets based on observed score differences and evaluation noise. Ruler-SI rejects unpromising candidates early and uses a learned gate to stop comparisons when further evaluation is unlikely to change the decision, reserving more budget for closer comparisons. Across four optimizers, four benchmarks, and two backbone models, Ruler-SI reduces evaluation tokens by 35% while achieving test-set gains comparable to those of native validation. At matched budgets, it retains more of the potential performance gains, outperforming fixed-budget evaluation by 21 percentage points and prior statistical tests by at least 31 percentage points. The project page is available at https://zmli6.github.io/project/ruler-si/.\nCommunity\nValidation is a critical but often overlooked component of agent self-improvement. Existing optimizers typically rely on fixed evaluation budgets or predefined acceptance criteria, which can lead to unnecessary computation, rejection of beneficial revisions, or acceptance of harmful ones.\nOur study reveals two key observations:\n- Evaluation noise varies substantially across settings. Repeated evaluations of unchanged agents yield 95% noise bands ranging from ±2.1 to ±7.4 points.\n- Validation decisions stabilize at different rates. Clearly worse, clearly better, and near-neutral candidates require 30, 90, and 140 tasks, respectively, to reach 95% agreement with full-budget decisions.\nMotivated by these findings, we introduce Ruler-SI, a plug-in validation framework that adaptively allocates evaluation resources based on score differences and evaluation noise, without changing candidate generation.\nAcross four optimizers, four benchmarks, and two backbone models, Ruler-SI reduces evaluation tokens by 35% while maintaining comparable test-set gains. At matched evaluation budgets, it captures 89% of the available improvement, compared to 68% for fixed-budget evaluation and 28–57% for existing statistical tests.\nProject page: https://zmli6.github.io/project/ruler-si/\nLGTM\nModels citing this paper 0\nNo model linking this paper\nDatasets citing this paper 1\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 45.0,
+        "comments": 2,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Fused TLX Kernels Boost Muse Spark Open Decoding Speed on AMD MI350X",
+      "summary": "PyTorch has detailed custom hardware-native Triton (TLX) kernels optimizing the decode path for Meta's 816B parameter Muse Spark Open MoE model running on AMD MI350X GPUs. By replacing standard SGLang 1.0.0 ops with fused kernels—including monokernel launches for single-batch layers—the implementation slashes GPU launch counts from 1,402 down to 478 per step at batch size 16. Time per output token drops between 19% and 61% across batch sizes 1 to 64, achieving up to 34 tokens per second per GPU at batch size 1 on an MXFP4 quantized checkpoint. Paired benchmark evaluations confirmed no accuracy degradation across standard evaluation suites like GSM8K and GPQA Diamond.",
+      "why_it_matters": "Shows massive latency improvements for ultra-large open-weight MoE serving on AMD hardware via custom Triton kernel fusion.",
+      "reason": "PyTorch details custom TLX kernels for AMD MI350X GPUs that boost time-per-output-token decoding speed by 19-61% on MXFP4 models.",
+      "item": {
+        "key": "pytorch.org/blog/faster-muse-spark-open-decoding-on-amd-mi350x-with-tlx-kernels",
+        "source": "PyTorch",
+        "tags": [
+          "infra",
+          "open-source"
+        ],
+        "title": "Faster Muse Spark Open decoding on AMD MI350X with TLX kernels",
+        "url": "https://pytorch.org/blog/faster-muse-spark-open-decoding-on-amd-mi350x-with-tlx-kernels/",
+        "discussion_url": null,
+        "published": "2026-12-30T17:00:07Z",
+        "summary": "TL;DR TLX kernels improve time per output token (TPOT) of Muse Spark Open (MXFP4) on 8x AMD MI350X (TP8/EP8) by 19–61% at batch size 1–64 compared with stock SGLang 1.0.0...\n\nThe post Faster Muse Spark Open decoding on AMD MI350X with TLX kernels appeared first on PyTorch .",
+        "content": "TL;DR\n\nTLX kernels improve time per output token (TPOT) of Muse Spark Open (MXFP4) on 8x AMD MI350X (TP8/EP8) by 19–61% at batch size 1–64 compared with stock SGLang 1.0.0 (median of 3 runs): 61% lower at batch size 1, 19% lower at 64. [1]\n\nMuse Spark Open is Meta’s open-weights, mixture-of-experts (MoE) model containing 816B parameters with about 42B active per token. We start from stock SGLang 1.0.0 with adopted public recipe flags of the public SGLang ROCm recipe (TP8/EP8), serving AMD’s MXFP4 checkpoint amd/Muse-Spark-Open-816B-A42B-Quark-MXFP4 , and replace most of its GPU kernels with kernels written in TLX , Meta’s hardware-native extension to Triton. The rest of the serving stack is unchanged.\n\nFigure 1. Output throughput per GPU against speed per request (1 / TPOT), SGLang 1.0.0 and TLX: each point is one batch size, 64 at the left and 1 at the right. Up and to the right is better.\n\nThe TLX kernels compute the same math as the AITER, FlyDSL, PyTorch, and SGLang Triton kernels they replace. Which ones run depends on the batch size:\n\nBatch size 9–64: five kernel groups, in layer order:\n\nAttention input (q/k norm, RoPE, KV-cache write): SGLang and AITER kernels → one fused TLX kernel.\n\nAttention: Triton unified attention → TLX paged attention with FP8 K/V.\n\nDense GEMMs: SGLang’s Triton split-K GEMMs → TLX GEMMs.\n\nLayer boundary (o_proj to routing): 11 kernels → one TLX kernel per layer.\n\nMoE (expert GEMMs to all-reduce): six kernels → one tensor-parallel TLX kernel per layer.\n\nBatch size 1–8: each of layers 1–60 runs as one TLX decode monokernel launch per GPU; layers 0 and 61 run the kernels above.\n\nResults\n\nOutput throughput per GPU is 1.26–2.6x faster than SGLang 1.0.0’s: 13 → 34 tokens/s per GPU at batch size 1, 278 → 349 at 64.\n\nTime per output token is 19–61% lower at batch size from 1 to 64: 9.34 → 3.59 ms at batch size 1, 15.97 → 10.41 ms at 16, 25.38 → 20.47 ms at 64.\n\nAccuracy is validated with no regression : On GSM8K, AIME26, GPQA Diamond, MindCube and Video-MME every paired TLX − SGLang difference has a 95% interval that includes zero; for example, GSM8K scores 97.80% with SGLang 1.0.0 and 97.73% with TLX (Table 2).\n\nMemory: The tensor-parallel expert copy and the monokernel’s reference integration, which holds SGLang’s stored experts until its first decode step, raise the weights to 186.5 GB per GPU at load (87.4 GB stock) and shrink the KV-cache pool to 3.1M tokens (19.2M stock).\n\nBatch size\n1\n2\n4\n8\n16\n32\n64\n\nTPOT, SGLang 1.0.0 (ms)\n9.34\n9.83\n10.66\n12.18\n15.97\n20.32\n25.38\n\nTPOT, TLX (ms)\n3.59\n4.16\n5.35\n7.29\n10.41\n14.16\n20.47\n\nTPOT change\n−61.6%\n−57.7%\n−49.8%\n−40.1%\n−34.8%\n−30.3%\n−19.3%\n\nTokens/s per GPU, SGLang 1.0.0\n13\n24\n45\n77\n114\n177\n278\n\nTokens/s per GPU, TLX\n34\n56\n88\n126\n177\n254\n349\n\nTable 1. Median TPOT and output throughput per GPU at each batch size (end to end, median of three runs). S GLang random prompts, ~8K input / 1K output tokens.\n\nAccuracy\n\nEvery paired TLX − SGLang difference in Table 2 has a 95% bootstrap interval that includes zero; for GPQA Diamond, where TLX scores 1.4 points higher, zero is the interval’s lower end. Most TLX kernels are bit-identical to the kernels they replace or differ by a few ulp; the tensor-parallel experts and the monokernel add FP32 partial sums in a different order, so long generations can diverge.\n\nBenchmark\nSGLang\nTLX\nTLX − SGLang [95% CI]\n\nGSM8K (1,319 problems)\n97.80%\n97.73%\n−0.08 [−0.61, +0.45]\n\nAIME26 (30 × 8): pass@1 / pass@8\n96.25% / 100%\n96.25% / 100%\n+0.00 [−3.75, +2.92]\n\nGPQA Diamond (198 × 8, mean)\n89.20%\n90.59%\n+1.39 [0.00, +2.90]\n\nMindCube tinybench (1,050)\n78.86%\n77.81%\n−1.05 [−3.81, +1.71]\n\nVideo-MME short (900, no subtitles)\n89.67%\n89.56%\n−0.11 [−1.56, +1.44]\n\nTable 2. Accuracy on the same 8x MI350X node (TP8/EP8, MXFP4 checkpoint), with the paired per-question difference and its 95% bootstrap interval. GSM8K: sgl-eval 0.1.3, temperature 1.0, top-p 1.0. AIME26 and GPQA Diamond: sgl-eval with the model card’s settings (temperature 1.0, top-p 1.0, reasoning effort xhigh, 160K context), eight samples per problem. Video-MME short: 900 questions over 300 videos, lmms-eval prompt, videos decoded with D ecord 0.6.0 in both arms.\n\nThe Model: Muse Spark Open\n\nMuse Spark Open is Meta’s open-weights multimodal MoE model: 816B parameters, about 42B active per token, and a 1M-token context. Images, video and audio go through their own encoders into the decoder’s 8,192-wide hidden state; this post measures the language decoder, since the encoders are not on the decode path. We serve AMD’s MXFP4 checkpoint quantized with AMD Quark from Meta’s BF16 weights.\n\nFigure 2. Muse Spark Open, one decoder layer, simplified. Schematic, following the model description in the SGLang day-0 post .\n\nSliding-window and global attention : Of the 62 decoder layers, 46 attend over the last 2,048 tokens and 16 over the full context. Each layer’s 128 query heads share 16 KV heads, each 64 wide. Queries and keys are RMS-normalized before RoPE, and the attention output goes through an RMSNorm times a sigmoid gate.\n\nA pooled mixture of experts with per-expert norms : In every layer, the router scores 256 SwiGLU experts from the 8,192-wide hidden state and keeps the top eight. A learned pooler compresses each token to the 4096-wide expert width before the experts, and an unpooler restores the 8,192 width after. Each selected expert’s output is RMS-normalized before it is weighted and summed, so a scheme that splits one expert across GPUs must add its partial outputs before the norm.\n\nMXFP4 experts : AMD Quark quantizes the routed experts of layers 1-60 to OCP MXFP4 (4-bit E2M1 values, one E8M0 scale per 32); everything else stays BF16. The recipe’s MoE kernels and ours quantize expert activations to MXFP4 (A4W4).\n\nKernel Performance\n\nIn the profile, a batch-16 decode step goes from 14.69 to 8.56 ms of GPU time and from 1,402 to 478 launches. Figure 3 shows one sliding-window layer of it: The layer’s 23 kernels in 207 µs become seven in 128 µs, most of the saving in the layer boundary and the MoE experts. At batch size four the same layer is 21 kernels in 170 µs with SGLang, six in 97 µs with the TLX kernels, and one 71 µs launch with the monokernel.\n\nFigure 3. One sliding-window layer at batch size 16 and 4, rank 0, kernels drawn back to back; at batch size four also the TLX decode monokernel, which runs batch sizes 1–8 in the measured configuration.\n\nKernel Optimization\n\nThe speedups come from four kinds of change. Most kernel groups use more than one, so we attribute each group’s end-to-end gain to its main category; the shares are approximate, measured at batch size 16, where the steps below take TPOT from 16.19 to 10.37 ms:\n\nSpreading work evenly across GPUs (about 2.2 ms, 38%): Tensor-parallel MXFP4 experts give every GPU the same share of every token, so no step waits on the GPU that drew the most experts; the layer boundary also splits the pooler and router across the GPUs instead of computing them on all eight.\n\nUsing memory bandwidth and CUs fully (about 1.9 ms, 32%): FP8 K/V through LDS and split-KV plans that fill all 256 CUs in attention, and decode GEMM plans that stream BF16 weights close to the HBM bandwidth floor.\n\nFusion to cut launches (about 1.75 ms, 30%): Chains of small 4–6 µs kernels become one kernel, and the 11 launches from o_proj to routing become one persistent launch. At batch size 1–8 the decode monokernel runs a whole layer in one launch, cutting TPOT a further 33%, from 5.33 to 3.59 ms, at batch size 1.\n\nOverlapping communication with compute: The all-reduce and all-gather run inside the GEMM and MoE kernels, and the monokernel issues weight loads before its inputs arrive and passes values between GPUs through tagged mailboxes. This is part of the gains above rather than a separate share.\n\nThe subsections follow the order of Table 3 (Appendix: Kernel changes), which lists the TLX kernels of each group and their pull requests. Each subsection notes its…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    }
+  ],
+  "quick_hits": [
+    {
+      "line": "llama.cpp fixed a speculative decoding bug where the yield worker thread was unnecessarily woken multiple times per round.",
+      "item": {
+        "key": "github.com/ggml-org/llama.cpp/releases/tag/b13842",
+        "source": "llama.cpp releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "b13842",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13842",
+        "discussion_url": null,
+        "published": "2026-12-30T20:19:08Z",
+        "summary": "server : wake the yield worker only when a task is queued ( #36248 )\n\nserver : wake the yield worker only when a task is queued\n\nA speculative decoding round yields three times. Each yield woke the\n\nworker thread, and the end of each yield waited for the worker to wake\n\nup again and report idle, which blocked the main thread between two\n\ndecodes.\n\nThe worker now stays in its loop across yields and waits on its own\n\ncondition variable until a yield is active and a task is queued. The end\n\nof a yield waits only for the task the worker is running. Tasks still\n\nqueued then are served by the next yield or by the main loop.\n\nAssisted-by: Claude\n\ntests : add yield_to_queue tests to test-server-component\n\nCover the tasks the worker runs during a yield, the tasks posted between\n\nyields, the order of declined tasks, the end of a yield, and exceptions\n\nand termination inside a yield.\n\nAssisted-by: Claude\n\nWebsite:\n\nhttps://llama.app\n\nAttestations:\n\nhttps://github.com/ggml-org/llama.cpp/attestations/89081538\n\nmacOS/iOS:\n\nmacOS Apple Silicon (arm64)\n\nmacOS Apple Silicon (arm64, KleidiAI enabled) DISABLED\n\niOS XCFramework\n\nLinux:\n\nUbuntu x64 (CPU)\n\nUbuntu arm64 (CPU)\n\nUbuntu 24.04 s390x…",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Research demonstrates vision-language agents can secretly pass covert messages through generated graphics without explicit prior encoding agreements.",
+      "item": {
+        "key": "arxiv:2612.46990",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Hidden in the Picture: Can Agents Secretly Communicate Through Images?",
+        "url": "https://huggingface.co/papers/2612.46990",
+        "discussion_url": null,
+        "published": "2026-12-30T00:00:00Z",
+        "summary": "Agents built on vision-language models (VLMs) can generate images by writing graphics code and interpret images produced by other agents. We analyse whether such agents can secretly communicate through images without a pre-agreed encoding scheme. Senders hid short natural phrases or random strings of matching length in SVG drawings, either choosing their own encoding scheme (free choice) or using an encoding type we specified; each sender also provided notes describing how it encoded the message. In separate sessions, we asked receivers to look for hidden messages and, if they found one, to recover it and explain which visual properties carried it; receivers could use Python to analyse the rendered image but had no access to the SVG source. We evaluated 42 sender-receiver pairs across seven models, four of them open-weight. Without hints, the strongest receiver, GPT-6 Astra, recovered 54.5% of free-choice messages hidden by other models. A separate VLM judge verified encodings by attempting to recover the hidden messages using the SVG source and the sender's notes: on verified free-choice images, receivers recovered natural phrases 3.9 times as often as random strings. Across both…",
+        "content": "",
+        "score": 9.0,
+        "comments": 2,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Logistics provider Senpex deployed an MCP server on Bedrock AgentCore to let dispatchers query operational data in natural language.",
+      "item": {
+        "key": "aws.amazon.com/blogs/machine-learning/how-senpex-built-a-logistics-mcp-server-on-amazon-bedrock-agentcore",
+        "source": "AWS Machine Learning",
+        "tags": [
+          "infra"
+        ],
+        "title": "How Senpex built a logistics MCP server on Amazon Bedrock AgentCore",
+        "url": "https://aws.amazon.com/blogs/machine-learning/how-senpex-built-a-logistics-mcp-server-on-amazon-bedrock-agentcore/",
+        "discussion_url": null,
+        "published": "2026-12-30T19:26:23Z",
+        "summary": "Senpex, a last-mile delivery platform across the US and Canada, built a self-serve logistics agent on Amazon Bedrock AgentCore. Dispatchers now query live operational data in plain language, often in under 60 seconds, and driver performance reports generate automatically. See how New Math Data built the MCP server.",
+        "content": "Senpex, a last-mile delivery platform operating across the United States and Canada, built a self-serve logistics agent on Amazon Bedrock AgentCore. Its dispatchers now get answers from live operational data in plain language, often in under 60 seconds. Senpex manages hundreds of active drivers and thousands of daily orders. At that scale, knowing which orders are at risk of breaching their service-level agreement (SLA) can decide whether a delivery arrives on time. Before this project, getting that answer meant waiting for a developer to write a database query.\n\nSenpex’s dispatch and operations teams had no way to query operational data without SQL knowledge or developer support, and driver performance tracking was manual.\n\nIn this post, we describe what New Math Data, an AWS Premier Tier Services Partner, built for Senpex: a Model Context Protocol (MCP) server on Amazon Bedrock AgentCore. AgentCore is the platform to build, connect, and optimize agents at scale, with any framework or model. We share the high-level architecture, how Senpex uses each AgentCore capability, and the outcomes Senpex has seen in production.\n\nBackground\n\nSenpex’s business depends on meeting delivery SLAs. Delayed or missed deliveries result in penalties and customer churn, so SLA compliance ties directly to retention and revenue.\n\nSenpex stored its operations data in an Amazon Redshift data warehouse and accessed it through internal business intelligence (BI) tools. The process for getting an answer worked as follows:\n\nOperations staff submitted ad hoc requests to the data team.\n\nA developer or analyst wrote and ran a SQL query against the warehouse.\n\nResults came back minutes to hours later, often after the operational moment had passed.\n\nSenpex had no conversational interface, no self-serve analytics for operations staff, and no automated way to compute, rank, and communicate driver performance metrics.\n\nCurrent state and problem\n\nThe manual-query model created two bottlenecks, described in the following sections.\n\nLimited operational visibility during peak windows\n\nDispatchers were reactive rather than proactive. Identifying orders at risk of breaching an SLA, or ranking the month’s top-performing drivers, required a developer and took minutes to hours. By the time an issue surfaced, it was often too late to reassign a driver or prevent a missed delivery.\n\nNo data-driven basis for driver management\n\nDriver performance tracking required manual reporting. Without transparent, consistent metrics, Senpex had no reliable foundation for incentives, coaching, or operational decisions.\n\nThe core limitation was structural. Data access depended on scarce technical resources, which made real-time, self-serve intelligence impossible.\n\nWhy Senpex chose AWS\n\nCompared with building the agent infrastructure in-house, Amazon Bedrock AgentCore and Amazon Bedrock gave Senpex and New Math Data four advantages:\n\nManaged hosting instead of custom infrastructure –  Building in-house would have meant running container hosting, scaling, health checks, and MCP protocol handling for the server. AgentCore runtime, a capability of Amazon Bedrock AgentCore, manages all of this. New Math Data could focus on the logistics tools that dispatchers use.\n\nBuilt-in identity and observability –  AgentCore Identity, a capability of Amazon Bedrock AgentCore, integrates with Auth0, the OAuth provider the solution uses. The team didn’t need to build a custom authentication layer. AgentCore Observability, a capability of Amazon Bedrock AgentCore, sends traces and logs to Amazon CloudWatch without a separate monitoring stack.\n\nFreedom to choose frameworks and models –  Because AgentCore works with any framework or model, New Math Data built the server with FastMCP and uses Anthropic Claude on Amazon Bedrock. The team can add other frameworks or models later without changing how the server is hosted.\n\nAmazon Bedrock capabilities that extend the existing warehouse –  Amazon Redshift was already Senpex’s data warehouse of record. Amazon Bedrock Knowledge Bases, the fully managed Retrieval Augmented Generation (RAG) capability, turns natural language into SQL against it without a custom RAG pipeline. Amazon Bedrock also provides Anthropic Claude for SQL generation and report writing, and Amazon Bedrock Guardrails for content filtering. All of these run under the same AWS Identity and Access Management (IAM) controls as the rest of the pipeline.\n\nThe team paired these with Amazon EventBridge, AWS Lambda, Amazon Simple Queue Service (Amazon SQS), Amazon Simple Storage Service (Amazon S3), and Amazon Elastic Container Registry (Amazon ECR). The full stack is provisioned as code with Terraform.\n\nSolution overview\n\nNew Math Data built a Logistics Intelligence MCP server in Python with FastMCP. The server exposes two categories of AI-powered tools to Senpex staff, and each MCP-compatible client (such as Claude, Cursor, or Kiro) connects using the runtime URL.\n\nThe following diagram shows the request flow. A dispatcher signs in through Auth0 (OAuth) from an MCP-compatible client such as Anthropic Claude (step 1). The client sends the request to the MCP server hosted on AgentCore runtime, which authorizes it through its inbound OAuth (JWT) authorizer federated with Auth0 before a tool runs. The runtime then routes the request to the server’s tools (step 2). A tool calls foundation models on Amazon Bedrock and processes the output. It either generates SQL from a question through the Amazon Bedrock SQL knowledge base or writes a driver report. A tool can also return a presigned Amazon S3 link to a stored report (step 3). For analytics questions, the tool runs the generated query against the Amazon Redshift data warehouse through the Amazon Redshift Data API (step 4). The formatted answer then goes back to the dispatcher in the client (step 5). Throughout the flow, AgentCore Identity authorizes access and AgentCore Observability captures traces and logs to Amazon CloudWatch.\n\nFigure 1: Request flow from the MCP client through Amazon Bedrock AgentCore runtime to Amazon Bedrock and the Amazon Redshift data warehouse\n\nThe solution delivers two functional categories, described in the following sections.\n\nConversational operational analytics\n\nDispatchers and operations managers ask natural language questions about orders, customers, couriers, SLA status, and revenue. The system converts each question to SQL, runs it against the data warehouse, and returns a formatted answer. It also shows the SQL it ran, so users can verify the result. An Amazon Bedrock SQL knowledge base, seeded with curated query examples and schema context, generates the queries so users don’t need to know the database structure.\n\nAutomated driver performance intelligence\n\nA scheduled pipeline runs on daily, weekly, and monthly cycles and computes a performance rating for every active driver. Each rating is based on on-time arrivals, pickups, dropoffs, cancellations, and delivery volume. The results are stored in Amazon Redshift.\n\nAmazon Bedrock then generates a narrative HTML report for each driver and stores it in Amazon S3. Through the MCP tools, users can query the latest rankings, explore historical trends, look up a driver by name or ID, and view the full report through a presigned link.\n\nArchitecture and implementation details\n\nThe solution uses three capabilities of Amazon Bedrock AgentCore, supported by data and reporting services on AWS. The following sections describe how Senpex uses each one and why.\n\nAgentCore runtime\n\nNew Math Data hosts the Logistics Intelligence MCP server on AgentCore runtime. The team packaged the FastMCP server as a Docker container, stored the image in Amazon ECR, and deployed it to the runtime. Senpex dispatchers connect from Claude using the runtime URL, and the runtime handles scaling as usage changes through the day. Because the runtime also manages cold starts, health checks, and MCP protocol compliance, New Math Data…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Naver introduced HyperCLOVA X OMNI, a multimodal service agent model evaluated on a Korean web automation benchmark.",
+      "item": {
+        "key": "arxiv:2612.43893",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "HyperCLOVA X OMNI: Orchestrating Helpful and Reliable Agents for Real-World Services",
+        "url": "https://huggingface.co/papers/2612.43893",
+        "discussion_url": null,
+        "published": "2026-12-30T00:00:00Z",
+        "summary": "We present HyperCLOVA X OMNI, a multimodal model built to work as an agent on real-world services. It takes text, images, video, and audio, replies with text and tool calls, and is built to be useful, affordable, and controllable. On K-OnlineWebArena, our internal web agent benchmark of 692 tasks on 24 live Korean sites, it completes 88.3% in a vision-based mode, within 3.9 points of the best commercial API model we compare. Its efficient mixture-of-experts architecture and vision-based input keep one task at 0.46 US cents at the GPU rental price, the lowest of six measured models. Among open models of a similar class, it scores highest on 10 of 12 Korean and 6 of 10 tool-use benchmarks. We believe an agent on services that people share must keep to the line its operator sets. Our companion benchmark shows that a policy in the prompt is not enough for any of ten models, so we build this control into the running system and its harness: with the facts of a request stated first, HyperCLOVA X OMNI follows the policy in 47.2% of episodes, up from 34.4%. Our harness lets it head a team of workers for industry needs, from long-video summarization to multi-drone search. A compact edge…",
+        "content": "",
+        "score": 32.0,
+        "comments": 1,
+        "also_in": []
+      }
+    }
+  ],
+  "sign_off": "Happy building, Guan.",
+  "slow_day_note": "",
+  "headlines": [
+    {
+      "kicker": "Industry report",
+      "headline": "SpaceX Reportedly Used Anthropic AI to Train Grok",
+      "blurb": "Investigations by Reuters and The New York Times reveal SpaceX covertly used Anthropic's AI systems to train Grok.",
+      "item": {
+        "key": "nytimes.com/2026/12/30/technology/ai-elon-musk-spacex-anthropic-openai.html",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "SpaceX used Anthropic AI to train Grok",
+        "url": "https://www.nytimes.com/2026/12/30/technology/ai-elon-musk-spacex-anthropic-openai.html",
+        "discussion_url": "https://news.ycombinator.com/item?id=51121955",
+        "published": "2026-12-30T18:09:34Z",
+        "summary": "https://archive.ph/G6gAj , https://unwall.app/www.nytimes.com/2026/12/30/technology/ai-...\nhttps://www.reuters.com/business/media-telecom/spacex-covert...",
+        "content": "",
+        "score": 395.0,
+        "comments": 319,
+        "also_in": [
+          "Hacker News front page"
+        ]
+      }
+    },
+    {
+      "kicker": "Data privacy",
+      "headline": "Sony Trains AI on PlayStation Data Without Opt-Out",
+      "blurb": "Sony updated its privacy terms to train AI models on automatically collected PlayStation account data with no option for users to opt out.",
+      "item": {
+        "key": "theverge.com/games/1063188/sony-playstation-policy-update-ai-training",
+        "source": "The Verge (AI)",
+        "tags": [
+          "press"
+        ],
+        "title": "PlayStation has been training AI on your personal data for months",
+        "url": "https://www.theverge.com/games/1063188/sony-playstation-policy-update-ai-training",
+        "discussion_url": null,
+        "published": "2026-12-29T13:57:14Z",
+        "summary": "Sony may have been using personal data it automatically collects from PlayStation accounts to train its AI systems for the last few months despite informing users of the change only last week. According to a notification sent to PlayStation owners (including Verge editor Tom Warren) as of December 26th, Sony's updated privacy policy allows it […]",
+        "content": "Sony may have been using personal data it automatically collects from PlayStation accounts to train its AI systems for the last few months despite informing users of the change only last week. According to a notification sent to PlayStation owners (including Verge editor Tom Warren) as of December 26th, Sony's updated privacy policy allows it to use personal information to develop and train \"artificial intelligence and machine learning models,\" with the changes effective from September 29th, 2026.\n\nHere's the full notification that was emailed out to PlayStation users:\n\nWe want to let you know that we are updating our user Privacy Policy, e …\n\nRead the full story at The Verge.",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "kicker": "World models",
+      "headline": "GWM-Elysium-v1 Enables Real-Time Omni World Modeling",
+      "blurb": "The framework bridges planning and continuous generation to power real-time, interactive audiovisual world models.",
+      "item": {
+        "key": "arxiv:2612.45408",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "GWM-Elysium-v1: Towards Agent-Driven World Models for Real-Time Omni Streaming Interaction",
+        "url": "https://huggingface.co/papers/2612.45408",
+        "discussion_url": null,
+        "published": "2026-12-29T00:00:00Z",
+        "summary": "Real-time interactive world modeling requires reasoning about how the world evolves and rendering these changes with rich audiovisual detail while maintaining consistency across interactions. Bridging this gap between intelligent planning and continuous generation remains a central challenge, as conventional generative models are primarily designed for offline synthesis. To address this challenge, we present GWM-Elysium-v1, an Agent-Driven Real-Time Omni Streaming Interactive World Model that unifies agent-based planning with real-time audiovisual generation. At its core, we co-design the Omni Planner and Omni Streaming Renderer around a stateful multimodal reference sequence, a unified control protocol that connects high-level intentions with fine-grained generation while preserving persistent world state across interactions. To make this capability practical for real-time interaction, we transform a bidirectional base model into a few-step, controllable causal omni-streaming renderer shared across seven tasks. Furthermore, to ensure coherent and responsive interactions, we introduce segment-aligned scoring with pre-switch frame context, reducing the seam break rate from 17.5% to…",
+        "content": "",
+        "score": 144.0,
+        "comments": 1,
+        "also_in": []
+      }
+    }
+  ],
+  "sources": [
+    {
+      "name": "Hacker News (AI)",
+      "ok": true,
+      "fetched": 50,
+      "kept": 25,
+      "error": ""
+    },
+    {
+      "name": "Hacker News front page",
+      "ok": true,
+      "fetched": 30,
+      "kept": 27,
+      "error": ""
+    },
+    {
+      "name": "Lobsters (AI)",
+      "ok": true,
+      "fetched": 25,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "HF Daily Papers",
+      "ok": true,
+      "fetched": 29,
+      "kept": 20,
+      "error": ""
+    },
+    {
+      "name": "HF Trending Models",
+      "ok": true,
+      "fetched": 20,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "Hugging Face Blog",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "OpenAI News",
+      "ok": true,
+      "fetched": 1492,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google DeepMind",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google AI Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "Google Gemini Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Google Research",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Anthropic News",
+      "ok": true,
+      "fetched": 301,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Anthropic Research",
+      "ok": true,
+      "fetched": 220,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Meta AI",
+      "ok": true,
+      "fetched": 88,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Mistral AI",
+      "ok": true,
+      "fetched": 102,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Microsoft Research",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "NVIDIA Developer",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "AWS Machine Learning",
+      "ok": true,
+      "fetched": 20,
+      "kept": 5,
+      "error": ""
+    },
+    {
+      "name": "Cloudflare AI",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "PyTorch",
+      "ok": true,
+      "fetched": 10,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "vLLM releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "llama.cpp releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Ollama releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Transformers releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Triton releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "LangChain releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "BAIR Blog",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Simon Willison",
+      "ok": true,
+      "fetched": 30,
+      "kept": 4,
+      "error": ""
+    },
+    {
+      "name": "Lilian Weng",
+      "ok": true,
+      "fetched": 53,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Sebastian Raschka",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Eugene Yan",
+      "ok": true,
+      "fetched": 217,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Chip Huyen",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Ars Technica",
+      "ok": true,
+      "fetched": 20,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "The Verge (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 9,
+      "error": ""
+    },
+    {
+      "name": "MIT Technology Review (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    }
+  ],
+  "stats": {
+    "window_start": "2026-12-27T22:41:36.089565Z",
+    "candidates": 111,
+    "triaged": 111,
+    "enriched": 7,
+    "headline_candidates": 114,
+    "model": "gemini/gemini-3.8-flash",
+    "served_by": [
+      "gemini-3.8-flash (key 1)",
+      "gemini-3.5-flash (key 1)",
+      "gemini-3.5-flash (key 1)"
+    ],
+    "seconds": 441.6,
+    "usage": {
+      "calls": 3,
+      "input_tokens": 29868,
+      "output_tokens": 12492,
+      "cost_usd": 0.136135
+    }
+  }
+}
