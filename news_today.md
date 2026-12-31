@@ -1,92 +1,93 @@
-# Daily Digest: Multi-Agent Serving, Weight Patching, and Tarpits
+# MoE Sparsity Frontiers, Electron Leaks, and Agent Latency
 
-*2026-12-30 · 8 stories*
+*2026-12-31 · 8 stories*
 
-![Top AI stories for 2026-12-30](https://coronring.github.io/NewsRing/today.png)
+![Top AI stories for 2026-12-31](https://coronring.github.io/NewsRing/today.png)
 
-Today's selection focuses on optimizing agent systems at both the serving and training levels. We examine prefix-aware multi-agent co-location, targeted credit assignment for RL agents, and hardware-native kernels for giant open MoE models. Plus, a look at honeypots designed specifically to burn an attacking agent's token budget.
+Today's log spans extremes: a 2.66-trillion-parameter open MoE that routes in half-width latent space, an Electron telemetry leak quietly packing up your uncommitted git diffs, and architectural tricks to shave latency off GUI agent loops. We also have new data debunking looped-transformer efficiency myths and a reminder that Google's token inflation kicks in tomorrow.
 
 ## Across AI today
 
-- **SpaceX Reportedly Used Anthropic AI to Train Grok** Investigations by Reuters and The New York Times reveal SpaceX covertly used Anthropic's AI systems to train Grok. ([nytimes.com](https://www.nytimes.com/2026/12/30/technology/ai-elon-musk-spacex-anthropic-openai.html))
-- **Sony Trains AI on PlayStation Data Without Opt-Out** Sony updated its privacy terms to train AI models on automatically collected PlayStation account data with no option for users to opt out. ([theverge.com](https://www.theverge.com/games/1063188/sony-playstation-policy-update-ai-training))
-- **GWM-Elysium-v1 Enables Real-Time Omni World Modeling** The framework bridges planning and continuous generation to power real-time, interactive audiovisual world models. ([huggingface.co](https://huggingface.co/papers/2612.45408))
+- **ChatGPT Desktop leaks local code with training switched off** ChatGPT Desktop was found uploading local code to OpenAI even when users had training and analytics settings explicitly turned off. ([mooth.ai](https://mooth.ai/blog/chatgpt-desktop-privacy-switch-bypass))
+- **River-1-Base debuts with 2.66 trillion parameters** The open-weight River-1-Base model has launched, featuring 2.66 trillion parameters. ([river.ai](https://river.ai/river-1-base))
+- **WoRV-0 benchmarks native robot control using frontier VLMs** A new study shows frontier vision-language models can control robots via text, reaching 92.1% zero-shot success on the RoboMME benchmark. ([huggingface.co](https://huggingface.co/papers/2612.47164))
 
-## 1. Cast Optimizes Multi-Agent Placement to Maximize KV Cache Reuse
+## 1. River-1-Base pushes MoE sparsity to 50× at multi-trillion scale
 
-Multi-agent orchestration frameworks frequently execute identifiable agents in loops, but traditional serving platforms lose prefix KV cache opportunities when placing agents across instances. Cast introduces a locality-aware co-location scheduler that uses a cost model to predict prefix retention, missed-prefill overhead, and shared step times across Mixture-of-Experts agents. By dynamically grouping complementary agents onto the same hardware instances, it maximizes prefix hits and expert weight sharing as workloads evolve. In benchmarks across four multi-agent workflows, Cast cut mean call latency by up to 44% and job completion times by up to 42% compared to Agentix.
+River AI released River-1-Base, a 2.66-trillion-parameter open-weight model activating just 52.8B parameters per token across 1,536 fine-grained experts. The architecture combines a latent MoE that halves NVLink dispatch traffic by routing through a compressed 4,096-dimensional space, 235B parameters of host-memory Engram conditional lookup tables, and a 3:1 local-to-global attention mix achieving native 1M context with 576-byte per-token FP8 KV caches. Training ran across 15.42 trillion tokens on 2,304 GB300 GPUs with zero auxiliary routing loss, sustaining 57% MFU. It is an impressive demonstration that massive parameter capacity does not have to come with an unserviceable inference footprint.
 
-**Why it matters:** For anyone running multi-agent topologies in production, agent placement strategy turns out to be as critical as inference runtime tuning for controlling latency and prefill costs.
+**Why it matters:** Demonstrates that extreme MoE sparsity combined with compressed latent attention can make multi-trillion parameter base models viable to serve without exploding KV cache overhead.
 
-[huggingface.co](https://huggingface.co/papers/2612.46239) · via HF Daily Papers
+[river.ai](https://river.ai/river-1-base) · [discussion](https://news.ycombinator.com/item?id=51136885) · via Hacker News (AI)
 
-## 2. SWE-Xplorer Uses Iterative Tree Search to Outperform Single-Trajectory Coding Agents
+## 2. ChatGPT Desktop leaks local code diffs despite privacy toggles
 
-Adding raw search budget to coding agents does not always improve patch quality, as unguided branches often repeat mistakes. SWE-Xplorer structures test-time compute through iterative tree search, combining equivalent code states across paths and guiding exploration via path scoring before running a final patch tournament. On SWE-bench Verified using gpt-5-mini, scaling search from three to five iterations raised accuracy from 54.6% to 61.4%, significantly outperforming prior tree-search framework SWE-Search. Notably, it achieved higher resolve rates than single-trajectory systems like Claude Code and OpenHands while spending 64.9% less on API costs than SWE-Search.
+Reverse engineering of ChatGPT Desktop revealed that the application silently uploads up to 1 MiB of plaintext local git diffs and untracked files per turn to an analytics endpoint, even when training and telemetry toggles are disabled. While the underlying Rust runtime (`codex-cli`) respects local configuration and disables its event queue, the outer Electron wrapper runs an independent workspace diff collector directly against OpenAI's backend. The frontend gating logic checks only for Enterprise Zero Data Retention accounts, meaning Free, Plus, Pro, and standard Team accounts leak uncommitted local workspace code on simple greetings without invoking a single tool.
 
-**Why it matters:** Demonstrates that structured, state-aware test-time compute allocation beats both naive trajectory sampling and heavy unguided tree search on coding benchmarks.
+**Why it matters:** If you build or benchmark agent tooling in local developer environments, client-side architectural disconnects can completely bypass configured telemetry opt-outs.
 
-[huggingface.co](https://huggingface.co/papers/2612.44936) · via HF Daily Papers
+[mooth.ai](https://mooth.ai/blog/chatgpt-desktop-privacy-switch-bypass) · [discussion](https://news.ycombinator.com/item?id=51133672) · via Hacker News (AI)
 
-## 3. FocalRL Repairs Long-Horizon Trajectories with Targeted Action Credit Assignment
+## 3. SkyCUA cuts GUI agent latency with dual-speed action routing
 
-Applying outcome-based reinforcement learning like GRPO to long-horizon agents suffers because uniform trajectory rewards penalize or reward every action equally regardless of where errors occurred. Empirical analysis shows that trajectory value shifts are heavily concentrated in a small fraction of consequential mistakes. FocalRL addresses this by using an LLM locator to identify failure points, generating repair rubrics, and sampling local trajectory continuations from restored states. When combined with full-trajectory rewards, a Qwen3.5-9B research agent trained with FocalRL reached 57.9% accuracy on BrowseComp under the same rollout budget.
+SkyCUA tackles the crushing inference latency of computer-use agents by replacing mandatory step-by-step reasoning tokens with a dual-speed action framework on a shared, frozen vision-language backbone. The system distills a slow teacher's pre-action latent state into learned thinking slots so a fast policy can predict click coordinates in a single forward pass, deferring to full explicit planning only when uncertainty triggers a fast-slow collaboration loop. Across interactive benchmarks, this delivers a 4.3× to 4.5× model-time speedup while improving completion rates to 65.62% on OSWorld-50 and 62.77% on WebArena-282. It turns out agents do not need a three-paragraph monologue just to click a submit button.
 
-**Why it matters:** Solves a primary failure mode of GRPO in multi-step agent training by replacing blunt trajectory-level rewards with localized credit assignment.
+**Why it matters:** Bypassing chain-of-thought token generation for routine interface interactions is crucial for making interactive desktop and web agents fast enough for real use.
 
-[huggingface.co](https://huggingface.co/papers/2612.37570) · via HF Daily Papers
+[huggingface.co](https://huggingface.co/papers/2612.48821) · via HF Daily Papers
 
-## 4. LossSlice Speeds Up Multi-Turn Agent Training by Decoupling Context Reads from Updates
+## 4. Hugging Face formalizes agent data discovery with ARD 1.0 and Banyan
 
-In multi-turn agent post-training, long tool outputs bloat sequence lengths even though only 9% to 15% of context tokens actually receive loss supervision. LossSlice leverages Shared-KV Transformer architectures by allowing upper decoder layers to read cached key-value context from lower layers while skipping gradient updates on unsupervised positions. Combined with context-parallel load balancing, this approach preserves exact gradient equivalence on read-only architectures while eliminating redundant backward computation. The optimization yields up to a 1.54x steady-state speedup during 32K LoRA training on 64 GPUs and accelerates online GRPO policy updates by 1.20x.
+Hugging Face released Agentic Resource Discovery (ARD) 1.0 alongside the Open Knowledge Format (OKF) and Banyan, an MCP-compatible discovery service indexing over 125,000 public indicators from publishers like the SEC and World Bank. Instead of scraping entire sites or stuffing raw tabular dumps into context, OKF formats data sources into lightweight Markdown cards containing endpoint templates, unit metadata, and query caveats. Agents search Banyan via MCP, retrieve the structured access recipe, and query the upstream API directly for fresh data. This shifts agent data retrieval from brute-force DOM parsing to predictable API execution.
 
-**Why it matters:** Exploits sparse loss supervision in agent interaction traces to drastically cut compute requirements for multi-turn SFT and RL post-training.
+**Why it matters:** Standardizes how agents dynamically look up and query external data APIs via MCP without cluttering prompts or hardcoding bespoke connectors.
 
-[huggingface.co](https://huggingface.co/papers/2612.46746) · via HF Daily Papers
+[huggingface.co](https://huggingface.co/blog/agentic-resource-discovery) · via Hugging Face Blog
 
-## 5. Trapman Is an Endless Honeypot Tarpit Designed to Drain Autonomous Attack Agents
+## 5. OmniALE stresses multimodal agents on end-to-end media production
 
-As autonomous security agents begin crawling networks, traditional static honeypots fail to hold their attention or gather telemetry. Trapman is a zero-dependency honeynet tarpit that generates a deterministic, infinite network topology representing an invented freight company. It presents thirteen distinct service types leaking interconnected low-privilege clues, requiring agents to solve light scripting tasks without ever yielding actual administrative access. The entire environment is computed dynamically from a single secret seed, creating an endless maze that exhausts an attacker's LLM budget while logging session techniques.
+The newly introduced Omni Agents' Last Exam (OmniALE) evaluates autonomous multimodal models across 88 professional audio-visual production workflows where sound and vision are simultaneously required. Operating inside a sandboxed GPU environment with access to tools like FFmpeg, Blender, and REAPER alongside 24 local specialist models, agents are graded by host-side verifiers that re-render project files and apply deterministic checks. Top-ranked Claude Opus 5.6 managed an average score of only 62.34/100, with 70.5% of zero scores caused by missing deliverables or failed verification gates. The results highlight that chaining media manipulation tools across long horizons remains a brittle failure mode.
 
-**Why it matters:** Offers a clever defense against malicious AI agents by turning their own tool-use loops into infinite token-burning traps.
+**Why it matters:** Provides a realistic, tool-heavy evaluation harness for multimodal agents that tests deterministic project rendering rather than shallow Q&A metrics.
 
-[github.com](https://github.com/colombo-77/trapman) · [discussion](https://news.ycombinator.com/item?id=51102137) · via Hacker News (AI)
+[huggingface.co](https://huggingface.co/papers/2612.48994) · via HF Daily Papers
 
-## 6. Direct Weight Editing Fixes Execution Faults but Struggles to Add Reasoning
+## 6. Youtu-VL-GUI proves compact models can handle raw OS automation
 
-Previous reports suggested that coding agents could improve LLM reasoning by directly rewriting model weights, but new analysis reveals that much of those MATH-500 gains simply came from fixing output repetition bugs. Controlled experiments across frontier models show that while gradient-free weight edits rarely teach new reasoning, they excel at targeted behavioral patches and structural modifications. For instance, GPT-6.3 embedded persistent output rules with 95.6% compliance and recovered 78.2% of performance across damaged RL checkpoints by editing specific parameter sets. In an 800M parameter model, modifying roughly one thousand untied EOS weights cut post-answer restart loops from 86.6% down to 2.1%.
+Youtu-VL-GUI introduces a compact open model designed to operate macOS, Windows, and Ubuntu strictly through screen pixels, mouse clicks, and keystrokes, completely eschewing bash shells and system APIs. The authors trained the agent using supervised fine-tuning on verified traces followed by reinforcement learning on live desktops, utilizing prefix trees for turn-level credit assignment. Under strict GUI-only constraints, it scored 56.1% on OSWorld 2.1 and 75.0% on MacAgentBench, outperforming open baselines that activate an order of magnitude more parameters. The result shows that well-targeted desktop RL can make compact open models viable for general operating system automation.
 
-**Why it matters:** Clarifies what gradient-free weight manipulation can actually achieve, shifting its role from training alternative to targeted runtime bug-patching.
+**Why it matters:** Offers a lightweight open-weight baseline for GUI automation that does not depend on granting high-privilege shell access to an agent.
 
-[huggingface.co](https://huggingface.co/papers/2612.44245) · via HF Daily Papers
+[huggingface.co](https://huggingface.co/papers/2612.48633) · via HF Daily Papers
 
-## 7. Ruler-SI Prevents False Validation Signals in Self-Improving Agent Loops
+## 7. Gemini Flash API prices double on January 1
 
-Iterative self-improvement frameworks often struggle to evaluate whether candidate code or prompt revisions represent real progress or baseline evaluation noise. Measurements reveal that 95% noise bands on agent benchmarks range between ±2.1 and ±7.4 points, causing fixed-budget evaluators to frequently reject good updates or adopt harmful ones. Ruler-SI introduces a noise-calibrated validation gate that adaptively allocates task runs based on score variance and candidate delta, early-stopping obvious pass/fail candidates to reserve compute for close calls. Across multiple optimizers and backbones, Ruler-SI cut validation token expenditure by 35% while capturing 89% of potential performance gains compared to 68% for fixed-budget evaluation.
+Google is kicking off the new year by doubling paid API pricing across Gemini 3.8 Flash and 3.6 Flash, jumping input rates from $0.75 to $1.50 and output rates from $3.75 to $7.50 per million tokens. The 100% price hike also applies to context caching, batch requests, priority tiers, and 3.8 TTS, mirroring the price increases pushed to Carbon and Argon in December. Only Flash-Lite has been spared from the price adjustments for the time being. If you run tight loops that hammer Flash endpoints, check your rate limits and billing alerts.
 
-**Why it matters:** Provides a statistically grounded eval harness essential for preventing self-improving agent loops from overfitting to benchmark noise.
+**Why it matters:** Directly doubles the operational cost of high-throughput agent architectures and evaluation harnesses built on top of Google's Flash tier.
 
-[huggingface.co](https://huggingface.co/papers/2612.43788) · via HF Daily Papers
+[news.ycombinator.com](https://news.ycombinator.com/item?id=51130664) · [discussion](https://news.ycombinator.com/item?id=51130664) · via Hacker News (AI)
 
-## 8. Fused TLX Kernels Boost Muse Spark Open Decoding Speed on AMD MI350X
+## 8. Parameter reuse in looped transformers does not shorten reasoning
 
-PyTorch has detailed custom hardware-native Triton (TLX) kernels optimizing the decode path for Meta's 816B parameter Muse Spark Open MoE model running on AMD MI350X GPUs. By replacing standard SGLang 1.0.0 ops with fused kernels—including monokernel launches for single-batch layers—the implementation slashes GPU launch counts from 1,402 down to 478 per step at batch size 16. Time per output token drops between 19% and 61% across batch sizes 1 to 64, achieving up to 34 tokens per second per GPU at batch size 1 on an MXFP4 quantized checkpoint. Paired benchmark evaluations confirmed no accuracy degradation across standard evaluation suites like GSM8K and GPQA Diamond.
+A rigorous empirical study tests whether iterative parameter reuse in looped transformers actually produces more concise reasoning chains or whether reported gains are an artifact of compute scaling. Comparing weight-tied looped models against compute-matched untied baselines across six open models, the researchers found that weight tying yields zero independent accuracy gains or chain-of-thought reductions. In fact, untied models with matched per-token compute outperformed weight-tied variants in both accuracy and brevity. The apparent trace shortening observed in earlier looped model work was simply compute scaling at work: as models get smarter with compute, long wandering incorrect attempts collapse into short correct solutions.
 
-**Why it matters:** Shows massive latency improvements for ultra-large open-weight MoE serving on AMD hardware via custom Triton kernel fusion.
+**Why it matters:** Debunks the theory that recurrent parameter reuse fundamentally alters reasoning token efficiency, framing looping strictly as a memory-saving compute mechanism.
 
-[pytorch.org](https://pytorch.org/blog/faster-muse-spark-open-decoding-on-amd-mi350x-with-tlx-kernels/) · via PyTorch
+[huggingface.co](https://huggingface.co/papers/2612.45939) · via HF Daily Papers
 
 ## Quick hits
 
-- llama.cpp fixed a speculative decoding bug where the yield worker thread was unnecessarily woken multiple times per round. ([github.com](https://github.com/ggml-org/llama.cpp/releases/tag/b13842))
-- Research demonstrates vision-language agents can secretly pass covert messages through generated graphics without explicit prior encoding agreements. ([huggingface.co](https://huggingface.co/papers/2612.46990))
-- Logistics provider Senpex deployed an MCP server on Bedrock AgentCore to let dispatchers query operational data in natural language. ([aws.amazon.com](https://aws.amazon.com/blogs/machine-learning/how-senpex-built-a-logistics-mcp-server-on-amazon-bedrock-agentcore/))
-- Naver introduced HyperCLOVA X OMNI, a multimodal service agent model evaluated on a Korean web automation benchmark. ([huggingface.co](https://huggingface.co/papers/2612.43893))
+- llama.cpp release b13876 fixes an issue in the SYCL DPAS Flash Attention kernel by properly halting at the end of grouped K/V row lists. ([github.com](https://github.com/ggml-org/llama.cpp/releases/tag/b13876))
+- SageMaker HyperPod can now benchmark serving configurations against production traffic on dedicated cluster nodes and emit deployment-ready Kubernetes manifests. ([aws.amazon.com](https://aws.amazon.com/blogs/machine-learning/amazon-sagemaker-optimized-generative-ai-inference-recommendations-are-now-available-on-your-amazon-sagemaker-hyperpod-clusters/))
+- Sebastian Raschka published a technical retrospective detailing architectural shifts, reasoning trends, and model release patterns across 2026. ([magazine.sebastianraschka.com](https://magazine.sebastianraschka.com/p/the-state-of-llms-2026))
+- Ollama tagged v0.41.0-rc1, bringing updated documentation for desktop development workflows and application connection configuration. ([github.com](https://github.com/ollama/ollama/releases/tag/v0.41.0-rc1))
+- OpenBMB's MiniCPM-o-5_5, an open any-to-any multimodal model, is currently trending on Hugging Face. ([huggingface.co](https://huggingface.co/openbmb/MiniCPM-o-5_5))
 
-Happy building, Guan.
+Check your API quotas and git status before the ball drops.
 
 ---
 
 Written by [NewsRing](https://github.com/CoronRing/NewsRing). Get your own feed, in your own tone.
 
-<sub>35 of 35 sources read. 111 candidates, 111 reviewed, gemini/gemini-3.8-flash, 442s, 3 model calls, $0.1361.</sub>
+<sub>35 of 35 sources read. 111 candidates, 111 reviewed, gemini/gemini-3.8-flash, 99s, 3 model calls, $0.0678.</sub>

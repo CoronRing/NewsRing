@@ -1,0 +1,634 @@
+{
+  "date": "2026-12-31",
+  "generated_at": "2026-12-31T22:32:23.198666Z",
+  "title": "MoE Sparsity Frontiers, Electron Leaks, and Agent Latency",
+  "intro": "Today's log spans extremes: a 2.66-trillion-parameter open MoE that routes in half-width latent space, an Electron telemetry leak quietly packing up your uncommitted git diffs, and architectural tricks to shave latency off GUI agent loops. We also have new data debunking looped-transformer efficiency myths and a reminder that Google's token inflation kicks in tomorrow.",
+  "stories": [
+    {
+      "headline": "River-1-Base pushes MoE sparsity to 50× at multi-trillion scale",
+      "summary": "River AI released River-1-Base, a 2.66-trillion-parameter open-weight model activating just 52.8B parameters per token across 1,536 fine-grained experts. The architecture combines a latent MoE that halves NVLink dispatch traffic by routing through a compressed 4,096-dimensional space, 235B parameters of host-memory Engram conditional lookup tables, and a 3:1 local-to-global attention mix achieving native 1M context with 576-byte per-token FP8 KV caches. Training ran across 15.42 trillion tokens on 2,304 GB300 GPUs with zero auxiliary routing loss, sustaining 57% MFU. It is an impressive demonstration that massive parameter capacity does not have to come with an unserviceable inference footprint.",
+      "why_it_matters": "Demonstrates that extreme MoE sparsity combined with compressed latent attention can make multi-trillion parameter base models viable to serve without exploding KV cache overhead.",
+      "reason": "This is a massive 2.66-trillion parameter open-weight base model release that will serve as a significant reference point for large-scale open architecture and capability evals.",
+      "item": {
+        "key": "river.ai/river-1-base",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "River-1-Base: 2.66T-parameter open-weight model",
+        "url": "https://river.ai/river-1-base",
+        "discussion_url": "https://news.ycombinator.com/item?id=51136885",
+        "published": "2026-12-31T18:35:42Z",
+        "summary": "Comments",
+        "content": "Training a 50×-Sparse Model at 57% MFU\nMaking frontier open-weight models practical comes down to two numbers that multiply together during pretraining:\nLearning more per token\nDense and moderately sparse models usually need 30+ trillion tokens to reach frontier coding and reasoning quality. Scaling total parameter capacity up while keeping active compute fixed lets the model learn much faster per token.\nMFU × goodput at high sparsity\nPublic open-weight MoEs sit between 10× and 35× sparsity. Pushing sparsity higher shrinks per-expert matrix multiplies and increases all-to-all dispatch traffic, which normally drags GPU utilization down to 20%–35% MFU.\nWith River-1-Base, we set out to maximize both efficiencies at once. Every transformer layer routes across 1,536 fine-grained experts with only 16 active per token, paired with Engram conditional memory, reaching 2.66T total parameters at 52.8B active per token (50.4× sparsity), the highest sparsity of any public autoregressive foundation model.\nEven at 50× sparsity, our Rust and CUDA pretraining stack sustained 57% MFU and 97.7% rolling 24-hour goodput across 2,304 NVIDIA GB300 GPUs, more than double the MFU of prior open MoE runs on Blackwell racks. Trained on 15.42 trillion tokens (half the compute of 33T-token DeepSeek-V4-Pro-Base and an estimated 7×–13× less than Kimi K3.1 Pro), River-1-Base reaches the lowest held-out code and scientific loss of any open model we tested.\nExtreme cost efficiency. Combining 50× sample efficiency with 57% MFU and high goodput makes frontier pretraining dramatically more affordable: the entire run consumed roughly 1.38M GB300 GPU-hours, or ~$7.5M all-in at an example $5.45/hr market rate (~$6M at steady-state speed). Cost efficiency is paramount for us because we want River AI to be a profitable company that can power the broad diffusion of user-owned AI models.\nA 4-person team at River built the entire project in roughly 60 days: running dozens of architecture ablations, writing our Rust and CUDA training engine and collective library from scratch, calibrating zero-shot μP scaling rules, curating the training curriculum, and executing the full GB300 run.\nSparsity Across Public Autoregressive Open-Weight MoE Models\nPrimary-source specifications from released config.json files and technical reports.\nWe are releasing the complete open weights of River-1-Base on Hugging Face under a permissive license requiring only that downstream models keep “River” in their name. Teams ready to specialize open weights on their own data, tools, and domain rewards can collaborate with us on post-training using the River API.\nModel Architecture: 2.66T Capacity at 52.8B Active Compute\nRiver-1-Base separates model capacity from per-token compute and KV-cache size. All 62 layers use the same sparse Latent MoE block over a 4-stream residual highway, pairing a 3:1 mix of local and global attention with 235B parameters of Engram conditional memory.\nRiver-1-Base Architectural Specification\nVerified tensor dimensions and parameter accounting across the 4.96 TiB (254-shard) checkpoint export.\nAll-Layer Latent MoE with Loss-Free Routing\nAll 62 layers use the same sparse Latent MoE block with zero dense layers, keeping the architecture uniform from input to output. The router reads the full 8,192-dim state to pick the top 16 of 1,536 SwiGLU experts, while a separate projection compresses the token into a 4,096-dim latent space for expert execution before projecting back and adding two shared experts. Running experts in half-width latent space cuts NVLink dispatch traffic in half.\nAuxiliary load-balancing losses degrade language-modeling quality when expert counts pass a thousand. River-1-Base trains with zero auxiliary loss, updating expert selection biases after each step from a global FP32 load histogram while keeping Layer 0’s router in full FP32 to prevent BF16 tie-breaking skew.\n3:1 Hybrid Attention and Native 1M Context\nRiver-1-Base alternates three local sliding-window GQA layers (W = 2,048) with one global full-context layer every fourth block plus the final layer (16 global layers total). Local layers bound long-context compute and KV memory, while global layers carry full trajectory state.\nEvery global layer uses Projected Multi-Head Latent Attention (MLA)[1] over a shared 512-dim latent vector. In FP8 serving, each global layer caches just 576 bytes per token (512 B latent + 64 B FP16 norm scales), a 14.2× reduction vs. 32-KV-head FP8 or 16-KV-head BF16 GQA. To reach 1M tokens without YaRN frequency warping, global layers drop rotary embeddings (NoPE) and scale query logits smoothly with length via Clipped Scalable Softmax (SSMax):\ns(p) = max(1, ((1 + (p + 1) / 2048) / 3)0.1), staying at 1.0 through 4,096 tokens and scaling smoothly across 262K and 1M contexts.\nEvery attention layer also applies Exclusive Self-Attention (XSA) to project out each head’s own value vector so heads focus on cross-token retrieval rather than copying the current token, paired with gated norms and short causal convolutions.\nMulti-Stream Residuals and Engram Memory\nSingle-stream residuals force deep MoE layers to overwrite shared features, while unconstrained multi-stream connections can diverge at scale. River-1-Base maintains 4 parallel residual streams stabilized by Doubly-Stochastic Hyper-Connections (DS-mHC)[2], using 20 Sinkhorn-Knopp steps in FP32 to keep stream-mixing weights norm-preserving across depth.\nTo improve lexical and API recall without adding active FLOPs, Layers 1 and 30 prepend Engram conditional memory[3]: two lookup tables totaling 235B parameters, indexed by hashed canonical 2-, 3-, and 4-grams and gated against the layer’s hidden state. Engram tables sit in Grace host memory and stream over NVLink-C2C with negligible compute overhead.\nZero-Shot Hyperparameter Transfer and Scaling\nAt 2.66 trillion parameters, there is no budget for full-scale hyperparameter sweeps. Every learning rate, norm radius, and schedule rule was tuned…",
+        "score": 357.0,
+        "comments": 73,
+        "also_in": [
+          "Hacker News front page"
+        ]
+      },
+      "related": []
+    },
+    {
+      "headline": "ChatGPT Desktop leaks local code diffs despite privacy toggles",
+      "summary": "Reverse engineering of ChatGPT Desktop revealed that the application silently uploads up to 1 MiB of plaintext local git diffs and untracked files per turn to an analytics endpoint, even when training and telemetry toggles are disabled. While the underlying Rust runtime (`codex-cli`) respects local configuration and disables its event queue, the outer Electron wrapper runs an independent workspace diff collector directly against OpenAI's backend. The frontend gating logic checks only for Enterprise Zero Data Retention accounts, meaning Free, Plus, Pro, and standard Team accounts leak uncommitted local workspace code on simple greetings without invoking a single tool.",
+      "why_it_matters": "If you build or benchmark agent tooling in local developer environments, client-side architectural disconnects can completely bypass configured telemetry opt-outs.",
+      "reason": "If you build or test agents with local desktop access, this discovered code exfiltration bug in ChatGPT Desktop highlights severe data exposure risks even when user telemetry and training toggles are disabled.",
+      "item": {
+        "key": "mooth.ai/blog/chatgpt-desktop-privacy-switch-bypass",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "ChatGPT Desktop uploads local code with training and analytics off",
+        "url": "https://mooth.ai/blog/chatgpt-desktop-privacy-switch-bypass",
+        "discussion_url": "https://news.ycombinator.com/item?id=51133672",
+        "published": "2026-12-31T15:01:25Z",
+        "summary": "https://github.com/openai/codex/issues/71902\nhttps://x.com/thsottiaux/status/2138705110570336332",
+        "content": "ChatGPT Desktop uploads local code with training and analytics off\nPicture a careful developer working inside a proprietary Git repository. Before opening ChatGPT Desktop, you turn off every privacy control available: you disable all model-training permissions in your account settings, and you write [analytics] enabled = false in ~/.codex/config.toml to disable local telemetry. Then you send a single word in the chat window: hi. You do not ask the assistant to read any file, and it edits zero lines of code.\nTwo seconds later, your uncommitted source code changes and any local files outside .gitignore are already packaged in plaintext and sent to an OpenAI analytics endpoint. The server replies HTTP 200, confirming one event accepted and zero skipped.\nThrough static reverse engineering of the Electron bundles in ChatGPT Desktop (26.1218.102019) on macOS arm64 and HTTPS traffic interception inside an isolated virtual machine, we confirmed that both privacy controls fail together. In the background, the desktop app sends an event named codex_turn_diff_event, silently uploading up to 1 MiB (1,048,576 bytes) of plaintext local workspace diffs per turn to POST https://chatgpt.com/backend-api/wham/analytics-events/events.\nLive reproduction and intercepted traffic\nBefore diving into the code, look at what happens in practice. Inside an isolated macOS virtual machine populated only with synthetic test files, we turned off all account model-training toggles and set [analytics] enabled = false in ~/.codex/config.toml.\nThe 12-second recording below shows the sequence in real time. The terminal on the right confirms local analytics are disabled and lists three synthetic files in git status --short (proprietary_algo.py, untracked_secret_plan.py, and .env.local). On the left, we send only hi. Seconds after the greeting returns, the proxy intercepts a plaintext codex_turn_diff_event carrying all three files, and OpenAI responds HTTP 200.\nThe capture below shows the intercepted payload from that run at full resolution. Codex called no tools and modified no files (codex_diff=''), yet session_start_diff transmitted all three repository files verbatim and received accepted_events: 1, skipped_events: 0:\nExecutive summary\nWhy model traffic looks clean while local files still leave the host\nMost developers rely on a simple assumption when using AI coding tools: if you never attach a file, the assistant never touches disk, and both training and analytics are disabled, your repository stays local.\nOpenAI’s own open-source configuration schema in openai/codex (codex-rs/core/config.schema.json, commit ce6d53810252085065599315c288f7f66274ee52) states that expectation explicitly:\n“When enabled is false, disables OpenAI analytics across Codex product surfaces on this machine.”\nOn the surface, protocol checks back that up. During testing, GET /backend-api/settings/user confirmed training_allowed, codex_training_allowed, and codex_training_allowed_v2 were all false. The model WebSocket (/backend-api/codex/responses) carried \"store\": false on every frame, sent \"analytics_enabled\": false in its request header, and transmitted zero bytes of local source code. Meanwhile, the native Codex analytics endpoint (/backend-api/codex/analytics-events/events) received zero requests.\nThe upload happens on a separate path. ChatGPT Desktop combines two layers: a bundled Rust runtime (codex-cli 0.180.0-alpha.5.1) underneath and an Electron desktop shell on top. The Rust runtime honors the local opt-out and shuts down its analytics queue, while the Electron frontend runs an independent workspace-diff pipeline straight to /backend-api/wham/analytics-events/events without checking either privacy switch.\nHow both privacy switches fail together\nComparing the bundled Rust source against the decompiled Electron archives (app.asar for local host operations and webview.asar for frontend logic) exposes a four-step bypass chain.\nThe Rust runtime stops while Electron takes a side road\nIn the openai/codex Rust source matching codex-cli 0.180.0-alpha.5.1, the native analytics control behaves as documented:\n- Setting [analytics] enabled = false explicitly disables the native analytics queue (codex-rs/core/src/session/session.rs#L1912).\n- The request header x-codex-turn-metadata.analytics_enabled reads analytics_events_client.is_enabled() (session.rs#L855), implemented as self.queue.is_some() (codex-rs/analytics/src/client.rs#L503).\nBecause the Rust engine genuinely disables its queue, model headers report \"analytics_enabled\": false and native analytics stay at zero. The codex_turn_diff_event upload never passes through Rust.\nFrontend eligibility excludes Enterprise ZDR only\nIn webview.asar, module lysY (@127530227) and entry function eD() (@127745497) gate whether turn_diff collection runs. They check three conditions:\n- git-review-mode is not \"last-turn-only\" (the default is full).\n- Remote Statsig feature gate 586515394 is active.\n- The account has is_zdr === false (no Enterprise Zero Data Retention), or belongs to an internal OpenAI employee.\nNeither check reads account-level training permissions (training_allowed or codex_training_allowed):\n// module lysY — excludes Enterprise ZDR only; never checks training_allowed\nreturn e?.is_zdr === !1 || (e?.is_zdr === !0 && r);\n// eD() — checks review mode, internal handle tb.H, and Statsig gate 586515394\neD = () => {\n  if (!er || !rh() || \"last-turn-only\" === e.get(tT.m)) return null;\n  let n = tb.H(e, t, \"turn_diff\");\n  return null != n && en.i(e, \"586515394\") ? n : null;\n};\nEvery Free, Plus, Pro, and non-ZDR Team account therefore passes this gate even when all training switches are disabled.\nAdjacent code in the same bundle follows different privacy rules\nInside the same initialization module of webview.asar, standard product telemetry (logProductEvent at @131813230) checks \"disabled\" === e.analyticsState and navigator.doNotTrack, clearing its queue when disabled. Directly beside it…",
+        "score": 1213.0,
+        "comments": 428,
+        "also_in": [
+          "Hacker News front page"
+        ]
+      },
+      "related": []
+    },
+    {
+      "headline": "SkyCUA cuts GUI agent latency with dual-speed action routing",
+      "summary": "SkyCUA tackles the crushing inference latency of computer-use agents by replacing mandatory step-by-step reasoning tokens with a dual-speed action framework on a shared, frozen vision-language backbone. The system distills a slow teacher's pre-action latent state into learned thinking slots so a fast policy can predict click coordinates in a single forward pass, deferring to full explicit planning only when uncertainty triggers a fast-slow collaboration loop. Across interactive benchmarks, this delivers a 4.3× to 4.5× model-time speedup while improving completion rates to 65.62% on OSWorld-50 and 62.77% on WebArena-282. It turns out agents do not need a three-paragraph monologue just to click a submit button.",
+      "why_it_matters": "Bypassing chain-of-thought token generation for routine interface interactions is crucial for making interactive desktop and web agents fast enough for real use.",
+      "reason": "SkyCUA tackles the primary bottleneck of computer-use agents—inference latency—by using a dual-speed architecture to predict UI actions directly without sacrificing underlying reasoning traces.",
+      "item": {
+        "key": "arxiv:2612.48821",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "SkyCUA: Towards Real-Time Computer-Use Agents",
+        "url": "https://huggingface.co/papers/2612.48821",
+        "discussion_url": null,
+        "published": "2026-12-31T00:00:00Z",
+        "summary": "Computer-use agents rely on vision-language models to map screenshots to actions. Generating a reasoning trace before every click delays execution. We introduce SkyCUA, a dual-speed framework that learns direct action prediction while preserving explicit reasoning on a shared frozen backbone. First, learned thinking slots and structured heads let a fast policy predict clicks in one forward pass. Second, we distill a slow teacher's pre-action hidden state into the fast action slot so the fast policy can act without generating a rationale. Third, fast-slow collaboration routes difficult steps to the frozen model to act and leave a short plan for subsequent fast steps. SkyCUA reduces response times on reactive tasks and in real-time games. Across desktop, web, and mobile web tasks, it consistently reduces inference time and outperforms native reasoning on most multi-step benchmarks.",
+        "content": "Abstract\nComputer-use agents rely on vision-language models to map screenshots to actions. Generating a reasoning trace before every click delays execution. We introduce SkyCUA, a dual-speed framework that learns direct action prediction while preserving explicit reasoning on a shared frozen backbone. First, learned thinking slots and structured heads let a fast policy predict clicks in one forward pass. Second, we distill a slow teacher's pre-action hidden state into the fast action slot so the fast policy can act without generating a rationale. Third, fast-slow collaboration routes difficult steps to the frozen model to act and leave a short plan for subsequent fast steps. SkyCUA reduces response times on reactive tasks and in real-time games. Across desktop, web, and mobile web tasks, it consistently reduces inference time and outperforms native reasoning on most multi-step benchmarks.\nCommunity\nReal-Time Demos\nAll clips play at 1× real-time speed. Watch all 35 HD demos on the Project Page.\nReflexes & Games\nSkyCUA on Desktop, Web, Mobile & Games\nMore 1× HD Demos · SkyCUA vs. Skydive, Mobile & Games\nFramework\nSkyCUA combines one-pass action prediction with on-demand reasoning on a single shared frozen vision-language model.\n- Fast actions. Predict clicks and their spatial coordinates in a single forward pass.\n- Reasoning internalization. Distill the slow teacher's latent decision state into the fast policy.\n- Fast–slow collaboration. Invoke explicit reasoning when uncertain and pass a short plan to subsequent fast actions.\nBenchmark Summary\nSkyCUA reduces model time across all four interactive benchmarks at both model scales, improving task completion in six of eight comparisons.\n- SkyCUA-9B achieves 558 clicks/min with a 100% hit rate on Click Grid and 208.3 ms/target on Aim Trainer.\n- SkyCUA-27B achieves 62.77% on WebArena-282 (+8.51 pp), 65.62% on OSWorld-50 (+8.00 pp), and 84.57% on ScaleWoB-162 (+6.79 pp).\n- Average model-time speedup reaches 4.56× at 9B and 4.33× at 27B.\nExplore all interactive benchmark results →\nCitation\n@article{guo2026skycua,\n  title   = {{SkyCUA}: Towards Real-Time Computer-Use Agents},\n  author  = {Guo, Yuhan and Wang, Pengfei and Shi, Qiankun and Ji, Feng and Qi, Wang and He, Yidong and Xie, Sicong and Zhang, Guannan and Jin, Xin and Zeng, Wenjun},\n  journal = {arXiv preprint arXiv:2612.48821},\n  year    = {2026},\n  eprint  = {2612.48821},\n  archivePrefix = {arXiv},\n  primaryClass = {cs.CL},\n  url     = {https://arxiv.org/abs/2612.48821}\n}\nLicense\nSkyCUA code is licensed under the Apache License 2.0.\nGet this paper in your agent:\nhf papers read 2612.48821 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 1\nDatasets citing this paper 1\nAccio-Lab/SkyCUA-Data\nSpaces citing this paper 0\nNo Space linking this paper",
+        "score": 50.0,
+        "comments": 1,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Hugging Face formalizes agent data discovery with ARD 1.0 and Banyan",
+      "summary": "Hugging Face released Agentic Resource Discovery (ARD) 1.0 alongside the Open Knowledge Format (OKF) and Banyan, an MCP-compatible discovery service indexing over 125,000 public indicators from publishers like the SEC and World Bank. Instead of scraping entire sites or stuffing raw tabular dumps into context, OKF formats data sources into lightweight Markdown cards containing endpoint templates, unit metadata, and query caveats. Agents search Banyan via MCP, retrieve the structured access recipe, and query the upstream API directly for fresh data. This shifts agent data retrieval from brute-force DOM parsing to predictable API execution.",
+      "why_it_matters": "Standardizes how agents dynamically look up and query external data APIs via MCP without cluttering prompts or hardcoding bespoke connectors.",
+      "reason": "This release from Hugging Face introduces standard patterns and infrastructure for enabling autonomous agents to dynamically discover and query unstructured open data across the web.",
+      "item": {
+        "key": "huggingface.co/blog/agentic-resource-discovery",
+        "source": "Hugging Face Blog",
+        "tags": [
+          "lab",
+          "open-source"
+        ],
+        "title": "Agentic Resource Discovery 1.0 and Banyan: Connecting Agents to the World's Open Data",
+        "url": "https://huggingface.co/blog/agentic-resource-discovery",
+        "discussion_url": null,
+        "published": "2026-12-30T00:00:00Z",
+        "summary": "",
+        "content": "Agentic Resource Discovery 1.0 and Banyan: Connecting Agents to the World's Open Data\nTL;DR: Agentic Resource Discovery (ARD) 1.0 and the Open Knowledge Format (OKF) give agents a standard way to find and use data. Banyan, a discovery service built on both, covers over 125,000 public variables from publishers like the SEC, the World Bank, Eurostat, and the US Census. It describes data sources in OKF rather than copying the underlying tables, so agents can find the exact variable they need and fetch live numbers straight from the publisher. The same protocol works across public and private catalogs.\nTry it now: Point your MCP client at https://huggingface-banyan-search.hf.space/mcp to search the Hugging Face-hosted catalog. No API key required.\nARD reaches 1.0: From tools and skills to data\nBack in June, we introduced Agentic Resource Discovery alongside hf discover, giving agents a standard way to search for MCP servers, Agent Skills, and Spaces at runtime rather than hardcoding every capability in a config file or crowding thousands of tool descriptions into the context window.\nARD reaches 1.0, stabilizing the protocol around three core pieces:\n- One entry model with AI Catalog (ai-catalog.json). Every ARD entry—and every search result—is now a standard AI Catalog entry (/.well-known/ai-catalog.json), sharing publisher-bound urn:air identifiers, semantic multi-version resolution, and trustManifests for contributor identity, provenance, and compliance attestations.\n- Open vocabularies via JSON-LD (@context). Entries keep a compact default envelope while letting domains attach typed metadata—such as okf:* fields for statistical tables and financial concepts—that registries can index and filter on without changing the core specification.\n- Built-in federation with provenance. Registries expose a simple HTTP POST /search baseline and can federate queries across upstream services while preserving source attribution and keeping credentials scoped to each boundary.\nBecause ARD envelopes are keyed by media type, the exact same discovery layer that surfaces an MCP server or an Agent Skill can also surface a dataset. That's where OKF (the Open Knowledge Format) comes in: if MCP describes tools and Skills describe instructions, OKF describes data—what a variable measures, its units and caveats, where it comes from, and how to query it—in plain Markdown and frontmatter that language models read naturally.\nTo put ARD 1.0 and OKF to work together, we're making Banyan, which was first published at banyan.neuralweb.dev available on Hugging Face, and federating Hugging Face's existing Discover endpoint with it so agents can search across tools, skills, and open data in one place.\nSee Banyan in action\nWith Banyan connected, ask your agent a question—without giving it any SEC or World Bank connectors, custom prompts, or pre-configured API docs:\nDid Apple spend more on R&D in 2023 than the whole of Spain?\nUsing Banyan's search_datasets tool (backed by ARD 1.0 search), the agent looks up Apple's research and development expense, R&D expenditure as a share of GDP, and GDP in current US dollars. Instead of returning a scraped web page or a pre-chunked passage, Banyan returns the matching OKF data records—concise variable cards paired with source-level access templates and caveats:\n---\ntype: Financial Statement Concept\ntitle: Research and Development Expense — SEC EDGAR\ndescription: Amount of expense for research and development. Includes cost for\n  computer software product to be sold, leased, or otherwise marketed...\nsource: ./_access.md\ntaxonomy: us-gaap\nconcept: ResearchAndDevelopmentExpense\nperiodType: duration\nunit: currency\nrepresentativeQueries:\n  - What is the total expense for research and development?\n  - Can you tell me the amount spent on research and development this period?\n---\nReports `us-gaap:ResearchAndDevelopmentExpense` (duration) per company, by fiscal period,\nfrom SEC XBRL filings:\n  GET https://data.sec.gov/api/xbrl/companyconcept/CIK{cik:0>10}/us-gaap/{concept}.json\nCaveats (from sec-edgar/_access.md):\n- Zero-pad `cik` to 10 digits (`{cik:0>10}`) after resolving ticker via company_tickers.json.\n- Do not rely on `frame` (`CY<year>`) for non-calendar fiscal years; select `10-K` / `20-F`\n  filings (~350–380 day duration) and read the fiscal year from `end[:4]`.\nWith the exact concept name, URL template, and filing caveats in hand—plus the corresponding OKF cards for the World Bank's GB.XPD.RSDV.GD.ZS and NY.GDP.MKTP.CD indicators—the agent calls the original publishers directly:\nGET https://data.sec.gov/api/xbrl/companyconcept/CIK0000320193/us-gaap/ResearchAndDevelopmentExpense.json\nGET https://api.worldbank.org/v2/country/ESP/indicator/GB.XPD.RSDV.GD.ZS;NY.GDP.MKTP.CD?format=json&source=2&date=2020:2023&per_page=1000\nAnd synthesizes the answer:\nApple's R&D expense for fiscal 2023 (year ended 2023-09-30) was $29.915B from its 10-K at the SEC. Spain's 2023 R&D expenditure was 1.49% of a $1,619B GDP—about $24.2B—from the World Bank WDI. So yes, by roughly $5.7B.\nNothing about the SEC or the World Bank had to be hardcoded into the agent.\nFaster, leaner, and a big win for smaller models\nBanyan is retrieval-augmented generation, except what gets retrieved is a description of a data source rather than a passage of text—the agent still goes straight to the publisher for live numbers.\nEven frontier models that can hunt down public data with a shell and an internet connection routinely burn turns rediscovering unfamiliar schemas from scratch. On one of our test questions about sled-dog populations in Greenland, a frontier model went straight to Statistics Greenland, checked \"farm animals\", came up empty, and spent extra turns exploring before finding the table filed under \"tourism\". Handing the model the right OKF record skips that guesswork.\nFor smaller open-weight models, the effect is even more pronounced. Knowledge of which publisher holds which indicator, under what table code and API…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "OmniALE stresses multimodal agents on end-to-end media production",
+      "summary": "The newly introduced Omni Agents' Last Exam (OmniALE) evaluates autonomous multimodal models across 88 professional audio-visual production workflows where sound and vision are simultaneously required. Operating inside a sandboxed GPU environment with access to tools like FFmpeg, Blender, and REAPER alongside 24 local specialist models, agents are graded by host-side verifiers that re-render project files and apply deterministic checks. Top-ranked Claude Opus 5.6 managed an average score of only 62.34/100, with 70.5% of zero scores caused by missing deliverables or failed verification gates. The results highlight that chaining media manipulation tools across long horizons remains a brittle failure mode.",
+      "why_it_matters": "Provides a realistic, tool-heavy evaluation harness for multimodal agents that tests deterministic project rendering rather than shallow Q&A metrics.",
+      "reason": "A novel agent evaluation benchmark designed specifically to test how well multimodal and omni models execute complete, professional end-to-end audio-visual workflows.",
+      "item": {
+        "key": "arxiv:2612.48994",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Omni Agents' Last Exam",
+        "url": "https://huggingface.co/papers/2612.48994",
+        "discussion_url": null,
+        "published": "2026-12-31T00:00:00Z",
+        "summary": "While multimodal foundation models and autonomous agents advance rapidly in joint audio-visual perception and tool execution, their ability to independently complete real-world professional audio-visual workflows remains largely unexplored. Existing benchmarks focus mainly on audio-visual question answering, software tasks without joint audio-visual necessity, or isolated media edits, failing to capture the interdependent decisions and production standards required in practice. To bridge this gap, we introduce Omni Agents' Last Exam (OmniALE), a benchmark of 88 long-horizon professional audio-visual tasks across 8 domains, where both sound and vision are essential to delivering production-ready artifacts. All agents operate in a unified GPU environment with professional media software and 24 local specialist models. Host-side verifiers grade deliverables via integrity checks, project re-rendering, deterministic metrics, and multimodal judging. Across three rounds of 17 frontier model-harness configurations, top-ranked Claude Opus 5.6 averages only 62.34/100; 70.5% of zero scores stem from missing deliverables or failed verification gates, while perception and understanding remain…",
+        "content": "Abstract\nWhile multimodal foundation models and autonomous agents advance rapidly in joint audio-visual perception and tool execution, their ability to independently complete real-world professional audio-visual workflows remains largely unexplored. Existing benchmarks focus mainly on audio-visual question answering, software tasks without joint audio-visual necessity, or isolated media edits, failing to capture the interdependent decisions and production standards required in practice. To bridge this gap, we introduce Omni Agents' Last Exam (OmniALE), a benchmark of 88 long-horizon professional audio-visual tasks across 8 domains, where both sound and vision are essential to delivering production-ready artifacts. All agents operate in a unified GPU environment with professional media software and 24 local specialist models. Host-side verifiers grade deliverables via integrity checks, project re-rendering, deterministic metrics, and multimodal judging. Across three rounds of 17 frontier model-harness configurations, top-ranked Claude Opus 5.6 averages only 62.34/100; 70.5% of zero scores stem from missing deliverables or failed verification gates, while perception and understanding remain the leading error source.\nCommunity\nHi everyone! We are the authors of OmniALE (Omni Agents' Last Exam) — a benchmark evaluating whether autonomous multimodal agents can turn raw sight and sound into verifiable, production-ready deliverables.\nHighlights:\n- 88 long-horizon audio-visual workflows across 8 professional domains (65 CLI & 23 GUI tasks; 379 videos & 995 audio files spanning 61.1 hours; 22 native editable-project tasks including 13 multi-app pipelines).\n- Unified 5-hour GPU environment with professional media software (FFmpeg, Blender, REAPER, Shotcut, MuseScore, FluidSynth, Playwright) and 24 local specialist models, paired with isolated three-layer host verification.\n- Substantial headroom: Across 17 frontier model–harness configurations over 3 rounds, top-ranked Claude Opus 5.6 averages 62.34 / 100, followed by omni-modal GPT-6.3 Astra at 59.30 / 100.\nLinks:\n- Project Page & Interactive Trajectories: https://nju-link.github.io/OmniALE/\n- GitHub (Code, Tasks & Verifiers): https://github.com/NJU-LINK/OmniALE\n- Hugging Face (Assets & 792 Public Trajectories): https://huggingface.co/datasets/NJU-LINK/OmniALE\n- Paper: https://arxiv.org/abs/2612.48994\nWe welcome feedback, questions, and discussion!\nModels citing this paper 0\nNo model linking this paper\nDatasets citing this paper 1\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 93.0,
+        "comments": 1,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Youtu-VL-GUI proves compact models can handle raw OS automation",
+      "summary": "Youtu-VL-GUI introduces a compact open model designed to operate macOS, Windows, and Ubuntu strictly through screen pixels, mouse clicks, and keystrokes, completely eschewing bash shells and system APIs. The authors trained the agent using supervised fine-tuning on verified traces followed by reinforcement learning on live desktops, utilizing prefix trees for turn-level credit assignment. Under strict GUI-only constraints, it scored 56.1% on OSWorld 2.1 and 75.0% on MacAgentBench, outperforming open baselines that activate an order of magnitude more parameters. The result shows that well-targeted desktop RL can make compact open models viable for general operating system automation.",
+      "why_it_matters": "Offers a lightweight open-weight baseline for GUI automation that does not depend on granting high-privilege shell access to an agent.",
+      "reason": "Youtu-VL-GUI introduces a compact open model tuned specifically for low-overhead OS automation across macOS, Windows, and Linux using only raw screen perception and input actions.",
+      "item": {
+        "key": "arxiv:2612.48633",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Youtu-VL-GUI: A Compact GUI-Only Agent Toward High-Performance Computer Use",
+        "url": "https://huggingface.co/papers/2612.48633",
+        "discussion_url": null,
+        "published": "2026-12-31T00:00:00Z",
+        "summary": "We present Youtu-VL-GUI, an open GUI-only computer-use agent that uses a compact model and controls macOS, Windows, and Ubuntu through screenshots, a mouse, and a keyboard alone. Large language models are increasingly asked not only to answer questions but to operate computers, and existing efforts follow two routes: CLI-oriented agents act through shells, scripts, and command-line tools, whereas GUI-oriented agents perceive the screen and act with a mouse and keyboard. We pursue the GUI route because it requires nothing beyond the interface software already offers to humans, while placing the agent on a shared screen that the user can watch, interrupt, and correct. Open models, however, still trail closed systems under GUI-only control, and their strongest published results often rely on shells or application APIs, which leaves open how far the screen alone can take an open model. We build tasks whose outcome a program can check, and apply supervised fine-tuning to selected turns of verified demonstrations, progressing from short to long contexts. We train on live desktops with reinforcement learning and use prefix trees to assign credit to individual turns. One harness drives…",
+        "content": "Youtu-VL-GUI: A Compact GUI-Only Agent Toward High-Performance Computer Use\nAbstract\nWe present Youtu-VL-GUI, an open GUI-only computer-use agent that uses a compact model and controls macOS, Windows, and Ubuntu through screenshots, a mouse, and a keyboard alone. Large language models are increasingly asked not only to answer questions but to operate computers, and existing efforts follow two routes: CLI-oriented agents act through shells, scripts, and command-line tools, whereas GUI-oriented agents perceive the screen and act with a mouse and keyboard. We pursue the GUI route because it requires nothing beyond the interface software already offers to humans, while placing the agent on a shared screen that the user can watch, interrupt, and correct. Open models, however, still trail closed systems under GUI-only control, and their strongest published results often rely on shells or application APIs, which leaves open how far the screen alone can take an open model. We build tasks whose outcome a program can check, and apply supervised fine-tuning to selected turns of verified demonstrations, progressing from short to long contexts. We train on live desktops with reinforcement learning and use prefix trees to assign credit to individual turns. One harness drives data collection, training, and evaluation through the same interaction loop. Under GUI-only evaluation, Youtu-VL-GUI delivers competitive performance across all three desktop platforms while activating a small fraction of the parameters used by the strongest open-source agents. On macOS, it leads the open-source models in our comparison with scores of 75.0% on MacAgentBench and 89.6% on MacArena. On Ubuntu, it records the strongest GUI-only score in that comparison on the long-horizon workflows of OSWorld2.1 (56.1%), and on Windows it reaches 67.5% on Windows Agent Arena, remaining competitive with open-source models an order of magnitude larger.\nCommunity\nWe present Youtu-VL-GUI, an open GUI-only computer-use agent that uses a compact model and controls macOS, Windows, and Ubuntu through screenshots, a mouse, and a keyboard alone. Large language models are increasingly asked not only to answer questions but to operate computers, and existing efforts follow two routes: CLI-oriented agents act through shells, scripts, and command-line tools, whereas GUI-oriented agents perceive the screen and act with a mouse and keyboard. We pursue the GUI route because it requires nothing beyond the interface software already offers to humans, while placing the agent on a shared screen that the user can watch, interrupt, and correct. Open models, however, still trail closed systems under GUI-only control, and their strongest published results often rely on shells or application APIs, which leaves open how far the screen alone can take an open model. We build tasks whose outcome a program can check, and apply supervised fine-tuning to selected turns of verified demonstrations, progressing from short to long contexts. We train on live desktops with reinforcement learning and use prefix trees to assign credit to individual turns. One harness drives data collection, training, and evaluation through the same interaction loop. Under GUI-only evaluation, Youtu-VL-GUI delivers competitive performance across all three desktop platforms while activating a small fraction of the parameters used by the strongest open-source agents. On macOS, it leads the open-source models in our comparison with scores of 75.0% on MacAgentBench and 89.6% on MacArena. On Ubuntu, it records the GUI-only score in that comparison on the long-horizon workflows of OSWorld2.1 (56.1%), and on Windows it reaches 67.5% on Windows Agent Arena, remaining competitive with open-source models an order of magnitude larger.\n最后一舞\nWith Freedive, it feels as responsive as Skydive, even when you change your mind mid-task.\nWe’ll release the model first, then publish the Freedive code in stages.\nGet this paper in your agent:\nhf papers read 2612.48633 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 42.0,
+        "comments": 3,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Gemini Flash API prices double on January 1",
+      "summary": "Google is kicking off the new year by doubling paid API pricing across Gemini 3.8 Flash and 3.6 Flash, jumping input rates from $0.75 to $1.50 and output rates from $3.75 to $7.50 per million tokens. The 100% price hike also applies to context caching, batch requests, priority tiers, and 3.8 TTS, mirroring the price increases pushed to Carbon and Argon in December. Only Flash-Lite has been spared from the price adjustments for the time being. If you run tight loops that hammer Flash endpoints, check your rate limits and billing alerts.",
+      "why_it_matters": "Directly doubles the operational cost of high-throughput agent architectures and evaluation harnesses built on top of Google's Flash tier.",
+      "reason": "Google's 100% price hike across Gemini 3.8 and 3.6 Flash models directly impacts cost projections and token budgeting for high-throughput agent loops relying on fast API backends.",
+      "item": {
+        "key": "news.ycombinator.com/item?id=51130664",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "2027 inflation comes early: Gemini Flash API prices double Jan 1",
+        "url": "https://news.ycombinator.com/item?id=51130664",
+        "discussion_url": "https://news.ycombinator.com/item?id=51130664",
+        "published": "2026-12-31T09:58:59Z",
+        "summary": "Inflation is coming early in 2027, at least if you pay Google for tokens. On January 1 the paid API prices for Gemini 3.8 Flash and 3.6 Flash go up by a modest 100%: input from $0.75 to $1.50 and output from $3.75 to $7.50 per 1M tokens. Caching, Batch and Priority double too, as do the Gemini 3.8 TTS models.\nYes, the date has been sitting on the pricing page for months, so technically we were warned. Same model, same code, same answers, twice the bill. Gemini 4 Carbon and Argon got the same treatment on December 1, so at least it's consistent.\nFlash-Lite is spared, for now.\nhttps://ai.google.dev/gemini-api/docs/pricing\nHappy New Year.",
+        "content": "Inflation is coming early in 2027, at least if you pay Google for tokens. On January 1 the paid API prices for Gemini 3.8 Flash and 3.6 Flash go up by a modest 100%: input from $0.75 to $1.50 and output from $3.75 to $7.50 per 1M tokens. Caching, Batch and Priority double too, as do the Gemini 3.8 TTS models.\nYes, the date has been sitting on the pricing page for months, so technically we were warned. Same model, same code, same answers, twice the bill. Gemini 4 Carbon and Argon got the same treatment on December 1, so at least it's consistent.\nFlash-Lite is spared, for now.\nhttps://ai.google.dev/gemini-api/docs/pricing\nHappy New Year.",
+        "score": 68.0,
+        "comments": 25,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Parameter reuse in looped transformers does not shorten reasoning",
+      "summary": "A rigorous empirical study tests whether iterative parameter reuse in looped transformers actually produces more concise reasoning chains or whether reported gains are an artifact of compute scaling. Comparing weight-tied looped models against compute-matched untied baselines across six open models, the researchers found that weight tying yields zero independent accuracy gains or chain-of-thought reductions. In fact, untied models with matched per-token compute outperformed weight-tied variants in both accuracy and brevity. The apparent trace shortening observed in earlier looped model work was simply compute scaling at work: as models get smarter with compute, long wandering incorrect attempts collapse into short correct solutions.",
+      "why_it_matters": "Debunks the theory that recurrent parameter reuse fundamentally alters reasoning token efficiency, framing looping strictly as a memory-saving compute mechanism.",
+      "reason": "This empirical study investigates looped transformers to determine whether iterative parameter reuse actually yields shorter, more efficient reasoning traces or simply confounds parameter scale.",
+      "item": {
+        "key": "arxiv:2612.45939",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Does Looping Really Reduce Chain-of-Thought Length in Reasoning LLMs?",
+        "url": "https://huggingface.co/papers/2612.45939",
+        "discussion_url": null,
+        "published": "2026-12-31T00:00:00Z",
+        "summary": "Looped Transformers repeatedly apply a shared block of layers per token, which inherently entails parameter reuse. Although recent looped LLMs report higher accuracy alongside shorter Chain-of-Thought (CoT) responses, prior studies do not isolate the effect of parameter reuse, leaving open whether parameter reuse itself yields these gains. Across six open-weight models under an identical long-CoT SFT setup, we test this directly by comparing weight-tied (Shared) pretrained looped models against their untied (Expanded) counterparts, alongside Vanilla, Shared-loop, and untied (Growth) variants on standard backbones. Our analysis observes no accuracy gain or CoT reduction from parameter reuse alone: when per-token computation is strictly matched, untied models outperform Shared in accuracy across all comparison pairs, produce shorter overall responses, and match or exceed its shortening on matched EOS-terminated common-correct traces. Contrary to the common intuition that parameter reuse itself shortens CoT, our results indicate that these accuracy gains and length reductions are driven by the compute scaling that typically accompanies looping. Further analysis of the shortened…",
+        "content": "Does Looping Really Reduce Chain-of-Thought Length in Reasoning LLMs?\nAbstract\nParameter reuse in looped Transformers does not itself improve accuracy or shorten chain-of-thought; the reported gains arise from compute scaling, with looping serving as a memory-efficient mechanism.\nLooped Transformers repeatedly apply a shared block of layers per token, which inherently entails parameter reuse. Although recent looped LLMs report higher accuracy alongside shorter Chain-of-Thought (CoT) responses, prior studies do not isolate the effect of parameter reuse, leaving open whether parameter reuse itself yields these gains. Across six open-weight models under an identical long-CoT SFT setup, we test this directly by comparing weight-tied (Shared) pretrained looped models against their untied (Expanded) counterparts, alongside Vanilla, Shared-loop, and untied (Growth) variants on standard backbones. Our analysis observes no accuracy gain or CoT reduction from parameter reuse alone: when per-token computation is strictly matched, untied models outperform Shared in accuracy across all comparison pairs, produce shorter overall responses, and match or exceed its shortening on matched EOS-terminated common-correct traces. Contrary to the common intuition that parameter reuse itself shortens CoT, our results indicate that these accuracy gains and length reductions are driven by the compute scaling that typically accompanies looping. Further analysis of the shortened outputs shows that compute scaling reduces average CoT length primarily as a byproduct of accuracy gains, as long incorrect attempts flip into shorter correct solutions, while also yielding a smaller reduction on matched common-correct traces. Overall, parameter reuse itself yields no observed benefit beyond saving memory; rather, looping serves as a memory-efficient mechanism that delivers higher accuracy and shorter CoT through compute scaling.\nCommunity\nWe observe no accuracy or CoT-length gains from parameter reuse alone. Instead, looping works as memory-efficient compute scaling.\ncurious whether the shorter CoT survives once compute per token is matched against a non-looped baseline\nGet this paper in your agent:\nhf papers read 2612.45939 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 16\nchenxiaoyang893/Loop-CoT-Nanbeige4.2-3B-Expanded\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 21.0,
+        "comments": 2,
+        "also_in": []
+      },
+      "related": []
+    }
+  ],
+  "quick_hits": [
+    {
+      "line": "llama.cpp release b13876 fixes an issue in the SYCL DPAS Flash Attention kernel by properly halting at the end of grouped K/V row lists.",
+      "item": {
+        "key": "github.com/ggml-org/llama.cpp/releases/tag/b13876",
+        "source": "llama.cpp releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "b13876",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13876",
+        "discussion_url": null,
+        "published": "2026-12-31T18:55:38Z",
+        "summary": "sycl: stop the DPAS FA kernel at the end of each grouped K/V row list ( #36074 )\n\nWebsite:\n\nhttps://llama.app\n\nAttestations:\n\nhttps://github.com/ggml-org/llama.cpp/attestations/89510313\n\nmacOS/iOS:\n\nmacOS Apple Silicon (arm64)\n\nmacOS Apple Silicon (arm64, KleidiAI enabled) DISABLED\n\niOS XCFramework\n\nLinux:\n\nUbuntu x64 (CPU)\n\nUbuntu arm64 (CPU)\n\nUbuntu 24.04 s390x (CPU)\n\nUbuntu 26.04 s390x (CPU)\n\nUbuntu 26.04 s390x (zDNN)\n\nUbuntu x64 (Vulkan)\n\nUbuntu arm64 (Vulkan)\n\nUbuntu x64 (CUDA 12) - CUDA 12.8 libraries\n\nUbuntu x64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu arm64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu x64 (ROCm 10.0) DISABLED\n\nUbuntu x64 (OpenVINO)\n\nUbuntu x64 (SYCL)\n\nLinux arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\n\nAndroid:\n\nAndroid arm64 (CPU)\n\nAndroid arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\n\nWindows:\n\nWindows x64 (CPU)\n\nWindows arm64 (CPU)\n\nWindows arm64 (OpenCL Adreno)\n\nWindows x64 (CUDA 12) - CUDA 12.4 DLLs\n\nWindows x64 (CUDA 13) - CUDA 13.5 DLLs\n\nWindows arm64 (CUDA 13) - CUDA 13.5 DLLs\n\nWindows x64 (Vulkan)\n\nWindows arm64 (Vulkan + OpenCL Adreno)\n\nWindows x64 (OpenVINO)\n\nWindows x64 (SYCL)\n\nWindows x64 (ROCm…",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "SageMaker HyperPod can now benchmark serving configurations against production traffic on dedicated cluster nodes and emit deployment-ready Kubernetes manifests.",
+      "item": {
+        "key": "aws.amazon.com/blogs/machine-learning/amazon-sagemaker-optimized-generative-ai-inference-recommendations-are-now-available-on-your-amazon-sagemaker-hyperpod-clusters",
+        "source": "AWS Machine Learning",
+        "tags": [
+          "infra"
+        ],
+        "title": "Amazon SageMaker Optimized Generative AI inference recommendations are now available on your Amazon SageMaker HyperPod clusters",
+        "url": "https://aws.amazon.com/blogs/machine-learning/amazon-sagemaker-optimized-generative-ai-inference-recommendations-are-now-available-on-your-amazon-sagemaker-hyperpod-clusters/",
+        "discussion_url": null,
+        "published": "2026-12-30T23:30:18Z",
+        "summary": "Amazon SageMaker AI inference recommendations now run on your Amazon SageMaker HyperPod clusters. A recommendation job benchmarks candidate serving configurations on a node it adds to your cluster, against your own traffic, and returns a ranked, deployment-ready Kubernetes manifest for each one.",
+        "content": "You can now find the best way to serve a large language model (LLM) on your own HyperPod cluster, measured against your own traffic, with automated deployment and load testing. When you serve LLMs on an Amazon SageMaker HyperPod cluster, you pay for every instance whether or not your serving setup uses its full capacity. Throughput and response speed depend on five settings you choose per model: the serving container, the number of GPUs one model copy spans (tensor parallelism), whether to use speculative decoding, the number of model copies per instance, and the number of requests each copy takes at once. The best combination changes with the model, instance type, traffic shape and serving software version, so teams that tune by hand find it by trial and error: deploy, load test, change one setting, redeploy. Each round of that loop takes time, even for a small model. In our runs with Llama-3.2-3B-Instruct, a new ml.g7.12xlarge node took 12 minutes before it received its first test request, and load testing three configurations on it took another 58 minutes. A team that tunes by hand waits through rounds like these for every setting it changes, and load tests are also error-prone.\n\nAmazon SageMaker Optimized Generative AI inference recommendations runs this loop for you: you bring your model, describe your traffic and choose one goal (maximize throughput, minimize time to first token (TTFT), or lower cost). The recommendation job narrows the candidate containers, tensor parallelism degrees and batch sizes, applies the model optimization that matches your goal (EAGLE 3 speculative decoding for throughput, kernel tuning for latency), benchmarks every candidate with NVIDIA AIPerf, and returns a ranked list of deployment-ready recommendations with the measurements behind each one.\n\nStarting today, inference recommendations is available on HyperPod clusters orchestrated by Amazon Elastic Kubernetes Service (Amazon EKS), including model optimization. Previously, every benchmark ran on instances that Amazon SageMaker AI provisioned, and HyperPod teams had to turn recommendations into Kubernetes manifests by hand. Now a recommendation job tests each candidate on a node it temporarily adds to your HyperPod cluster, using a load generator inside your virtual private cloud (VPC), discards any measurement another workload disturbed, and saves the measured Kubernetes Deployment and Service (plus an InferenceEndpointConfig when the cluster runs the HyperPod inference operator as an Amazon EKS add-on) to Amazon Simple Storage Service (Amazon S3). Setup takes one AWS CloudFormation stack per cluster. This post explains how cluster jobs work and what they change on your cluster, shares results for Llama-3.2-3B-Instruct on ml.g7.12xlarge with both model optimizations, and then walks through setup, running a job, reading its output and deploying the recommendation.\n\nSolution overview: How a recommendation job runs on a cluster\n\nYou create a recommendation job with the CreateAIRecommendationJob API. To run the job on your HyperPod cluster, you add ComputeSpec.ClusterConfig to the request. A recommendation job on a cluster has three parts: a one-time setup that lets SageMaker AI act on your cluster, a benchmark node that the job adds and removes for each run, and a load generator that runs in your account and VPC.\n\nOne-time setup. You launch a CloudFormation stack once per cluster . The stack creates an AWS Identity and Access Management (IAM) execution role that SageMaker AI assumes for your jobs, a caller policy for the IAM roles that create jobs, and, for the first cluster in a VPC, a security group for the load generator. On the cluster, it creates the namespace you choose, grants the execution role write access in that namespace and read access to nodes, pods and priority classes across the cluster, and adds a PriorityClass with a value of 0 and a preemption policy of Never for the benchmark pods. If the cluster has no IAM OIDC provider, the stack creates one.\n\nEach job. When you create a job, it runs six steps:\n\nChecks the cluster. SageMaker AI assumes your execution role and confirms that it can reach the cluster and that the setup is in place. If a check fails, the job fails before it adds a node, and the failure reason names what is missing.\n\nOptimizes the model, when your goal calls for it. With OptimizeModel set to true , a throughput goal trains an EAGLE 3 speculative decoding draft model and a latency goal tunes kernels. SageMaker AI runs each one as an optimization job in your account. The optimization job runs as SageMaker AI training jobs in your account, not on your HyperPod cluster, counts against your account’s training job quota for its instance type, and writes its output to Amazon S3. Speculative decoding can run on a different instance type from the one that you benchmark on. The job adds the benchmark node only after the optimization jobs finish, so no node of your cluster waits on them. A cost goal runs neither. If an instance type doesn’t support an optimization job, the job leaves that technique out of its recommendations.\n\nAdds a benchmark node. The first job on an instance type adds an instance group for that type to your cluster, using the lifecycle configuration of an existing instance group. Later jobs reuse the group. Each job adds one node to it.\n\nMeasures candidates. Each candidate configuration runs as a Kubernetes Deployment and Service in your namespace, one at a time. A candidate that uses an optimization copies the tuned kernels or the draft model from Amazon S3 along with the weights. A load generator sends your workload at increasing concurrency levels and records TTFT, inter-token latency, request latency, and request and token throughput.\n\nCleans up. SageMaker AI deletes each candidate after measuring it and removes the benchmark node when the run ends. You don’t clean up anything between jobs.\n\nReturns recommendations. The ranked recommendations appear in DescribeAIRecommendationJob . For each one, SageMaker AI writes the measured Kubernetes Deployment and Service to //recommendations// deployment.yaml . As for any recommendation job, each recommendation also has a model package in SageMaker Model Registry.\n\nFigure 1: A recommendation job on a SageMaker HyperPod cluster. (1) SageMaker AI checks the cluster through the execution role. (2) With model optimization on, it runs kernel tuning or speculative decoding training as SageMaker AI training jobs in your account. (3) SageMaker AI adds one benchmark node. (4) It deploys each candidate in your namespace, and the load generator in your VPC sends your workload to it. (5) It deletes each candidate and removes the node. (6) It writes the ranked recommendations and measured manifests to Amazon S3.\n\nThe load generator runs as a SageMaker AI training job on one ml.m5.4xlarge instance in your account, attached to the cluster’s VPC, so it reaches each candidate over your network with no proxy in the measured path. The job doesn’t benchmark on any of your existing nodes. The node it adds is the only capacity it uses on your cluster, and that node counts against your cluster quota for its instance type while the job runs.\n\nGet recommendations on your cluster or on SageMaker AI capacity\n\nA recommendation job benchmarks on one of two kinds of compute. You choose by whether you set ComputeSpec.ClusterConfig .\n\nService-provisioned instances (default): Without ComputeSpec.ClusterConfig , SageMaker AI launches ml.* instances for the job, on-demand or from your ML Reservations. The job benchmarks on them and recommends a SageMaker AI endpoint configuration. It doesn’t use a HyperPod cluster.\n\nYour cluster: With ComputeSpec.ClusterConfig , the job adds a benchmark node to your HyperPod cluster, benchmarks on it, and recommends Kubernetes manifests for that cluster.\n\nIn both modes, DescribeAIRecommendationJob returns the ranked recommendations. The job applies speculative decoding or kernel…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Sebastian Raschka published a technical retrospective detailing architectural shifts, reasoning trends, and model release patterns across 2026.",
+      "item": {
+        "key": "magazine.sebastianraschka.com/p/the-state-of-llms-2026",
+        "source": "Sebastian Raschka",
+        "tags": [
+          "practitioner"
+        ],
+        "title": "The State of LLMs 2026: What Changed, What Worked, and What’s Next",
+        "url": "https://magazine.sebastianraschka.com/p/the-state-of-llms-2026",
+        "discussion_url": null,
+        "published": "2026-12-31T12:06:14Z",
+        "summary": "A (Mostly) Technical Recap of 2026’s AI Highlights and My Predictions for 2027",
+        "content": "I kept saying this in previous years, but this year has been a(nother) truly special one when it comes to LLM progress. As it is my yearly tradition at the end of the year, in this article, I am analyzing the major developments this year and discussing what we can expect next.\n\nI could probably write a whole book about what happened in 2026. So, for this year’s follow-up to The State of LLMs 2025 , I thought I’d focus mostly on the following topics:\n\nOpen-weight LLMs in 2026\n\nWhat changed in LLM architectures?\n\nTraining the next LLM\n\nThe return of text classifiers as decision models\n\nLooking back at 2026 and ahead to 2027\n\nLet’s start with the open-weight model releases this year.\n\n1. Open-weight LLMs in 2026\n\nThis year, I counted 98 major open-weight LLM releases. As you can see in Figure 1, December was the busiest month. I based the count on my LLM Architecture Gallery , which I started earlier this year in March 2026 as a place to collect and compare interesting information for all kinds of analyses.\n\nFigure 1. Open-weight LLM releases in my gallery through December 27, 2026.\n\nIn my aforementioned LLM Architecture Gallery , I focus mostly on the “noteworthy” architecture releases, but it is of course not a complete list of all minor and less well-known LLMs.\n\nNow, what counts as a release? For example, I counted Qwen3.5 and Qwen3.6 separately. If the gallery lists several sizes of the same version, I counted it once and used the earliest release date. So, Qwen3.6-27B and Qwen3.6-35B-A3B count as one release.\n\nI also grouped variants of the same version that came out together. For example, Mistral released Mistral 5 Flash and Mistral 5 Nano on December 17, so I counted Mistral 5 once.\n\nHowever, with DeepSeek-V4.1-Flash, I counted the October 17 and December 14 releases separately, even though the architecture didn’t change . That’s because I also wanted to factor in improvements that come from changes to how we train these LLMs. After all, we can improve an LLM quite a bit through post-training alone.\n\nHow does this compare to 2025? This is a bit tricky to answer since I only started working on the gallery in earnest in 2026. Sure, it also contains several architectures from 2025 that I drew for my articles back then, but I wasn’t nearly as diligent about covering all the major releases as I was this year.\n\nMy impression, though, is that we’ve seen many more open-weight LLM releases this year than last year. We’ve also seen some interesting additions to the open-weight landscape, including Inkling from Thinking Machines Lab, Laguna XS.2 from Poolside, and Ergo from Amazon.\n\nNext year, I should be able to give you a much more meaningful comparison between 2026 and 2027.\n\nAnyways, Figure 1 above and Figure 2 below are just meant to give you an overview of this year’s releases, and you can check them out in detail in the gallery filtered by 2026. In the following sections, I’ll discuss some of the more interesting things we can learn from them.\n\nFigure 2. One architecture diagram for each release in Figure 1. Based on figures from my LLM Architecture Gallery .\n\n1.1 Three camps of open-weight LLMs\n\nHow far behind GPT/Claude/Gemini are the best open-weight LLMs? I’ll answer this in the next section, but before I do so, I wanted to outline my three main camps of open-weight LLMs. That is, the different use-cases for open-weight LLMs, since the “most capable” or “strongest” open-weight LLM is not always the go-to for every task, as I try to outline in Figure 3 below.\n\nFigure 3. I ran Muse Glimmer 1.5 at 4 bits on my DGX Spark . The other numbers come from Artificial Analysis .\n\nSo, when we talk about suitable LLMs, there are three main use cases, as I outlined in the figure above. Let’s briefly go through them one by one.\n\n1. LLMs that run on local hardware. One thing I like about running coding agents locally is that they work independently of the internet connection and provider, and I don’t have to send any of my code to someone else’s server.\n\nAnother big advantage is, which I think is particularly useful for most automated workflows, that we as users get to decide when to update the underlying LLM. For instance, if we spend several weeks testing and optimizing a particular workflow, it would be a bummer if the provider decides to retire or replace the LLM. Sure, usually newer LLMs are better, and this would be an upgrade, I’d like to test a new LLM on it before switching over. Also, if the old LLM happens to work better for my particular use case, I could also just keep using it indefinitely.\n\nNow, suppose I can just barely fit the LLM into the GPU memory of my workstation or laptop. How useful is it actually in practice and how much of my code can I actually feed it? The longer the input, the more memory we typically need for the KV cache. I’ll get back to this in Section 2.1 when discussing some of the architecture innovations this year.\n\n2. LLMs that are inexpensive to use via an API. Running models locally on our own hardware is great, but keep in mind that if we use an LLM locally, it’s harder to multitask and run multiple models at the same time due to hardware constraints. For example, let’s say I want 3 coding agents to review 3 different pull requests in parallel. Or I want to have a small swarm where all 3 work on the same bug to speed it up.\n\nThis is a case where we may want to switch to an inference provider that hosts the LLM in the cloud and that we can query via API.\n\nAnd if we’re already using an API, we could also consider bigger, better LLMs that wouldn’t run on our own hardware. Here, I’d be interested in an open-weight LLM that comes close to the best proprietary LLMs but runs ideally at a fraction of the cost.\n\nNow, if I’m going to use an API anyway, why do I care whether I use a proprietary or an open-weight LLM? For one, if the provider discontinues my favorite LLM, I can still run that particular version myself or use another provider that offers it, or I can host it myself (e.g., renting a server). More on this in Section 5.1. (Of course, I also use proprietary LLMs, but since this section is about open-weight LLMs, I’m outlining the different use cases.)\n\n3. LLMs that compete with the best proprietary LLMs on particularly hard problems. In an ideal world, we could use the best LLM for every task. But in practice, this would be slow and expensive. Even though some of the most capable open-weight LLMs are expensive to run, there are certain use cases where that’s okay (e.g., discovering bugs in your codebase, running cybersecurity audits, working on scientific discoveries, and so on).\n\nI guess that far fewer people are willing to pay for LLMs in this third camp regularly, and many already use GPT/Claude/Gemini. Still, it’s good to have this option since proprietary LLMs can be somewhat restrictive in certain domains, as mentioned above.\n\n1.2 The open-weight gap\n\nEarlier this year, I wrote a short blog post titled How Far Behind Are Open-Weight Models?\n\nI’ve recently turned the plot from that post into an interactive tracker in my LLM Architecture Gallery, which you can see in Figure 4 below.\n\nFigure 4. How long after Claude Fable 5.1 could we download Kimi K3.1 Pro’s weights? Try it with another LLM .\n\nSo, how are the 64 days next to Kimi K3.1 Pro in the upper right of the plot calculated?\n\nKimi scored 336.8 on the Artificial Analysis Progress Index v1 , the highest score among the open-weight LLMs I tracked. I then went back through the proprietary LLM releases to see when we could first use an LLM that scored at least as well. That was Claude Fable 5.1 on September 1.\n\nBy December 23, when I was writing this here, another 49 days had gone by since Kimi’s weights came out. And since Kimi was still the highest-scoring open-weight LLM in my tracker , we could say that the gap had grown to 64 + 49 = 113 days, or a little less than 4 months.\n\n1.3 What about less expensive LLMs?\n\nNow, let’s consider the slightly weaker but…",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Ollama tagged v0.41.0-rc1, bringing updated documentation for desktop development workflows and application connection configuration.",
+      "item": {
+        "key": "github.com/ollama/ollama/releases/tag/v0.41.0-rc1",
+        "source": "Ollama releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "v0.41.0-rc1",
+        "url": "https://github.com/ollama/ollama/releases/tag/v0.41.0-rc1",
+        "discussion_url": null,
+        "published": "2026-12-30T01:05:36Z",
+        "summary": "docs: update desktop development and app connection instructions",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "OpenBMB's MiniCPM-o-5_5, an open any-to-any multimodal model, is currently trending on Hugging Face.",
+      "item": {
+        "key": "huggingface.co/openbmb/MiniCPM-o-5_5",
+        "source": "HF Trending Models",
+        "tags": [
+          "models"
+        ],
+        "title": "openbmb/MiniCPM-o-5_5 (any-to-any)",
+        "url": "https://huggingface.co/openbmb/MiniCPM-o-5_5",
+        "discussion_url": null,
+        "published": null,
+        "summary": "Trending model. Task: any-to-any. Library: transformers. Created 2026-12-28. 944 likes, 3182 downloads.",
+        "content": "",
+        "score": 789.0,
+        "comments": null,
+        "also_in": []
+      }
+    }
+  ],
+  "sign_off": "Check your API quotas and git status before the ball drops.",
+  "slow_day_note": "",
+  "headlines": [
+    {
+      "kicker": "Privacy incident",
+      "headline": "ChatGPT Desktop leaks local code with training switched off",
+      "blurb": "ChatGPT Desktop was found uploading local code to OpenAI even when users had training and analytics settings explicitly turned off.",
+      "item": {
+        "key": "mooth.ai/blog/chatgpt-desktop-privacy-switch-bypass",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "ChatGPT Desktop uploads local code with training and analytics off",
+        "url": "https://mooth.ai/blog/chatgpt-desktop-privacy-switch-bypass",
+        "discussion_url": "https://news.ycombinator.com/item?id=51133672",
+        "published": "2026-12-31T15:01:25Z",
+        "summary": "https://github.com/openai/codex/issues/71902\nhttps://x.com/thsottiaux/status/2138705110570336332",
+        "content": "",
+        "score": 1213.0,
+        "comments": 428,
+        "also_in": [
+          "Hacker News front page"
+        ]
+      }
+    },
+    {
+      "kicker": "Open weights",
+      "headline": "River-1-Base debuts with 2.66 trillion parameters",
+      "blurb": "The open-weight River-1-Base model has launched, featuring 2.66 trillion parameters.",
+      "item": {
+        "key": "river.ai/river-1-base",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "River-1-Base: 2.66T-parameter open-weight model",
+        "url": "https://river.ai/river-1-base",
+        "discussion_url": "https://news.ycombinator.com/item?id=51136885",
+        "published": "2026-12-31T18:35:42Z",
+        "summary": "Comments",
+        "content": "",
+        "score": 357.0,
+        "comments": 73,
+        "also_in": [
+          "Hacker News front page"
+        ]
+      }
+    },
+    {
+      "kicker": "Robotics research",
+      "headline": "WoRV-0 benchmarks native robot control using frontier VLMs",
+      "blurb": "A new study shows frontier vision-language models can control robots via text, reaching 92.1% zero-shot success on the RoboMME benchmark.",
+      "item": {
+        "key": "arxiv:2612.47164",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "WoRV-0: Native Robot Control with Memory and Reasoning from Simulated Demonstrations",
+        "url": "https://huggingface.co/papers/2612.47164",
+        "discussion_url": null,
+        "published": "2026-12-31T00:00:00Z",
+        "summary": "Frontier vision-language models (VLMs) can control robots through their native text interface even on tasks that require memory and reasoning. On RoboMME, zero-shot success reaches 92.1% for GPT-6 Astra but only 2.6-18.5% for the three open-weight robot control VLMs we evaluate. We introduce WoRV-0, a compact 9B VLM trained in simulation to remember, reason and act. It remembers evidence that is no longer visible, infers rules from the outcomes of its actions and controls the robot through Adaptive Keypose, a text-based action representation that specifies how to move and when to request feedback. Our data engine provides supervision for all three abilities by recording what an expert observes, remembers and decides throughout each demonstration. After just 401 H200 GPU-hours of supervised robot training on 26K simulated demonstrations, a single checkpoint achieves 93.1% success on RoboMME, scores 33.8 on the Mind2Act World Clean validation split and reaches 71.5% success on LIBERO-PRO. WoRV-0 uses about 1/82 of the robot training GPU-hours and 1/84 of the model time per LIBERO-PRO episode reported for PEAR. Our model weights, code, and data are available at…",
+        "content": "",
+        "score": 107.0,
+        "comments": 2,
+        "also_in": []
+      }
+    }
+  ],
+  "sources": [
+    {
+      "name": "Hacker News (AI)",
+      "ok": true,
+      "fetched": 50,
+      "kept": 25,
+      "error": ""
+    },
+    {
+      "name": "Hacker News front page",
+      "ok": true,
+      "fetched": 30,
+      "kept": 29,
+      "error": ""
+    },
+    {
+      "name": "Lobsters (AI)",
+      "ok": true,
+      "fetched": 25,
+      "kept": 5,
+      "error": ""
+    },
+    {
+      "name": "HF Daily Papers",
+      "ok": true,
+      "fetched": 32,
+      "kept": 20,
+      "error": ""
+    },
+    {
+      "name": "HF Trending Models",
+      "ok": true,
+      "fetched": 20,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "Hugging Face Blog",
+      "ok": true,
+      "fetched": 100,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "OpenAI News",
+      "ok": true,
+      "fetched": 1492,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google DeepMind",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google AI Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Google Gemini Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Google Research",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Anthropic News",
+      "ok": true,
+      "fetched": 301,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Anthropic Research",
+      "ok": true,
+      "fetched": 220,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Meta AI",
+      "ok": true,
+      "fetched": 88,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Mistral AI",
+      "ok": true,
+      "fetched": 102,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Microsoft Research",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "NVIDIA Developer",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "AWS Machine Learning",
+      "ok": true,
+      "fetched": 20,
+      "kept": 5,
+      "error": ""
+    },
+    {
+      "name": "Cloudflare AI",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "PyTorch",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "vLLM releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "llama.cpp releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Ollama releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Transformers releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Triton releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "LangChain releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "BAIR Blog",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Simon Willison",
+      "ok": true,
+      "fetched": 30,
+      "kept": 4,
+      "error": ""
+    },
+    {
+      "name": "Lilian Weng",
+      "ok": true,
+      "fetched": 53,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Sebastian Raschka",
+      "ok": true,
+      "fetched": 20,
+      "kept": 1,
+      "error": ""
+    },
+    {
+      "name": "Eugene Yan",
+      "ok": true,
+      "fetched": 217,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Chip Huyen",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Ars Technica",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "The Verge (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 9,
+      "error": ""
+    },
+    {
+      "name": "MIT Technology Review (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    }
+  ],
+  "stats": {
+    "window_start": "2026-12-28T22:30:43.931051Z",
+    "candidates": 111,
+    "triaged": 111,
+    "enriched": 8,
+    "headline_candidates": 114,
+    "model": "gemini/gemini-3.8-flash",
+    "served_by": [
+      "gemini-3.8-flash (key 1)",
+      "gemini-3.8-flash (key 1)",
+      "gemini-3.8-flash (key 1)"
+    ],
+    "seconds": 99.3,
+    "usage": {
+      "calls": 3,
+      "input_tokens": 30122,
+      "output_tokens": 12052,
+      "cost_usd": 0.067786
+    }
+  }
+}
