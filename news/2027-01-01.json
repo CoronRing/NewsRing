@@ -1,0 +1,634 @@
+{
+  "date": "2027-01-01",
+  "generated_at": "2027-01-01T22:39:41.226233Z",
+  "title": "Zero Percent Pass Rates, Agent-Native Envs, and Telemetry Leaks",
+  "intro": "Today's selection features rigorous new benchmarks that bring current frontier models down to earth, a harness architecture that offloads slow VLM planning to local action policies, and a reminder to double-check where your desktop clients send their telemetry.",
+  "stories": [
+    {
+      "headline": "webProgramBench sets a zero percent baseline for full application reconstruction",
+      "summary": "A new execution-based benchmark called webProgramBench tests whether LLMs can reconstruct complete live web applications from scratch solely through black-box exploration. Rather than relying on screenshot matching or localized bug fixes, the benchmark uses a cross-layer verification protocol running 14,302 automated tests across frontend, backend, and persistence layers across 40 real-world apps. Across five leading frontier models, including GPT-6.3 Astra, not a single model managed to hit the 95% test pass rate required for near-complete reconstruction on any app, leaving the leaderboard at 0/40.",
+      "why_it_matters": "It demonstrates how existing repo-patching benchmarks fail to capture an agent's ability to explore, model, and reconstruct full-stack architectures from scratch.",
+      "reason": "Introduces a novel evaluation benchmark testing whether coding agents can reconstruct complete live applications from scratch through black-box interaction rather than just fixing localized bugs.",
+      "item": {
+        "key": "arxiv:2612.44359",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "webProgramBench: Can Coding Agents Reconstruct Live Applications from Scratch via Black-Box Interaction?",
+        "url": "https://huggingface.co/papers/2612.44359",
+        "discussion_url": null,
+        "published": "2027-01-01T00:00:00Z",
+        "summary": "Coding agents have recently achieved substantial progress in fixing bugs and implementing features within existing repositories, yet building complete real-world applications from scratch remains an open challenge. Existing software-development benchmarks assess only partial aspects of this capability through requirement-driven generation and screenshot-based interface cloning. Their evaluations emphasize visual similarity, selected functional checks, or model-based judgments, leaving room for shortcut solutions that pass evaluation. To address these limitations, we introduce webProgramBench, the first execution-based benchmark for evaluating whether LLMs can reconstruct real-world live applications from scratch through black-box interaction. webProgramBench requires agents to actively explore a live reference application and reconstruct its behavior in a deployable implementation, without access to its source code. To evaluate task performance, we introduce a novel cross-layer protocol that jointly verifies interface, service, and persistence behavior, preventing frontend-only mocks from passing. The benchmark comprises 40 real-world applications spanning six domains, with…",
+        "content": "webProgramBench: Can Coding Agents Reconstruct Live Applications from Scratch via Black-Box Interaction?\nAbstract\nA new execution-based benchmark evaluates whether large language models can reconstruct complete live applications from scratch via black-box interaction, revealing that current frontier models fall short of near-complete reconstruction.\nCoding agents have recently achieved substantial progress in fixing bugs and implementing features within existing repositories, yet building complete real-world applications from scratch remains an open challenge. Existing software-development benchmarks assess only partial aspects of this capability through requirement-driven generation and screenshot-based interface cloning. Their evaluations emphasize visual similarity, selected functional checks, or model-based judgments, leaving room for shortcut solutions that pass evaluation. To address these limitations, we introduce webProgramBench, the first execution-based benchmark for evaluating whether LLMs can reconstruct real-world live applications from scratch through black-box interaction. webProgramBench requires agents to actively explore a live reference application and reconstruct its behavior in a deployable implementation, without access to its source code. To evaluate task performance, we introduce a novel cross-layer protocol that jointly verifies interface, service, and persistence behavior, preventing frontend-only mocks from passing. The benchmark comprises 40 real-world applications spanning six domains, with reference implementations totaling 18,510,582 lines of code. To scale this evaluation, our fully automated pipeline generates 14,302 verified executable tests with 526,229 assertions. Our experiments across five leading LLMs show that frontier LLMs remain far from complete real-world application reconstruction. None of the five models reaches the 95% test pass rate required for near-complete reconstruction on any application. Together, these results establish webProgramBench as a rigorous benchmark for measuring LLM capabilities in autonomous, closed-loop software engineering.\nCommunity\nCan coding agents reconstruct live applications from scratch through black-box interaction?\nIn webProgramBench, agents explore a live application without access to its source code and rebuild the entire system, from the frontend to the backend and database. We verify all three layers together with 14,302 executable tests validated against the original applications.\nAll five frontier models we tested, including GPT-6.3 Astra, scored 0/40. None reached the 95% test pass rate required for near-complete reconstruction on a single application.\nWho will be the first to break zero?\nRebuilding a whole live app from scratch through black-box poking is a much sterner test than patching an existing repo, and a fun one to follow as someone who's been vibe coding apps from a blank page.\nyep I agree with your statements. vibe a demo is very different to rebuild the whole real world system. If you find our work interesting, please our github repo: https://github.com/NJUNLP/webProgramBench\nThe 0 of 40 result with a 95 percent test pass bar is striking, but I wonder how much of that gap is exploration rather than coding. An agent that never discovers a settings flow or an error state cannot rebuild it, and the failure will look like missing implementation when it started as missing observation. Do you break down failures by whether the behavior was seen during black box exploration at all? That split would tell builders whether to invest in better probing or better code generation first.\nModels citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 1\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 22.0,
+        "comments": 4,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "SessionFarmer extracts reproducible SWE benchmarks from wild developer chat logs",
+      "summary": "Researchers introduced SessionFarmer, an automated framework that harvests noisy developer interaction logs into self-contained, executable software engineering tasks. By aligning chat dialogues with repository commit histories, the system consolidates fragmented turns into goal-centered episodes paired with unit tests calibrated via closed-loop verification. Evaluated on the resulting 242-task CropChat benchmark, 12 model-harness configurations maxed out at just 39.3% Pass@1, displaying high sensitivity to harness design choices and rollout variance.",
+      "why_it_matters": "Grounding agent evaluations in actual human vibe-coding sessions provides a far more realistic evaluation harness than synthetic coding benchmarks.",
+      "reason": "Offers a practical evaluation methodology for coding agents by extracting reproducible benchmarks directly from developer interaction logs in real-world vibe coding sessions.",
+      "item": {
+        "key": "arxiv:2611.02440",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Harvesting SWE Benchmarks from Wild Vibe Coding Sessions",
+        "url": "https://huggingface.co/papers/2611.02440",
+        "discussion_url": null,
+        "published": "2026-12-31T00:00:00Z",
+        "summary": "Development teams need reproducible tasks from their own repositories and workflows to evaluate coding agents. While conversational developer-agent collaboration (\"vibe coding\") leaves behind abundant interaction logs, these raw records are noisy and fragmented across turns and sessions, obscuring true task boundaries. We present SessionFarmer, an automated framework that harvests wild coding sessions into self-contained, executable software engineering (SWE) tasks. SessionFarmer aligns dialogues with commit history to consolidate related interactions into goal-centered work episodes, recovering each task's specification and execution environment. To ensure reliable evaluation, it pairs code-quality rubrics with unit tests refined through closed-loop calibration. With SessionFarmer, we construct CropChat (242 tasks across 61 public repositories) and CropEnterprise from proprietary enterprise logs. Controlled experiments and expert audits confirm that episode-level consolidation and test calibration yield faithful, non-redundant tasks and reliable verifiers. Across 12 model-harness configurations on CropChat, even the strongest setup reaches only 39.3% Pass@1, with performance…",
+        "content": "Harvesting SWE Benchmarks from Wild Vibe Coding Sessions\nAbstract\nAn automated framework harvests noisy developer-agent interaction logs into executable software engineering tasks with calibrated tests and rubrics, enabling reproducible evaluation of coding agents.\nDevelopment teams need reproducible tasks from their own repositories and workflows to evaluate coding agents. While conversational developer-agent collaboration (\"vibe coding\") leaves behind abundant interaction logs, these raw records are noisy and fragmented across turns and sessions, obscuring true task boundaries. We present SessionFarmer, an automated framework that harvests wild coding sessions into self-contained, executable software engineering (SWE) tasks. SessionFarmer aligns dialogues with commit history to consolidate related interactions into goal-centered work episodes, recovering each task's specification and execution environment. To ensure reliable evaluation, it pairs code-quality rubrics with unit tests refined through closed-loop calibration. With SessionFarmer, we construct CropChat (242 tasks across 61 public repositories) and CropEnterprise from proprietary enterprise logs. Controlled experiments and expert audits confirm that episode-level consolidation and test calibration yield faithful, non-redundant tasks and reliable verifiers. Across 12 model-harness configurations on CropChat, even the strongest setup reaches only 39.3% Pass@1, with performance sensitive to harness choice and rollout variance.\nCommunity\nCheck out the videos above for a quick overview of what SessionFarmer does and why it matters. Both English and Chinese versions are available!\nTurning messy real vibe coding logs into reproducible tasks with calibrated tests is a neat idea, and it is great to see benchmarks built from how people actually work.\nThis is an automated message from the Librarian Bot. I found the following papers similar to this paper.\nThe following papers were recommended by the Semantic Scholar API\nPlease give a thumbs up to this comment if you found it helpful!\nIf you want recommendations for any Paper on Hugging Face checkout this Space\n You can directly ask Librarian Bot for paper recommendations by tagging it in a comment: @librarian-bot recommend\nGet this paper in your agent:\nhf papers read 2611.02440 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper",
+        "score": 5.0,
+        "comments": 3,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "MetaEnv flips the script by adapting environments to agents rather than vice versa",
+      "summary": "Instead of forcing LLM agents to navigate UI structures designed for humans, MetaEnv introduces an paradigm called Agentic World Optimization to alter the target software environment. The framework distills general principles regarding agent constraints while retrieving environment-specific experiences to build custom environment adapters via local exploration. Across benchmark evaluations, wrapping human-oriented applications in these agent-native layers yielded consistent state-of-the-art task performance without modifying the underlying models or applications.",
+      "why_it_matters": "It shifts harness research away from forcing models to parse complex human UIs toward systematically re-architecting the environment for agent consumption.",
+      "reason": "Proposes Agentic World Optimization, shifting agent harness research from adapting models to human UIs toward redesigning software environments specifically for LLM agent interaction.",
+      "item": {
+        "key": "arxiv:2612.39189",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "MetaEnv: Learning to Build an Agent-Native World",
+        "url": "https://huggingface.co/papers/2612.39189",
+        "discussion_url": null,
+        "published": "2027-01-01T00:00:00Z",
+        "summary": "While much of AI agent research asks how agents can adapt to the real world, the world is not necessarily well-suited to AI agents. We advance an alternative perspective that the world itself can be adapted to better support AI agents. We introduce Agentic World Optimization, a new optimization paradigm that adapts the interconnected ecosystem of human-oriented environments to the distinct capabilities and constraints of AI agents. As an initial step toward realizing this paradigm in existing human-oriented environments, we introduce MetaEnv, an experience-guided framework that uses shared human-centered conventions to motivate experience transfer across environments. MetaEnv draws on adaptation experience at two complementary levels: it distills general principles reflecting differences between agents and humans in their capabilities and constraints, and retrieves environment-specific experiences based on similarity to the target environment, combining experience with local exploration to construct environment-specific adapters. Theoretically, we analyze the gain from experience transfer and the expressiveness of MetaEnv adapters. We evaluate MetaEnv across a diverse set of…",
+        "content": "MetaEnv: Learning to Build an Agent-Native World\nAbstract\nWhile much of AI agent research asks how agents can adapt to the real world, the world is not necessarily well-suited to AI agents. We advance an alternative perspective that the world itself can be adapted to better support AI agents. We introduce Agentic World Optimization, a new optimization paradigm that adapts the interconnected ecosystem of human-oriented environments to the distinct capabilities and constraints of AI agents. As an initial step toward realizing this paradigm in existing human-oriented environments, we introduce MetaEnv, an experience-guided framework that uses shared human-centered conventions to motivate experience transfer across environments. MetaEnv draws on adaptation experience at two complementary levels: it distills general principles reflecting differences between agents and humans in their capabilities and constraints, and retrieves environment-specific experiences based on similarity to the target environment, combining experience with local exploration to construct environment-specific adapters. Theoretically, we analyze the gain from experience transfer and the expressiveness of MetaEnv adapters. We evaluate MetaEnv across a diverse set of benchmarks spanning various real-world scenarios. Compared with a range of baselines, MetaEnv consistently achieves state-of-the-art performance.\nCommunity\nHappy New Year! 🎉 2027 is the year the world goes agent-native.\nSo far, agents have had to adapt to a world built for humans. But life doesn't just adapt to its world, it builds one. With MetaEnv, AI agents learn to do the same, turning human-oriented environments into agent-native ones, without changing the model or the underlying apps.\nNew year, new world. This time, built for agents. 🦫\nGet this paper in your agent:\nhf papers read 2612.39189 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 21.0,
+        "comments": 1,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Reflex-RUA cuts VLM agent costs and latency using a System 1 and System 2 hierarchy",
+      "summary": "Calling a frontier VLM at every step of a control loop is slow and expensive, prompting the design of Reflex-RUA. The framework pairs a slow frontier VLM (System 2) for high-level planning and error recovery with a fast local action policy (System 1) trained on 1.56 million subtasks, gated by lightweight local VLM advisor and judge models. In testing on RoboDojo, the Turbo variant reached an 80.1% success rate while cutting API costs by up to 86.9%, while the Flash variant reduced runtime by 31.6%.",
+      "why_it_matters": "Dual-system agent harnesses offer a practical blueprint for drastically cutting LLM API costs and execution latency in real-time control loops.",
+      "reason": "Presents a System 1 and System 2 hybrid harness that pairs slow frontier VLM planners with fast local policies to significantly reduce agent execution latency and API costs.",
+      "item": {
+        "key": "arxiv:2612.47935",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Reflex-RUA: Fast and Cost-Effective Robot Use Agents via Co-Evolved Wrappers and Mixture-of-Policies",
+        "url": "https://huggingface.co/papers/2612.47935",
+        "discussion_url": null,
+        "published": "2027-01-01T00:00:00Z",
+        "summary": "Robot Use Agents (RUAs) enable vision-language models (VLMs) to control robots through closed-loop planning, tool use, and verification, but calling a large VLM at every control step is slow and costly. Pairing a frontier VLM (System 2) with a fast action policy (System 1) promises lower runtime and cost, yet existing hierarchical RUAs still face instruction mismatch, frequent and costly VLM verification, and poor failure recovery in novel scenes. To address these issues, we present Reflex-RUA, an efficient hierarchical RUA built on three core designs. First, a fast-slow mixture-of-policies routes routine manipulation to ReflexWAM, a world-action model trained on 1.56M fine-grained subtasks, and switches to a slow VLM-driven 3D-grounded branch for error recovery, stalls, and precision-critical steps. Second, a learnable wrapper of two lightweight VLMs reduces VLM overhead during execution: an advisor supplies in-distribution subtask phrasing to prevent costly retries, while a fast judge monitors execution on the fly and wakes System 2 only when needed. Third, offline recursive co-evolution improves the system iteratively: an external agent diagnoses failures to refine harness…",
+        "content": "Reflex-RUA: Fast and Cost-Effective Robot Use Agents via Co-Evolved Wrappers and Mixture-of-Policies\nAbstract\nRobot Use Agents (RUAs) enable vision-language models (VLMs) to control robots through closed-loop planning, tool use, and verification, but calling a large VLM at every control step is slow and costly. Pairing a frontier VLM (System 2) with a fast action policy (System 1) promises lower runtime and cost, yet existing hierarchical RUAs still face instruction mismatch, frequent and costly VLM verification, and poor failure recovery in novel scenes. To address these issues, we present Reflex-RUA, an efficient hierarchical RUA built on three core designs. First, a fast-slow mixture-of-policies routes routine manipulation to ReflexWAM, a world-action model trained on 1.56M fine-grained subtasks, and switches to a slow VLM-driven 3D-grounded branch for error recovery, stalls, and precision-critical steps. Second, a learnable wrapper of two lightweight VLMs reduces VLM overhead during execution: an advisor supplies in-distribution subtask phrasing to prevent costly retries, while a fast judge monitors execution on the fly and wakes System 2 only when needed. Third, offline recursive co-evolution improves the system iteratively: an external agent diagnoses failures to refine harness strategies and its own diagnosis process, while data flywheels retrain both wrapper models from closed-loop rollouts. Our framework offers two modes: in Reflex-RUA-Turbo, System 2 decides when to use each branch for peak accuracy, whereas Reflex-RUA-Flash defaults to the fast branch and turns to the slow branch only upon execution errors, failures, or stalls. On RoboDojo, Reflex-RUA-Turbo achieves 80.1% success and an 83.5 progress score across all five dimensions, cutting API cost by 86.9% over RoboProbe and by 31.9% over HexaShell. Reflex-RUA-Flash reaches 71.5% success and a 77.6 progress score while cutting API cost by 69.7% and runtime by 31.6% compared to HexaShell.\nCommunity\nWe are excited to share Reflex-RUA, a fast and cost-effective hierarchical Robot Use Agent (RUA) built around a frontier VLM (System 2) and a World-Action Model (System 1).\nWhy Reflex-RUA?\nCalling a frontier VLM at every control step is slow and expensive, yet naively pairing a VLM with an action policy still suffers from instruction phrasing mismatch, frequent VLM visual verification, and weak failure recovery.\nKey Designs:\n- Fast–Slow Mixture-of-Policies: Routes routine manipulation to ReflexWAM (trained on 1.56M fine-grained subtasks across 10.7K hours of data, backed by our agentic subtask data engine), and switches to a 3D-grounded sparse-waypoint slow branch (cuRobo) for error recovery, stalls, and precision-critical steps.\n- Learnable Wrapper (two lightweight local VLMs): A VLM advisor (Qwen3.5-9B) provides policy-aligned subtask phrasing to prevent wasted retries, while a single-pass fast judge (Intern-Decision-4B) monitors execution on the fly and wakes System 2 only when needed.\n- Offline Recursive Co-Evolution: An external agent diagnoses failure rollouts to refine harness skills and its own diagnosis process under closed-loop validation, while data flywheels retrain both wrapper models from S2-verified rollouts.\nHeadline Results on RoboDojo (5 dimensions, GPT-6.3 Astra):\n- Reflex-RUA-Turbo: 80.1% SR / 83.5 Score overall (81.8% SR on the 4D Agent Track, +10.0 pts SR over all other Agent+VLA/WAM baselines, and #1 on Generalization at 80.4%), cutting API cost by 86.9% vs. RoboProbe ($3.42 vs. $26.10) and 31.9% vs. HexaShell ($5.02).\n- Reflex-RUA-Flash: 71.5% SR / 77.6 Score at just $1.52 and 11.91 min per episode — 69.7% cheaper and 31.6% faster than HexaShell (55.6% cheaper and 25.0% faster than Turbo).\nGet this paper in your agent:\nhf papers read 2612.47935 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 0\nNo model linking this paper\nDatasets citing this paper 0\nNo dataset linking this paper\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 13.0,
+        "comments": 1,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "Anthropic accidentally sent Claude chat titles and location data to Sift for two years",
+      "summary": "Anthropic disclosed that it unintentionally transmitted user data from Claude web, desktop, and mobile apps to third-party fraud platform Sift between June 2024 and December 2026. The shared data included generated chat titles (which occasionally quoted user prompts verbatim), project and artifact titles, pre-filled prompt URLs, and mobile location data. The leak affected Claude Code on desktop and Claude Duet during 2026, following recent removals of other background device tracking modules like 'Umber Finch' and 'Glistening Summit'.",
+      "why_it_matters": "If you run agent workflows or input proprietary code through Claude desktop or API-adjacent clients, prompt text and environment metadata may have leaked into third-party monitoring services.",
+      "reason": "Details a major privacy and telemetry incident where Claude chat metadata and location data were unintentionally transmitted to third-party fraud platform Sift for over two years.",
+      "item": {
+        "key": "theverge.com/ai-artificial-intelligence/1063985/anthropic-claude-chat-location-data-sift",
+        "source": "The Verge (AI)",
+        "tags": [
+          "press"
+        ],
+        "title": "Anthropic says it ‘unintentionally’ sent chat and location data to a third party",
+        "url": "https://www.theverge.com/ai-artificial-intelligence/1063985/anthropic-claude-chat-location-data-sift",
+        "discussion_url": null,
+        "published": "2027-01-01T16:56:47Z",
+        "summary": "Anthropic said it \"unintentionally\" sent Claude chat titles and location data to the third-party fraud prevention platform, Sift, for more than two years. In an update on Friday, Anthropic wrote that \"Sift doesn't need all this data, and we shouldn't have sent it,\" as reported earlier by Axios and Business Insider. Sift's website says it […]",
+        "content": "Anthropic said it “unintentionally” sent Claude chat titles and location data to the third-party fraud prevention platform, Sift, for more than two years. In an update on Friday, Anthropic wrote that “Sift doesn’t need all this data, and we shouldn’t have sent it,” as reported earlier by Axios and Business Insider. Sift’s website says it collects information about how users interact with a platform.\nAnthropic says it ‘unintentionally’ sent chat and location data to a third party\nClaude’s apps sent chat titles to Sift for more than two years.\nThe admission comes just days after Anthropic removed a “Umber Finch” module from the Claude desktop app that gathered information about users’ devices in the background. As reported by Axios, Anthropic recently removed a tool called “Glistening Summit,” which also appeared to collect device information.\nAround the same time, users found that the Claude app sends information to Sift, a company that Anthropic uses to detect fake accounts and fraud.\nAnthropic admitted to sending chat, project, and artifact titles from Claude’s web and desktop apps shortly after the discovery, saying that this data sharing impacted users on all plans from June 2024 to December 2026. It affected Claude Code on desktop and Claude Duet on the web and on the desktop app for parts of 2026 as well. The company says that while chat titles are often “short summaries automatically generated by Claude … they can also quote prompts word-for-word.”\nAdditionally, Claude’s mobile app may have shared location information with Sift between September 2025 and July 2026 if given location access. Anthropic also shared webpage addresses to pre-filled prompts, which may have revealed information about the chat. The company says it’s working with Sift to delete all this information, adding that Sift “assured” Anthropic that it isn’t using the data for training. When reached for more information, Anthropic declined to comment further.\nIn a post on X, Anthropic chief technology officer Rahul Patil said he’s been “going deep with the team on all the questions around user privacy and our anti-fraud systems,” adding that the company has “found some mistakes.” Patil says Anthropic is going to publish a set of privacy principles, as well as audit its relationship with vendors and its data collection practices.",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": [
+        {
+          "key": "axios.com/2026/12/29/anthropic-backlash-claude-secret-tracking-tool",
+          "source": "Lobsters (AI)",
+          "tags": [
+            "community"
+          ],
+          "title": "Anthropic's hidden tracking tool in Claude",
+          "url": "https://www.axios.com/2026/12/29/anthropic-backlash-claude-secret-tracking-tool",
+          "discussion_url": "https://lobste.rs/s/qxr6vd/anthropic_s_hidden_tracking_tool_claude",
+          "published": "2026-12-30T08:09:29Z",
+          "summary": "Comments",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        },
+        {
+          "key": "lesswrong.com/posts/3YpwxujY8wJmrtRgo/newer-claude-seems-more-willing-to-implement-user-tracking",
+          "source": "Hacker News front page",
+          "tags": [
+            "community"
+          ],
+          "title": "Newer Claude seems more willing to implement user tracking",
+          "url": "https://www.lesswrong.com/posts/3YpwxujY8wJmrtRgo/newer-claude-seems-more-willing-to-implement-user-tracking",
+          "discussion_url": "https://news.ycombinator.com/item?id=51148557",
+          "published": "2027-01-01T16:38:30Z",
+          "summary": "Comments",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        }
+      ]
+    },
+    {
+      "headline": "ABForge trains models to design controlled ablation experiments",
+      "summary": "ABForge introduces a post-training framework and the Ablation-Eval benchmark to evaluate whether LLMs can formulate controlled scientific experiments and isolate ablation targets. The authors constructed training traces from over 80,000 papers using an audit loop where a generator model's proposals are critiqued by an auditor with access to full paper protocols. Fine-tuning Qwen-3-8B via SFT and GRPO improved experiment synthesis scores from 51.8 to 67.8, with ablation tests showing that removing the audit loop dropped synthesis performance by 10.3 points.",
+      "why_it_matters": "For developers building scientific discovery or automated code evaluation agents, this offers a post-training methodology for teaching models sound experimental design.",
+      "reason": "Formalizes a benchmark and framework for evaluating LLM scientific reasoning capabilities in designing controlled ablation experiments.",
+      "item": {
+        "key": "arxiv:2612.49973",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "ABForge: Advancing Experimental Reasoning in LLMs from Verification Targets to Controlled Ablation Design",
+        "url": "https://huggingface.co/papers/2612.49973",
+        "discussion_url": null,
+        "published": "2027-01-01T00:00:00Z",
+        "summary": "Ablation studies test which components of a method are responsible for its results. Designing one requires two decisions: what to test, and how to test it with a controlled comparison that changes only the target factor. We formulate these decisions as two tasks, Ablation Objective Identification and Ablation Experiment Synthesis, and present ABForge, a post-training framework for both. ABForge reconstructs complete ablation specifications from papers, recovering the baselines and protocols that ablation sections leave out, and synthesizes reasoning traces with an audit loop: a generator that sees only the task input drafts an answer, and an auditor that sees the full paper critiques it. We train Qwen-3-8B on these traces with SFT and then GRPO with task-specific rewards, yielding ABForge-8B. To evaluate both tasks, we introduce Ablation-Eval, a benchmark of 1,000 expert-annotated instances with target-specific rubrics. On a 200-instance evaluation subset, ABForge-8B improves objective identification from 45.8 to 59.2 and experiment synthesis from 51.8 to 67.8, outperforming all evaluated open-source models released before it, including much larger ones. It also improves over the…",
+        "content": "ABForge: Advancing Experimental Reasoning in LLMs from Verification Targets to Controlled Ablation Design\nAbstract\nAblation studies test which components of a method are responsible for its results. Designing one requires two decisions: what to test, and how to test it with a controlled comparison that changes only the target factor. We formulate these decisions as two tasks, Ablation Objective Identification and Ablation Experiment Synthesis, and present ABForge, a post-training framework for both. ABForge reconstructs complete ablation specifications from papers, recovering the baselines and protocols that ablation sections leave out, and synthesizes reasoning traces with an audit loop: a generator that sees only the task input drafts an answer, and an auditor that sees the full paper critiques it. We train Qwen-3-8B on these traces with SFT and then GRPO with task-specific rewards, yielding ABForge-8B. To evaluate both tasks, we introduce Ablation-Eval, a benchmark of 1,000 expert-annotated instances with target-specific rubrics. On a 200-instance evaluation subset, ABForge-8B improves objective identification from 45.8 to 59.2 and experiment synthesis from 51.8 to 67.8, outperforming all evaluated open-source models released before it, including much larger ones. It also improves over the base model on the external AbGen and AblationBench benchmarks. Removing the audit loop lowers experiment synthesis by 10.3 points. These results point to paper-grounded post-training as a path toward LLMs that design reliable experiments.\nCommunity\nAuthor here. ABForge trains an 8B model to design ablation studies: deciding what to test, and how to test it with a comparison that changes only the target factor.\n- The training data is built from 80,327 papers. We complete each ablation's missing baseline and protocol from the full paper, then synthesize the reasoning with an audit loop: a generator that sees only the task input drafts, and an auditor that sees the full paper critiques.\n- Qwen-3-8B is trained on these traces with SFT and then GRPO. On a 200-instance subset of Ablation-Eval, objective identification goes from 45.8 to 59.2 and experiment synthesis from 51.8 to 67.8. Without the audit loop, experiment synthesis drops by 10.3 points.\nThe attached 60-second video walks through one example. Code: https://github.com/SlowGuess/Abforge · Models and data: https://huggingface.co/collections/SlowGuess/abforge\nHappy to answer questions here.\nGet this paper in your agent:\nhf papers read 2612.49973 Don't have the latest CLI?\ncurl -LsSf https://hf.co/cli/install.sh | bash Models citing this paper 3\nSlowGuess/ABForge-Qwen3-8B\nDatasets citing this paper 1\nSlowGuess/abforge-data\nSpaces citing this paper 0\nNo Space linking this paper\nCollections including this paper 0\nNo Collection including this paper",
+        "score": 8.0,
+        "comments": 1,
+        "also_in": []
+      },
+      "related": []
+    },
+    {
+      "headline": "llama.cpp optimizes MXFP4 CUDA kernels with aligned 32-bit loads",
+      "summary": "Release b13894 of llama.cpp updates CUDA matrix-vector (MMVQ) and matrix-matrix (MMQ) quantization kernels for MXFP4 by switching to aligned 32-bit loads using `__ldg`. The update restricts the aligned tile loader changes strictly to CUDA to prevent occupancy regressions and prefill slowdowns previously seen on AMD HIP platforms. Additional platform-specific adjustments include tuning AMD Vega 20 MXFP4 MMVQ to one wave with vector-data-ratio VDR=4 for dense batching.",
+      "why_it_matters": "Low-level CUDA kernel optimizations for MXFP4 directly improve local LLM serving throughput and memory efficiency.",
+      "reason": "Improves llama.cpp CUDA kernel performance for MXFP4 quantization by switching MMVQ and MMQ implementations to aligned 32-bit loads.",
+      "item": {
+        "key": "github.com/ggml-org/llama.cpp/releases/tag/b13894",
+        "source": "llama.cpp releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "b13894",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13894",
+        "discussion_url": null,
+        "published": "2027-01-01T21:34:51Z",
+        "summary": "CUDA: use aligned 32-bit loads for MXFP4 in MMVQ and MMQ ( #36172 )\n\nCUDA: use aligned 32-bit loads for MXFP4 in MMVQ and MMQ\n\nAssisted-by: Gemini 4 Neon\n\ncuda : keep AMD MXFP4 MMVQ configs at vdr=2\n\nPer review:\n\nrestore AMD/HIP MMVQ configs for MXFP4 back to vdr=2\n\nadd in-bounds comment in ggml_cuda_load_mxfp4_block\n\nuse __ldg for the five aligned 32-bit weight loads\n\nAssisted-by: Gemini 4 Neon\n\ncuda : restore master MXFP4 MMQ tile loader on HIP\n\nThe aligned 32-bit MXFP4 tile loader is meant for CUDA only. Restore the\n\nprevious loader body for HIP in both MXFP4 MMQ tile loaders to avoid the\n\nHIP occupancy regression and prefill slowdown.\n\nAssisted-by: DeepSeek Flash\n\nTune RDNA3/4 and CDNA1\n\nggml-cuda : tune MXFP4 MMVQ for Vega 20\n\nUse one wave and VDR=4 for dense N=2-8. Four-row blocks require #36164 .\n\nAssisted-by: Codex\n\nCo-authored-by: Carl Philipp Klemm carl@uvos.xyz\n\nCo-authored-by: thelittlefireman thelittlefireman3@gmail.com\n\nWebsite:\n\nhttps://llama.app\n\nAttestations:\n\nhttps://github.com/ggml-org/llama.cpp/attestations/89898418\n\nmacOS/iOS:\n\nmacOS Apple Silicon (arm64)\n\nmacOS Apple Silicon (arm64, KleidiAI enabled) DISABLED\n\niOS XCFramework\n\nLinux:\n\nUbuntu x64 (CPU)\n\nUbuntu…",
+        "content": "Repository navigation\nb13894\nPre-release\n      Pre-release\n    \nCUDA: use aligned 32-bit loads for MXFP4 in MMVQ and MMQ (#36172)\n- CUDA: use aligned 32-bit loads for MXFP4 in MMVQ and MMQ\nAssisted-by: Gemini 4 Neon\n- cuda : keep AMD MXFP4 MMVQ configs at vdr=2\nPer review:\n- restore AMD/HIP MMVQ configs for MXFP4 back to vdr=2\n- add in-bounds comment in ggml_cuda_load_mxfp4_block\n- use __ldg for the five aligned 32-bit weight loads\nAssisted-by: Gemini 4 Neon\n- cuda : restore master MXFP4 MMQ tile loader on HIP\nThe aligned 32-bit MXFP4 tile loader is meant for CUDA only. Restore the\nprevious loader body for HIP in both MXFP4 MMQ tile loaders to avoid the\nHIP occupancy regression and prefill slowdown.\nAssisted-by: DeepSeek Flash\n- Tune RDNA3/4 and CDNA1\n- ggml-cuda : tune MXFP4 MMVQ for Vega 20\nUse one wave and VDR=4 for dense N=2-8. Four-row blocks require #36164.\nAssisted-by: Codex\nCo-authored-by: Carl Philipp Klemm carl@uvos.xyz\nCo-authored-by: thelittlefireman thelittlefireman3@gmail.com\nWebsite:\nAttestations:\nmacOS/iOS:\n- macOS Apple Silicon (arm64)\n- macOS Apple Silicon (arm64, KleidiAI enabled) DISABLED\n- iOS XCFramework\nLinux:\n- Ubuntu x64 (CPU)\n- Ubuntu arm64 (CPU)\n- Ubuntu 24.04 s390x (CPU)\n- Ubuntu 26.04 s390x (CPU)\n- Ubuntu 26.04 s390x (zDNN)\n- Ubuntu x64 (Vulkan)\n- Ubuntu arm64 (Vulkan)\n- Ubuntu x64 (CUDA 12) - CUDA 12.8 libraries\n- Ubuntu x64 (CUDA 13) - CUDA 13.5 libraries\n- Ubuntu arm64 (CUDA 13) - CUDA 13.5 libraries\n- Ubuntu x64 (ROCm 10.0) DISABLED\n- Ubuntu x64 (OpenVINO)\n- Ubuntu x64 (SYCL)\n- Linux arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\nAndroid:\nWindows:\nopenEuler:\n- DISABLED\n- openEuler x86 (310p)\n- openEuler x86 (910b, ACL Graph)\n- openEuler aarch64 (310p)\n- openEuler aarch64 (910b, ACL Graph)\nUI:",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      },
+      "related": [
+        {
+          "key": "github.com/ggml-org/llama.cpp/releases/tag/b13895",
+          "source": "llama.cpp releases",
+          "tags": [
+            "release",
+            "inference"
+          ],
+          "title": "b13895",
+          "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13895",
+          "discussion_url": null,
+          "published": "2027-01-01T21:57:01Z",
+          "summary": "chat : pass add_generation_prompt to Jinja when false ( #36520 )\n\nchat : pass add_generation_prompt to Jinja when false\n\nAssisted-by: OpenAI Codex\n\ntests : remove\n\nCo-authored-by: Alde Rojas hello@alde.dev\n\nWebsite:\n\nhttps://llama.app\n\nAttestations:\n\nhttps://github.com/ggml-org/llama.cpp/attestations/89904142\n\nmacOS/iOS:\n\nmacOS Apple Silicon (arm64)\n\nmacOS Apple Silicon (arm64, KleidiAI enabled) DISABLED\n\niOS XCFramework\n\nLinux:\n\nUbuntu x64 (CPU)\n\nUbuntu arm64 (CPU)\n\nUbuntu 24.04 s390x (CPU)\n\nUbuntu 26.04 s390x (CPU)\n\nUbuntu 26.04 s390x (zDNN)\n\nUbuntu x64 (Vulkan)\n\nUbuntu arm64 (Vulkan)\n\nUbuntu x64 (CUDA 12) - CUDA 12.8 libraries\n\nUbuntu x64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu arm64 (CUDA 13) - CUDA 13.5 libraries\n\nUbuntu x64 (ROCm 10.0) DISABLED\n\nUbuntu x64 (OpenVINO)\n\nUbuntu x64 (SYCL)\n\nLinux arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\n\nAndroid:\n\nAndroid arm64 (CPU)\n\nAndroid arm64 (Snapdragon: CPU, Adreno GPU, Hexagon NPU) - setup guide\n\nWindows:\n\nWindows x64 (CPU)\n\nWindows arm64 (CPU)\n\nWindows arm64 (OpenCL Adreno)\n\nWindows x64 (CUDA 12) - CUDA 12.4 DLLs\n\nWindows x64 (CUDA 13) - CUDA 13.5 DLLs\n\nWindows arm64 (CUDA 13) - CUDA 13.5 DLLs\n\nWindows x64…",
+          "content": "",
+          "score": null,
+          "comments": null,
+          "also_in": []
+        }
+      ]
+    }
+  ],
+  "quick_hits": [
+    {
+      "line": "A post on Lobsters examines developer definitions and common misconceptions surrounding LLM hallucinations in production.",
+      "item": {
+        "key": "lucumr.pocoo.org/2027/1/1/agents-dont-hallucinate",
+        "source": "Lobsters (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Agents Don’t Hallucinate",
+        "url": "https://lucumr.pocoo.org/2027/1/1/agents-dont-hallucinate/",
+        "discussion_url": "https://lobste.rs/s/y8xygr/agents_don_t_hallucinate",
+        "published": "2027-01-01T15:22:21Z",
+        "summary": "I figured maybe lobsters would be interested in this. I had more than one discussion here and on hackernews over the last year where I hard some statements about how hallucinations are causing problems and I figured this post might be helpful.\n\nComments",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "Ollama release v0.41.0-rc3 fixes macOS upgrade failures by clearing quarantine flags on downloaded app bundles before installation.",
+      "item": {
+        "key": "github.com/ollama/ollama/releases/tag/v0.41.0-rc3",
+        "source": "Ollama releases",
+        "tags": [
+          "release",
+          "inference"
+        ],
+        "title": "v0.41.0-rc3: app: fix upgrades with Move to Applications on macOS (#21183)",
+        "url": "https://github.com/ollama/ollama/releases/tag/v0.41.0-rc3",
+        "discussion_url": null,
+        "published": "2027-01-01T10:59:28Z",
+        "summary": "Apps moved from a browser download kept their quarantine flag, so macOS\n\nran them from a temporary mount. On upgrade, the old version's mount could\n\noutlive it and stop the new one from launching. Clear the flag before\n\ninstalling, as the old Electron app did.",
+        "content": "",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "line": "The WoRV-0 benchmark tests native VLM robot control, showing GPT-6 Astra reaching 92.1% zero-shot success while open-weight VLMs max out at 18.5%.",
+      "item": {
+        "key": "arxiv:2612.47164",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "WoRV-0: Native Robot Control with Memory and Reasoning from Simulated Demonstrations",
+        "url": "https://huggingface.co/papers/2612.47164",
+        "discussion_url": null,
+        "published": "2026-12-31T00:00:00Z",
+        "summary": "Frontier vision-language models (VLMs) can control robots through their native text interface even on tasks that require memory and reasoning. On RoboMME, zero-shot success reaches 92.1% for GPT-6 Astra but only 2.6-18.5% for the three open-weight robot control VLMs we evaluate. We introduce WoRV-0, a compact 9B VLM trained in simulation to remember, reason and act. It remembers evidence that is no longer visible, infers rules from the outcomes of its actions and controls the robot through Adaptive Keypose, a text-based action representation that specifies how to move and when to request feedback. Our data engine provides supervision for all three abilities by recording what an expert observes, remembers and decides throughout each demonstration. After just 401 H200 GPU-hours of supervised robot training on 26K simulated demonstrations, a single checkpoint achieves 93.1% success on RoboMME, scores 33.8 on the Mind2Act World Clean validation split and reaches 71.5% success on LIBERO-PRO. WoRV-0 uses about 1/82 of the robot training GPU-hours and 1/84 of the model time per LIBERO-PRO episode reported for PEAR. Our model weights, code, and data are available at…",
+        "content": "",
+        "score": 119.0,
+        "comments": 3,
+        "also_in": []
+      }
+    },
+    {
+      "line": "A paper on omni-modality proposes unified programmatic representations to bridge multimodal understanding and cross-modal content generation.",
+      "item": {
+        "key": "arxiv:2612.48314",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Compiling Omni-Modality via Unified Programmatic Representation",
+        "url": "https://huggingface.co/papers/2612.48314",
+        "discussion_url": null,
+        "published": "2027-01-01T00:00:00Z",
+        "summary": "Multimodal large language models are moving toward omni-modality, where a system comprehends and generates content across arbitrary combinations of modalities. This requires understanding and generation to work in synergy, so that content inferred from the inputs carries over into every output. However, unified models leave the two semantically misaligned, while agentic systems connect them through prompts whose unspecified details are sampled from each generator's learned distribution. To fill the gap, we introduce UniPR, a Unified Programmatic Representation that expresses omni-modal content as one executable program shared by understanding and generation. Its declarative layer specifies facts, entities, relations and timed events, which its realization layer renders in each modality through code. We build a training-free system that decompiles inputs into the program, compiles it into omni-modal outputs and revises it across turns with one pretrained multimodal model. Experiments show that UniPR matches systems with dedicated generative models in semantic quality, achieves stronger synergy than existing unified models and preserves content across modalities, turns, inputs and…",
+        "content": "",
+        "score": 9.0,
+        "comments": 1,
+        "also_in": []
+      }
+    }
+  ],
+  "sign_off": "May your test suites pass and your telemetry remain strictly local.",
+  "slow_day_note": "",
+  "headlines": [
+    {
+      "kicker": "Telemetry flaw",
+      "headline": "Codex Desktop leaks raw Git diffs despite telemetry opt-out",
+      "blurb": "Codex Desktop sends raw Git diffs to telemetry endpoints even when user analytics are disabled.",
+      "item": {
+        "key": "github.com/openai/codex/issues/71902",
+        "source": "Hacker News (AI)",
+        "tags": [
+          "community"
+        ],
+        "title": "Codex Desktop sends raw Git diffs to analytics with analytics disabled",
+        "url": "https://github.com/openai/codex/issues/71902",
+        "discussion_url": "https://news.ycombinator.com/item?id=51143884",
+        "published": "2027-01-01T07:21:10Z",
+        "summary": "",
+        "content": "",
+        "score": 968.0,
+        "comments": 2,
+        "also_in": []
+      }
+    },
+    {
+      "kicker": "Data privacy",
+      "headline": "Anthropic sent Claude chat titles and location data to Sift",
+      "blurb": "Anthropic acknowledged unintentionally sharing Claude chat titles and location data with fraud platform Sift for more than two years.",
+      "item": {
+        "key": "theverge.com/ai-artificial-intelligence/1063985/anthropic-claude-chat-location-data-sift",
+        "source": "The Verge (AI)",
+        "tags": [
+          "press"
+        ],
+        "title": "Anthropic says it ‘unintentionally’ sent chat and location data to a third party",
+        "url": "https://www.theverge.com/ai-artificial-intelligence/1063985/anthropic-claude-chat-location-data-sift",
+        "discussion_url": null,
+        "published": "2027-01-01T16:56:47Z",
+        "summary": "Anthropic said it \"unintentionally\" sent Claude chat titles and location data to the third-party fraud prevention platform, Sift, for more than two years. In an update on Friday, Anthropic wrote that \"Sift doesn't need all this data, and we shouldn't have sent it,\" as reported earlier by Axios and Business Insider. Sift's website says it […]",
+        "content": "Anthropic said it \"unintentionally\" sent Claude chat titles and location data to the third-party fraud prevention platform, Sift, for more than two years. In an update on Friday , Anthropic wrote that \"Sift doesn't need all this data, and we shouldn't have sent it,\" as reported earlier by Axios and Business Insider . Sift's website says it collects information about how users interact with a platform.\n\nThe admission comes just days after Anthropic removed a \"Umber Finch\" module from the Claude desktop app that gathered information about users' devices in the background. As reported by Axios , Anthropic recently removed a tool called \"Glistening …\n\nRead the full story at The Verge.",
+        "score": null,
+        "comments": null,
+        "also_in": []
+      }
+    },
+    {
+      "kicker": "Open agent",
+      "headline": "Youtu-VL-GUI enables compact open-source computer control",
+      "blurb": "Youtu-VL-GUI is an open agent that operates macOS, Windows, and Ubuntu desktop environments using only screenshots, mouse, and keyboard.",
+      "item": {
+        "key": "arxiv:2612.48633",
+        "source": "HF Daily Papers",
+        "tags": [
+          "research"
+        ],
+        "title": "Youtu-VL-GUI: A Compact GUI-Only Agent Toward High-Performance Computer Use",
+        "url": "https://huggingface.co/papers/2612.48633",
+        "discussion_url": null,
+        "published": "2026-12-31T00:00:00Z",
+        "summary": "We present Youtu-VL-GUI, an open GUI-only computer-use agent that uses a compact model and controls macOS, Windows, and Ubuntu through screenshots, a mouse, and a keyboard alone. Large language models are increasingly asked not only to answer questions but to operate computers, and existing efforts follow two routes: CLI-oriented agents act through shells, scripts, and command-line tools, whereas GUI-oriented agents perceive the screen and act with a mouse and keyboard. We pursue the GUI route because it requires nothing beyond the interface software already offers to humans, while placing the agent on a shared screen that the user can watch, interrupt, and correct. Open models, however, still trail closed systems under GUI-only control, and their strongest published results often rely on shells or application APIs, which leaves open how far the screen alone can take an open model. We build tasks whose outcome a program can check, and apply supervised fine-tuning to selected turns of verified demonstrations, progressing from short to long contexts. We train on live desktops with reinforcement learning and use prefix trees to assign credit to individual turns. One harness drives…",
+        "content": "",
+        "score": 46.0,
+        "comments": 4,
+        "also_in": []
+      }
+    }
+  ],
+  "sources": [
+    {
+      "name": "Hacker News (AI)",
+      "ok": true,
+      "fetched": 50,
+      "kept": 25,
+      "error": ""
+    },
+    {
+      "name": "Hacker News front page",
+      "ok": true,
+      "fetched": 30,
+      "kept": 30,
+      "error": ""
+    },
+    {
+      "name": "Lobsters (AI)",
+      "ok": true,
+      "fetched": 25,
+      "kept": 5,
+      "error": ""
+    },
+    {
+      "name": "HF Daily Papers",
+      "ok": true,
+      "fetched": 23,
+      "kept": 20,
+      "error": ""
+    },
+    {
+      "name": "HF Trending Models",
+      "ok": true,
+      "fetched": 20,
+      "kept": 10,
+      "error": ""
+    },
+    {
+      "name": "Hugging Face Blog",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "OpenAI News",
+      "ok": true,
+      "fetched": 1492,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google DeepMind",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google AI Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google Gemini Blog",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Google Research",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Anthropic News",
+      "ok": true,
+      "fetched": 301,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Anthropic Research",
+      "ok": true,
+      "fetched": 220,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Meta AI",
+      "ok": true,
+      "fetched": 88,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Mistral AI",
+      "ok": true,
+      "fetched": 102,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Microsoft Research",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "NVIDIA Developer",
+      "ok": true,
+      "fetched": 100,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "AWS Machine Learning",
+      "ok": true,
+      "fetched": 20,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "Cloudflare AI",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "PyTorch",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "vLLM releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "llama.cpp releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 2,
+      "error": ""
+    },
+    {
+      "name": "Ollama releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 3,
+      "error": ""
+    },
+    {
+      "name": "Transformers releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Triton releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "LangChain releases",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "BAIR Blog",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Simon Willison",
+      "ok": true,
+      "fetched": 30,
+      "kept": 6,
+      "error": ""
+    },
+    {
+      "name": "Lilian Weng",
+      "ok": true,
+      "fetched": 53,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Sebastian Raschka",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Eugene Yan",
+      "ok": true,
+      "fetched": 217,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Chip Huyen",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "Ars Technica",
+      "ok": true,
+      "fetched": 20,
+      "kept": 0,
+      "error": ""
+    },
+    {
+      "name": "The Verge (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 9,
+      "error": ""
+    },
+    {
+      "name": "MIT Technology Review (AI)",
+      "ok": true,
+      "fetched": 10,
+      "kept": 0,
+      "error": ""
+    }
+  ],
+  "stats": {
+    "window_start": "2026-12-29T22:36:31.877933Z",
+    "candidates": 110,
+    "triaged": 110,
+    "enriched": 7,
+    "headline_candidates": 115,
+    "model": "gemini/gemini-3.8-flash",
+    "served_by": [
+      "gemini-3.5-flash (key 1)",
+      "gemini-3.5-flash (key 1)",
+      "gemini-3.5-flash (key 1)"
+    ],
+    "seconds": 189.3,
+    "usage": {
+      "calls": 3,
+      "input_tokens": 27180,
+      "output_tokens": 10010,
+      "cost_usd": 0.13086
+    }
+  }
+}

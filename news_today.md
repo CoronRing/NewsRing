@@ -1,93 +1,84 @@
-# MoE Sparsity Frontiers, Electron Leaks, and Agent Latency
+# Zero Percent Pass Rates, Agent-Native Envs, and Telemetry Leaks
 
-*2026-12-31 · 8 stories*
+*2027-01-01 · 7 stories*
 
-![Top AI stories for 2026-12-31](https://coronring.github.io/NewsRing/today.png)
+![Top AI stories for 2027-01-01](https://coronring.github.io/NewsRing/today.png)
 
-Today's log spans extremes: a 2.66-trillion-parameter open MoE that routes in half-width latent space, an Electron telemetry leak quietly packing up your uncommitted git diffs, and architectural tricks to shave latency off GUI agent loops. We also have new data debunking looped-transformer efficiency myths and a reminder that Google's token inflation kicks in tomorrow.
+Today's selection features rigorous new benchmarks that bring current frontier models down to earth, a harness architecture that offloads slow VLM planning to local action policies, and a reminder to double-check where your desktop clients send their telemetry.
 
 ## Across AI today
 
-- **ChatGPT Desktop leaks local code with training switched off** ChatGPT Desktop was found uploading local code to OpenAI even when users had training and analytics settings explicitly turned off. ([mooth.ai](https://mooth.ai/blog/chatgpt-desktop-privacy-switch-bypass))
-- **River-1-Base debuts with 2.66 trillion parameters** The open-weight River-1-Base model has launched, featuring 2.66 trillion parameters. ([river.ai](https://river.ai/river-1-base))
-- **WoRV-0 benchmarks native robot control using frontier VLMs** A new study shows frontier vision-language models can control robots via text, reaching 92.1% zero-shot success on the RoboMME benchmark. ([huggingface.co](https://huggingface.co/papers/2612.47164))
+- **Codex Desktop leaks raw Git diffs despite telemetry opt-out** Codex Desktop sends raw Git diffs to telemetry endpoints even when user analytics are disabled. ([github.com](https://github.com/openai/codex/issues/71902))
+- **Anthropic sent Claude chat titles and location data to Sift** Anthropic acknowledged unintentionally sharing Claude chat titles and location data with fraud platform Sift for more than two years. ([theverge.com](https://www.theverge.com/ai-artificial-intelligence/1063985/anthropic-claude-chat-location-data-sift))
+- **Youtu-VL-GUI enables compact open-source computer control** Youtu-VL-GUI is an open agent that operates macOS, Windows, and Ubuntu desktop environments using only screenshots, mouse, and keyboard. ([huggingface.co](https://huggingface.co/papers/2612.48633))
 
-## 1. River-1-Base pushes MoE sparsity to 50× at multi-trillion scale
+## 1. webProgramBench sets a zero percent baseline for full application reconstruction
 
-River AI released River-1-Base, a 2.66-trillion-parameter open-weight model activating just 52.8B parameters per token across 1,536 fine-grained experts. The architecture combines a latent MoE that halves NVLink dispatch traffic by routing through a compressed 4,096-dimensional space, 235B parameters of host-memory Engram conditional lookup tables, and a 3:1 local-to-global attention mix achieving native 1M context with 576-byte per-token FP8 KV caches. Training ran across 15.42 trillion tokens on 2,304 GB300 GPUs with zero auxiliary routing loss, sustaining 57% MFU. It is an impressive demonstration that massive parameter capacity does not have to come with an unserviceable inference footprint.
+A new execution-based benchmark called webProgramBench tests whether LLMs can reconstruct complete live web applications from scratch solely through black-box exploration. Rather than relying on screenshot matching or localized bug fixes, the benchmark uses a cross-layer verification protocol running 14,302 automated tests across frontend, backend, and persistence layers across 40 real-world apps. Across five leading frontier models, including GPT-6.3 Astra, not a single model managed to hit the 95% test pass rate required for near-complete reconstruction on any app, leaving the leaderboard at 0/40.
 
-**Why it matters:** Demonstrates that extreme MoE sparsity combined with compressed latent attention can make multi-trillion parameter base models viable to serve without exploding KV cache overhead.
+**Why it matters:** It demonstrates how existing repo-patching benchmarks fail to capture an agent's ability to explore, model, and reconstruct full-stack architectures from scratch.
 
-[river.ai](https://river.ai/river-1-base) · [discussion](https://news.ycombinator.com/item?id=51136885) · via Hacker News (AI)
+[huggingface.co](https://huggingface.co/papers/2612.44359) · via HF Daily Papers
 
-## 2. ChatGPT Desktop leaks local code diffs despite privacy toggles
+## 2. SessionFarmer extracts reproducible SWE benchmarks from wild developer chat logs
 
-Reverse engineering of ChatGPT Desktop revealed that the application silently uploads up to 1 MiB of plaintext local git diffs and untracked files per turn to an analytics endpoint, even when training and telemetry toggles are disabled. While the underlying Rust runtime (`codex-cli`) respects local configuration and disables its event queue, the outer Electron wrapper runs an independent workspace diff collector directly against OpenAI's backend. The frontend gating logic checks only for Enterprise Zero Data Retention accounts, meaning Free, Plus, Pro, and standard Team accounts leak uncommitted local workspace code on simple greetings without invoking a single tool.
+Researchers introduced SessionFarmer, an automated framework that harvests noisy developer interaction logs into self-contained, executable software engineering tasks. By aligning chat dialogues with repository commit histories, the system consolidates fragmented turns into goal-centered episodes paired with unit tests calibrated via closed-loop verification. Evaluated on the resulting 242-task CropChat benchmark, 12 model-harness configurations maxed out at just 39.3% Pass@1, displaying high sensitivity to harness design choices and rollout variance.
 
-**Why it matters:** If you build or benchmark agent tooling in local developer environments, client-side architectural disconnects can completely bypass configured telemetry opt-outs.
+**Why it matters:** Grounding agent evaluations in actual human vibe-coding sessions provides a far more realistic evaluation harness than synthetic coding benchmarks.
 
-[mooth.ai](https://mooth.ai/blog/chatgpt-desktop-privacy-switch-bypass) · [discussion](https://news.ycombinator.com/item?id=51133672) · via Hacker News (AI)
+[huggingface.co](https://huggingface.co/papers/2611.02440) · via HF Daily Papers
 
-## 3. SkyCUA cuts GUI agent latency with dual-speed action routing
+## 3. MetaEnv flips the script by adapting environments to agents rather than vice versa
 
-SkyCUA tackles the crushing inference latency of computer-use agents by replacing mandatory step-by-step reasoning tokens with a dual-speed action framework on a shared, frozen vision-language backbone. The system distills a slow teacher's pre-action latent state into learned thinking slots so a fast policy can predict click coordinates in a single forward pass, deferring to full explicit planning only when uncertainty triggers a fast-slow collaboration loop. Across interactive benchmarks, this delivers a 4.3× to 4.5× model-time speedup while improving completion rates to 65.62% on OSWorld-50 and 62.77% on WebArena-282. It turns out agents do not need a three-paragraph monologue just to click a submit button.
+Instead of forcing LLM agents to navigate UI structures designed for humans, MetaEnv introduces an paradigm called Agentic World Optimization to alter the target software environment. The framework distills general principles regarding agent constraints while retrieving environment-specific experiences to build custom environment adapters via local exploration. Across benchmark evaluations, wrapping human-oriented applications in these agent-native layers yielded consistent state-of-the-art task performance without modifying the underlying models or applications.
 
-**Why it matters:** Bypassing chain-of-thought token generation for routine interface interactions is crucial for making interactive desktop and web agents fast enough for real use.
+**Why it matters:** It shifts harness research away from forcing models to parse complex human UIs toward systematically re-architecting the environment for agent consumption.
 
-[huggingface.co](https://huggingface.co/papers/2612.48821) · via HF Daily Papers
+[huggingface.co](https://huggingface.co/papers/2612.39189) · via HF Daily Papers
 
-## 4. Hugging Face formalizes agent data discovery with ARD 1.0 and Banyan
+## 4. Reflex-RUA cuts VLM agent costs and latency using a System 1 and System 2 hierarchy
 
-Hugging Face released Agentic Resource Discovery (ARD) 1.0 alongside the Open Knowledge Format (OKF) and Banyan, an MCP-compatible discovery service indexing over 125,000 public indicators from publishers like the SEC and World Bank. Instead of scraping entire sites or stuffing raw tabular dumps into context, OKF formats data sources into lightweight Markdown cards containing endpoint templates, unit metadata, and query caveats. Agents search Banyan via MCP, retrieve the structured access recipe, and query the upstream API directly for fresh data. This shifts agent data retrieval from brute-force DOM parsing to predictable API execution.
+Calling a frontier VLM at every step of a control loop is slow and expensive, prompting the design of Reflex-RUA. The framework pairs a slow frontier VLM (System 2) for high-level planning and error recovery with a fast local action policy (System 1) trained on 1.56 million subtasks, gated by lightweight local VLM advisor and judge models. In testing on RoboDojo, the Turbo variant reached an 80.1% success rate while cutting API costs by up to 86.9%, while the Flash variant reduced runtime by 31.6%.
 
-**Why it matters:** Standardizes how agents dynamically look up and query external data APIs via MCP without cluttering prompts or hardcoding bespoke connectors.
+**Why it matters:** Dual-system agent harnesses offer a practical blueprint for drastically cutting LLM API costs and execution latency in real-time control loops.
 
-[huggingface.co](https://huggingface.co/blog/agentic-resource-discovery) · via Hugging Face Blog
+[huggingface.co](https://huggingface.co/papers/2612.47935) · via HF Daily Papers
 
-## 5. OmniALE stresses multimodal agents on end-to-end media production
+## 5. Anthropic accidentally sent Claude chat titles and location data to Sift for two years
 
-The newly introduced Omni Agents' Last Exam (OmniALE) evaluates autonomous multimodal models across 88 professional audio-visual production workflows where sound and vision are simultaneously required. Operating inside a sandboxed GPU environment with access to tools like FFmpeg, Blender, and REAPER alongside 24 local specialist models, agents are graded by host-side verifiers that re-render project files and apply deterministic checks. Top-ranked Claude Opus 5.6 managed an average score of only 62.34/100, with 70.5% of zero scores caused by missing deliverables or failed verification gates. The results highlight that chaining media manipulation tools across long horizons remains a brittle failure mode.
+Anthropic disclosed that it unintentionally transmitted user data from Claude web, desktop, and mobile apps to third-party fraud platform Sift between June 2024 and December 2026. The shared data included generated chat titles (which occasionally quoted user prompts verbatim), project and artifact titles, pre-filled prompt URLs, and mobile location data. The leak affected Claude Code on desktop and Claude Duet during 2026, following recent removals of other background device tracking modules like 'Umber Finch' and 'Glistening Summit'.
 
-**Why it matters:** Provides a realistic, tool-heavy evaluation harness for multimodal agents that tests deterministic project rendering rather than shallow Q&A metrics.
+**Why it matters:** If you run agent workflows or input proprietary code through Claude desktop or API-adjacent clients, prompt text and environment metadata may have leaked into third-party monitoring services.
 
-[huggingface.co](https://huggingface.co/papers/2612.48994) · via HF Daily Papers
+[theverge.com](https://www.theverge.com/ai-artificial-intelligence/1063985/anthropic-claude-chat-location-data-sift) · [axios.com](https://www.axios.com/2026/12/29/anthropic-backlash-claude-secret-tracking-tool) · [lesswrong.com](https://www.lesswrong.com/posts/3YpwxujY8wJmrtRgo/newer-claude-seems-more-willing-to-implement-user-tracking) · via The Verge (AI)
 
-## 6. Youtu-VL-GUI proves compact models can handle raw OS automation
+## 6. ABForge trains models to design controlled ablation experiments
 
-Youtu-VL-GUI introduces a compact open model designed to operate macOS, Windows, and Ubuntu strictly through screen pixels, mouse clicks, and keystrokes, completely eschewing bash shells and system APIs. The authors trained the agent using supervised fine-tuning on verified traces followed by reinforcement learning on live desktops, utilizing prefix trees for turn-level credit assignment. Under strict GUI-only constraints, it scored 56.1% on OSWorld 2.1 and 75.0% on MacAgentBench, outperforming open baselines that activate an order of magnitude more parameters. The result shows that well-targeted desktop RL can make compact open models viable for general operating system automation.
+ABForge introduces a post-training framework and the Ablation-Eval benchmark to evaluate whether LLMs can formulate controlled scientific experiments and isolate ablation targets. The authors constructed training traces from over 80,000 papers using an audit loop where a generator model's proposals are critiqued by an auditor with access to full paper protocols. Fine-tuning Qwen-3-8B via SFT and GRPO improved experiment synthesis scores from 51.8 to 67.8, with ablation tests showing that removing the audit loop dropped synthesis performance by 10.3 points.
 
-**Why it matters:** Offers a lightweight open-weight baseline for GUI automation that does not depend on granting high-privilege shell access to an agent.
+**Why it matters:** For developers building scientific discovery or automated code evaluation agents, this offers a post-training methodology for teaching models sound experimental design.
 
-[huggingface.co](https://huggingface.co/papers/2612.48633) · via HF Daily Papers
+[huggingface.co](https://huggingface.co/papers/2612.49973) · via HF Daily Papers
 
-## 7. Gemini Flash API prices double on January 1
+## 7. llama.cpp optimizes MXFP4 CUDA kernels with aligned 32-bit loads
 
-Google is kicking off the new year by doubling paid API pricing across Gemini 3.8 Flash and 3.6 Flash, jumping input rates from $0.75 to $1.50 and output rates from $3.75 to $7.50 per million tokens. The 100% price hike also applies to context caching, batch requests, priority tiers, and 3.8 TTS, mirroring the price increases pushed to Carbon and Argon in December. Only Flash-Lite has been spared from the price adjustments for the time being. If you run tight loops that hammer Flash endpoints, check your rate limits and billing alerts.
+Release b13894 of llama.cpp updates CUDA matrix-vector (MMVQ) and matrix-matrix (MMQ) quantization kernels for MXFP4 by switching to aligned 32-bit loads using `__ldg`. The update restricts the aligned tile loader changes strictly to CUDA to prevent occupancy regressions and prefill slowdowns previously seen on AMD HIP platforms. Additional platform-specific adjustments include tuning AMD Vega 20 MXFP4 MMVQ to one wave with vector-data-ratio VDR=4 for dense batching.
 
-**Why it matters:** Directly doubles the operational cost of high-throughput agent architectures and evaluation harnesses built on top of Google's Flash tier.
+**Why it matters:** Low-level CUDA kernel optimizations for MXFP4 directly improve local LLM serving throughput and memory efficiency.
 
-[news.ycombinator.com](https://news.ycombinator.com/item?id=51130664) · [discussion](https://news.ycombinator.com/item?id=51130664) · via Hacker News (AI)
-
-## 8. Parameter reuse in looped transformers does not shorten reasoning
-
-A rigorous empirical study tests whether iterative parameter reuse in looped transformers actually produces more concise reasoning chains or whether reported gains are an artifact of compute scaling. Comparing weight-tied looped models against compute-matched untied baselines across six open models, the researchers found that weight tying yields zero independent accuracy gains or chain-of-thought reductions. In fact, untied models with matched per-token compute outperformed weight-tied variants in both accuracy and brevity. The apparent trace shortening observed in earlier looped model work was simply compute scaling at work: as models get smarter with compute, long wandering incorrect attempts collapse into short correct solutions.
-
-**Why it matters:** Debunks the theory that recurrent parameter reuse fundamentally alters reasoning token efficiency, framing looping strictly as a memory-saving compute mechanism.
-
-[huggingface.co](https://huggingface.co/papers/2612.45939) · via HF Daily Papers
+[github.com](https://github.com/ggml-org/llama.cpp/releases/tag/b13894) · [github.com](https://github.com/ggml-org/llama.cpp/releases/tag/b13895) · via llama.cpp releases
 
 ## Quick hits
 
-- llama.cpp release b13876 fixes an issue in the SYCL DPAS Flash Attention kernel by properly halting at the end of grouped K/V row lists. ([github.com](https://github.com/ggml-org/llama.cpp/releases/tag/b13876))
-- SageMaker HyperPod can now benchmark serving configurations against production traffic on dedicated cluster nodes and emit deployment-ready Kubernetes manifests. ([aws.amazon.com](https://aws.amazon.com/blogs/machine-learning/amazon-sagemaker-optimized-generative-ai-inference-recommendations-are-now-available-on-your-amazon-sagemaker-hyperpod-clusters/))
-- Sebastian Raschka published a technical retrospective detailing architectural shifts, reasoning trends, and model release patterns across 2026. ([magazine.sebastianraschka.com](https://magazine.sebastianraschka.com/p/the-state-of-llms-2026))
-- Ollama tagged v0.41.0-rc1, bringing updated documentation for desktop development workflows and application connection configuration. ([github.com](https://github.com/ollama/ollama/releases/tag/v0.41.0-rc1))
-- OpenBMB's MiniCPM-o-5_5, an open any-to-any multimodal model, is currently trending on Hugging Face. ([huggingface.co](https://huggingface.co/openbmb/MiniCPM-o-5_5))
+- A post on Lobsters examines developer definitions and common misconceptions surrounding LLM hallucinations in production. ([lucumr.pocoo.org](https://lucumr.pocoo.org/2027/1/1/agents-dont-hallucinate/))
+- Ollama release v0.41.0-rc3 fixes macOS upgrade failures by clearing quarantine flags on downloaded app bundles before installation. ([github.com](https://github.com/ollama/ollama/releases/tag/v0.41.0-rc3))
+- The WoRV-0 benchmark tests native VLM robot control, showing GPT-6 Astra reaching 92.1% zero-shot success while open-weight VLMs max out at 18.5%. ([huggingface.co](https://huggingface.co/papers/2612.47164))
+- A paper on omni-modality proposes unified programmatic representations to bridge multimodal understanding and cross-modal content generation. ([huggingface.co](https://huggingface.co/papers/2612.48314))
 
-Check your API quotas and git status before the ball drops.
+May your test suites pass and your telemetry remain strictly local.
 
 ---
 
 Written by [NewsRing](https://github.com/CoronRing/NewsRing). Get your own feed, in your own tone.
 
-<sub>35 of 35 sources read. 111 candidates, 111 reviewed, gemini/gemini-3.8-flash, 99s, 3 model calls, $0.0678.</sub>
+<sub>35 of 35 sources read. 110 candidates, 110 reviewed, gemini/gemini-3.8-flash, 189s, 3 model calls, $0.1309.</sub>
